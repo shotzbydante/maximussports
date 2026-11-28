@@ -5,10 +5,12 @@
  * at . ! or ? followed by whitespace and then a capital letter, digit or
  * opening quote. A period inside a number never ends a sentence.
  */
-const SENTENCE_BREAK = /(?<=[.!?])\s+(?=[A-Z0-9"“(])/;
+// The break is marked and then split on, not matched with a lookbehind:
+// Safari before 16.4 cannot parse one, and this file would fail to load.
+const SENTENCE_BREAK = /([.!?])\s+(?=[A-Z0-9"“(])/g;
 
 export function splitSentences(text) {
-  return String(text ?? '').trim().split(SENTENCE_BREAK).filter(Boolean);
+  return String(text ?? '').trim().replace(SENTENCE_BREAK, '$1\u0001').split('\u0001').filter(Boolean);
 }
 
 /** As many whole sentences as fit in `max` characters. Cuts at a word only when the first sentence alone is too long. */

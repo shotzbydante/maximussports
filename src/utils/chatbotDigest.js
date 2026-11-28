@@ -81,7 +81,10 @@ function truncateAtWord(text, maxChars) {
 function toSentences(text, minLen = 20) {
   if (!text) return [];
   return text
-    .split(/(?<=[.!?])\s+/)
+    // Mark each break, then split on the mark. A lookbehind would do this in
+    // one step, but Safari before 16.4 cannot parse one.
+    .replace(/([.!?])\s+/g, '$1\u0001')
+    .split('\u0001')
     .map(s => s.trim())
     .filter(s => s.length >= minLen);
 }
