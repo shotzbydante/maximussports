@@ -32,6 +32,9 @@ export default function StickyGuestCTA({
   // The sign-up page is the thing this bar asks for. Over it, the bar only
   // covers the form, and on a phone that is the email field and the code field.
   if (location.pathname === '/settings' || location.pathname.startsWith('/auth/')) return null;
+  // The chat asks for the email itself, after an answer. Here the bar covered
+  // the starter questions and the box to type in on a phone.
+  if (location.pathname === '/ask' || location.pathname === '/nfl/ask') return null;
 
   return (
     <div className={styles.stickyBar}>
