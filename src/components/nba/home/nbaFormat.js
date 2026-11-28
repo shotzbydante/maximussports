@@ -52,8 +52,10 @@ TEAM_BY_TEXT.set('Mavs', 'dal');
 // "Heat", "Magic", "Jazz", "Thunder", "Suns", "Nets", "Kings", "Bulls" are
 // ordinary words too. Matching is case-sensitive and whole-word, which is
 // enough in sports copy: "the heat" is weather, "the Heat" is Miami.
+// The character before a name is matched as group 1, not with a lookbehind:
+// Safari before 16.4 cannot compile one, and this file would fail to load.
 const buildRe = (keys) => new RegExp(
-  `(?<![A-Za-z0-9])(${[...keys].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![A-Za-z0-9])`,
+  `(^|[^A-Za-z0-9])(${[...keys].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![A-Za-z0-9])`,
   'g',
 );
 const TEAM_RE = buildRe(TEAM_BY_TEXT.keys());
@@ -73,9 +75,10 @@ export function splitNbaTeamMentions(text, { abbrev = false } = {}) {
   const out = [];
   let last = 0;
   for (const m of String(text).matchAll(re)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    out.push({ text: m[0], slug: lookup.get(m[0]) });
-    last = m.index + m[0].length;
+    const start = m.index + m[1].length;
+    if (start > last) out.push({ text: text.slice(last, start) });
+    out.push({ text: m[2], slug: lookup.get(m[2]) });
+    last = start + m[2].length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });
   return out;
