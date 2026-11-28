@@ -47,7 +47,8 @@ const Words = memo(function Words({ text }) {
               <span className={a.pointIcon} aria-hidden="true">{item.icon}</span>
               <span className={a.pointText}>
                 {item.label && <b>{item.label}</b>}
-                <TeamText text={item.text} size={15} />
+                {/* One box for the sentence: without it each team name and each stretch of words is its own line. */}
+                <span><TeamText text={item.text} size={15} /></span>
               </span>
             </li>
           ))}
