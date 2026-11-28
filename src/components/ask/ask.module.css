@@ -271,6 +271,17 @@
 .limit > p b { color: var(--ink); }
 .limit .card { border: 0; padding: 0; }
 
+/* The picks by email, under a guest's newest answer. Indented to sit under the answer, not the face. */
+.answerEmail { margin: 14px 0 4px 38px; }
+.answerEmail .clear { align-self: flex-start; min-height: 32px; padding-left: 0; }
+.inPanel .answerEmail { margin-left: 0; }
+
+/* The week's top call, shown before anyone asks. */
+.topCall { width: 100%; margin: 0 0 4px; }
+.inPage .empty:has(.topCall), .inPage .empty:has(.topCallWait) { padding-top: 4px; }
+.topCallWait { width: 100%; height: 232px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hair-soft); opacity: 0.6; }
+@media (max-width: 520px) { .answerEmail { margin-left: 0; } }
+
 /* ── Chips ──────────────────────────────────────────────────────────── */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chipBtn {

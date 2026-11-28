@@ -14,7 +14,7 @@ import { trackEmailCaptureSubmitted, trackSignupEmailSent, trackSignupEmailFaile
 import { trackSignupStarted } from '../../lib/analytics/posthog';
 import a from './ask.module.css';
 
-export default function AskEmailGate({ placement, cta = 'Open every call', next = '/nfl/ask' }) {
+export default function AskEmailGate({ placement, cta = 'Open every call', next = '/nfl/ask', onDone }) {
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -37,6 +37,7 @@ export default function AskEmailGate({ placement, cta = 'Open every call', next 
       return;
     }
     trackSignupEmailSent();
+    onDone?.(value);
     grantGuestPass(value);
   }
 

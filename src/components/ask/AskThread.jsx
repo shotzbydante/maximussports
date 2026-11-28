@@ -24,6 +24,8 @@ import AskCards, { Chips, UpgradeCard } from './AskCards';
 import AskEmailGate from './AskEmailGate';
 import { useAsk, useAskThread } from './askState';
 import AskIdeas from './AskIdeas';
+import AskTopCall from './AskTopCall';
+import { useTopCall } from './useTopCall';
 import { parseAnswer } from './answerFormat';
 import { ideas, pageContext, starters } from './askContext';
 import a from './ask.module.css';
@@ -104,6 +106,40 @@ function AtTheLimit({ t }) {
   return <p className={a.notice} role="status">You have used today’s {usage.cap} questions. They reset at midnight Eastern.</p>;
 }
 
+const EMAIL_PROMPT_KEY = 'mx_ask_email_prompt_closed';
+const emailPromptClosed = () => { try { return window.sessionStorage.getItem(EMAIL_PROMPT_KEY) === '1'; } catch { return false; } };
+
+/**
+ * Under a guest's newest answer: the picks by email, for one field.
+ * Someone who has just read an answer is the visitor most likely to want
+ * the next one sent to them. "Not now" puts it away for this tab.
+ */
+function AnswerEmail({ guestPass, sent, onSent, onClose }) {
+  const seen = useRef(false);
+  useEffect(() => {
+    if (seen.current || guestPass) return;
+    seen.current = true;
+    track('ask_email_prompt_shown', { sport: SPORT });
+  }, [guestPass]);
+  if (guestPass) {
+    // Only straight after the email was given here: a pass from elsewhere needs no second notice.
+    if (!sent) return null;
+    return (
+      <div className={`${a.limit} ${a.answerEmail}`} role="status">
+        <p><b>Check your inbox.</b> Confirm your email and the NFL picks arrive every Thursday and Sunday.</p>
+        <ConfirmEmailBar email={guestPass.email} next="/nfl/ask" />
+      </div>
+    );
+  }
+  return (
+    <div className={`${a.limit} ${a.answerEmail}`}>
+      <p><b>Get the picks by email.</b> Free: the NFL picks every Thursday and Sunday, every call on the board, and more questions today.</p>
+      <AskEmailGate placement="ask_answer" cta="Send me the picks" onDone={onSent} />
+      <button type="button" className={a.clear} onClick={onClose}>Not now</button>
+    </div>
+  );
+}
+
 export default function AskThread({ variant = 'page', autoFocus = false, seed = '' }) {
   const t = useAskThread();
   const { pathname } = useLocation();
@@ -112,6 +148,13 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const { messages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, ask, clear, want, tier, userId, guestPass, maxChars } = t;
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [emailClosed, setEmailClosed] = useState(emailPromptClosed);
+  const [emailSent, setEmailSent] = useState(false);
+  const closeEmail = () => {
+    track('ask_email_prompt_closed', { sport: SPORT });
+    try { window.sessionStorage.setItem(EMAIL_PROMPT_KEY, '1'); } catch { /* storage blocked: it comes back after a reload */ }
+    setEmailClosed(true);
+  };
   const { ideasOpen: showIdeas, setIdeasOpen: setShowIdeas } = useAsk();
   const [now, setNow] = useState(() => Date.now());
   const [tick, setTick] = useState(0);
@@ -214,6 +257,13 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const workingLine = working || WORKING[tick % WORKING.length];
   const over = draft.length > maxChars;
   const empty = messages.length === 0 && !loading && !busy;
+  // The picks by email, under a guest's newest answer. At the limit the dock asks instead.
+  const offerEmail = tier === 'guest' && !!lastAssistantId && !busy && !capped && !off && !showIdeas
+    && (guestPass ? emailSent : !emailClosed);
+  // The full page opens with the week's top call already answered, in place
+  // of the greeting: the page's own heading has said whose page this is.
+  const top = useTopCall(variant === 'page');
+  const leadWithCall = variant === 'page' && !off && !capped && top !== null;
 
   return (
     <section className={`${a.chat} ${variant === 'panel' ? a.inPanel : a.inPage}`} aria-label="Ask Maximus">
@@ -237,13 +287,25 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
 
         {empty && (
           <div className={a.empty}>
-            {variant === 'page' && <img className={a.hero} src={mascot} alt="" width="72" height="72" />}
-            <h2 className={a.hello}>I’m Maximus. I’ve done the math on this week.</h2>
-            <p className={a.sub}>
-              Ask about a pick, a price or a matchup. I’ll give you my call and the reason, and say how strong it is.
-              {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
-            </p>
-            {!off && !capped && <Chips items={prompts} onAsk={send} disabled={busy} source="starter" />}
+            {leadWithCall ? (
+              <>
+                <AskTopCall top={top} mascot={mascot} now={now} onAsk={send} disabled={busy} />
+                <p className={a.sub}>
+                  Or ask about any pick, price or matchup.
+                  {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
+                </p>
+              </>
+            ) : (
+              <>
+                {variant === 'page' && <img className={a.hero} src={mascot} alt="" width="72" height="72" />}
+                <h2 className={a.hello}>I’m Maximus. I’ve done the math on this week.</h2>
+                <p className={a.sub}>
+                  Ask about a pick, a price or a matchup. I’ll give you my call and the reason, and say how strong it is.
+                  {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
+                </p>
+              </>
+            )}
+            {!off && !capped && <Chips items={leadWithCall ? prompts.filter((q) => q !== 'What are your best bets this week?') : prompts} onAsk={send} disabled={busy} source="starter" />}
             {!off && !capped && <AskIdeas sections={ideaSections} onAsk={(q) => send(q, 'idea')} disabled={busy} />}
           </div>
         )}
@@ -278,6 +340,9 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
             </li>
           )}
         </ol>
+        {offerEmail && (
+          <AnswerEmail guestPass={guestPass} sent={emailSent} onSent={() => setEmailSent(true)} onClose={closeEmail} />
+        )}
         <div ref={endRef} aria-hidden="true" />
       </div>
 

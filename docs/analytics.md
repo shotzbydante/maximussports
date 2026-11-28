@@ -125,12 +125,15 @@ All carry `sport: 'nfl'`. Client events come from `src/components/ask/`; server 
 | `ask_peek_shown` | client | `page` (home, picks, game, team) |
 | `ask_peek_dismissed` | client | |
 | `ask_opened` | client | `source` (launcher, peek, pick_card, game_page, team_page, page), `page` |
-| `ask_message_sent` | client | `source` (typed, starter, followup, refresh, or the in-page button), `length`, `page`, `signed_in` |
+| `ask_message_sent` | client | `source` (typed, starter, idea, top_call, followup, refresh, or the in-page button), `length`, `page`, `signed_in` |
 | `ask_answer_shown` | client | `source`, `page`, `plan`, `cards`, `locked`, `pro_offer`, `duration_ms` |
 | `ask_card_opened` | client | `card_type`, `game_id` |
 | `ask_upgrade_clicked` | client | `surface` (ask_answer, ask_cap), `reason` |
 | `ask_ideas_opened` | client | `page` (a question sent from the ideas list has `source: idea` on `ask_message_sent`) |
 | `ask_cleared` | client | |
+| `ask_top_call_shown` | client | The week's top call was shown at the top of an empty chat page. `game_id`, `market`, `recommended` |
+| `ask_email_prompt_shown` | client | The picks-by-email field was shown under a guest's answer (once per page view) |
+| `ask_email_prompt_closed` | client | The guest tapped "Not now" on it |
 | `ask_page_ready` | client | Full chat page (`/ask`, `/nfl/ask`) is on screen. `enabled`, `load_ms` (time from page start) |
 | `ask_page_dwell` | client | Visitor is still on the full chat page with the tab visible. `seconds` (5, 15, 30, 60; one event each) |
 | `ask_error` | client | `code`, `page` |
@@ -140,7 +143,7 @@ All carry `sport: 'nfl'`. Client events come from `src/components/ask/`; server 
 
 **What people ask.** Every server event carries `question` (the text as typed, one line, up to 600 characters); `ask_answered` also carries `answer` (up to 800). To read them: filter events to `ask_answered` and show the `question` column, or break `ask_answered` down by `question`. Server events are filed under the account id when signed in, and under the browser's PostHog id for guests (the page sends it as `visitor`), so a question sits on the same person as their page views and sign-up.
 
-Email given inside chat fires the site's existing email-capture events with `placement` `ask_locked_card` or `ask_cap`.
+Email given inside chat fires the site's existing email-capture events with `placement` `ask_locked_card`, `ask_cap`, or `ask_answer` (the picks-by-email field under a guest's answer).
 
 The funnel to watch: `ask_peek_shown` → `ask_opened` → `ask_message_sent` → email capture (guests) or `ask_upgrade_clicked` (free accounts). `corrections` and `fell_back` count answers the server sent back because the model wrote a number that was not in the data.
 
