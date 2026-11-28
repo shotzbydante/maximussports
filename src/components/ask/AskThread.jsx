@@ -49,7 +49,8 @@ const Words = memo(function Words({ text }) {
               <span className={a.pointIcon} aria-hidden="true">{item.icon}</span>
               <span className={a.pointText}>
                 {item.label && <b>{item.label}</b>}
-                <TeamText text={item.text} size={15} />
+                {/* One element, so the sentence wraps as a sentence: .pointText stacks its children. */}
+                <span><TeamText text={item.text} size={15} /></span>
               </span>
             </li>
           ))}
@@ -258,8 +259,10 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const over = draft.length > maxChars;
   const empty = messages.length === 0 && !loading && !busy;
   // The picks by email, under a guest's newest answer. At the limit the dock asks instead.
+  // Not when that answer already carries the email field of its own (the locked-calls card): one ask at a time.
+  const answerAsksForEmail = !!messages.find((m) => m.id === lastAssistantId)?.cards?.some((c) => c.type === 'locked');
   const offerEmail = tier === 'guest' && !!lastAssistantId && !busy && !capped && !off && !showIdeas
-    && (guestPass ? emailSent : !emailClosed);
+    && (guestPass ? emailSent : !emailClosed && !answerAsksForEmail);
   // The full page opens with the week's top call already answered, in place
   // of the greeting: the page's own heading has said whose page this is.
   const top = useTopCall(variant === 'page');
