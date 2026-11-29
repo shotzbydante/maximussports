@@ -18,6 +18,16 @@ describe('toWeekPicks', () => {
     expect(p.away).toMatchObject({ abbrev: 'NO', score: 10 });
   });
 
+  it('returns leans, tagged, when asked, but never a held-back pick', () => {
+    const games = [game('g1', 'live', 10, 19)];
+    const out = toWeekPicks({ games, rows: [row({ tier: 'tracking' }), row({ id: 'r2' })], leans: true });
+    expect(out.map((p) => p.role).sort()).toEqual(['lean', 'recommended']);
+    const held = row({ tier: 'tracking', rationale: { why: 'Held back: quarterback in doubt.' } });
+    expect(toWeekPicks({ games, rows: [held], leans: true })).toEqual([]);
+    const noBet = row({ tier: 'tracking', rationale: { why: 'Not a bet: no real moneyline value.' } });
+    expect(toWeekPicks({ games, rows: [noBet], leans: true })).toEqual([]);
+  });
+
   it('leaves out tracking leans and games that have not started', () => {
     expect(toWeekPicks({ games: [game('g1', 'live', 10, 19)], rows: [row({ tier: 'tracking' })] })).toEqual([]);
     expect(toWeekPicks({ games: [game('g1', 'upcoming', null, null)], rows: [row()] })).toEqual([]);

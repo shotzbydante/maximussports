@@ -173,8 +173,8 @@ describe('the questions offered', () => {
     }
   });
   it('lead with results once any game has started', () => {
-    expect(cardQuestions({ upcoming: 5 })[0]).toBe('What are your best bets this week?');
-    expect(cardQuestions({ live: 1, upcoming: 4 })[0]).toBe('How are this week’s picks doing?');
-    expect(cardQuestions({ won: 2, lost: 3 })[0]).toBe('How are this week’s picks doing?');
+    expect(cardQuestions({ upcoming: 5 })[0]).toBe('Walk me through the MAX HEAT 5');
+    expect(cardQuestions({ live: 1, upcoming: 4 })[0]).toBe('How are the MAX HEAT 5 doing?');
+    expect(cardQuestions({ won: 2, lost: 3 })[0]).toBe('How are the MAX HEAT 5 doing?');
   });
 });

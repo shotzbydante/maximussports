@@ -100,7 +100,7 @@ function parseBody(req) {
 
 /** The page the visitor opened chat from. Only known kinds and real team slugs get through. */
 export function cleanPage(raw) {
-  const kind = ['game', 'team', 'picks', 'home'].includes(raw?.kind) ? raw.kind : null;
+  const kind = ['game', 'team', 'picks', 'heat', 'home'].includes(raw?.kind) ? raw.kind : null;
   if (!kind) return null;
   const teams = (Array.isArray(raw.teams) ? raw.teams : []).map((s) => String(s).toLowerCase()).filter((s) => NFL_SLUGS.has(s)).slice(0, 2);
   return { kind, teams };

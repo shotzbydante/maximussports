@@ -35,6 +35,7 @@ import scorecardHandler from '../../nfl/picks/scorecard.js';
 import seasonModelHandler from '../../nfl/season-model.js';
 import { loadNflHeadlines } from '../../nfl/news/headlines.js';
 import { getNflTeamBySlug } from '../../../src/sports/nfl/teams.js';
+import { getMaxHeat } from '../maxHeat.js';
 
 /** A stored board newer than this is used as is, without building. */
 const BOARD_FRESH_MS = 15 * 60 * 1000;
@@ -91,6 +92,7 @@ export function createNflConnector(deps = {}) {
     getScorecard: () => callJsonHandler(scorecardHandler, { days: '9' }),
     getSeason: () => callJsonHandler(seasonModelHandler),
     getHeadlines: loadNflHeadlines,
+    getMaxHeat: getMaxHeat,
     now: () => Date.now(),
     ...deps,
   };
@@ -129,8 +131,10 @@ export function createNflConnector(deps = {}) {
     inPlay() {
       return once('inPlay', async () => {
         const { slate } = await this.games();
-        const { picks } = await d.getInPlay(slate);
-        return { picks: picks || [], asOf: d.now() };
+        // Chat answers for leans too, so a lean that has kicked off is still a pick it knows.
+        const { picks } = await d.getInPlay(slate, { leans: true });
+        const rank = (p) => (p.role === 'lean' ? 1 : 0);
+        return { picks: [...(picks || [])].sort((a, b) => rank(a) - rank(b)), asOf: d.now() };
       });
     },
 
@@ -160,6 +164,9 @@ export function createNflConnector(deps = {}) {
       if (!data?.teams?.length) return null;
       return { teams: data.teams, week: data.week ?? null, asOf: ms(data.generatedAt) };
     }),
+
+    /** This week's MAX HEAT 5 (api/_lib/maxHeat.js), or an unpublished card. */
+    maxHeat: () => once('maxHeat', async () => d.getMaxHeat().catch(() => null)),
 
     news: (teamSlug) => once(`news:${teamSlug || 'league'}`, async () => {
       const team = teamSlug ? getNflTeamBySlug(teamSlug) : null;

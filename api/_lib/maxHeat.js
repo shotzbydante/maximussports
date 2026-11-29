@@ -125,8 +125,8 @@ export function pickQuestions({ label, matchup, state }) {
 export function cardQuestions(summary = {}) {
   const started = (summary.live || 0) + (summary.won || 0) + (summary.lost || 0) + (summary.push || 0) > 0;
   return started
-    ? ['How are this week’s picks doing?', 'What are your best bets this week?', 'What is the biggest NFL news today?']
-    : ['What are your best bets this week?', 'What is the biggest NFL news today?', 'Which game has the biggest mismatch?'];
+    ? ['How are the MAX HEAT 5 doing?', 'Which MAX HEAT pick do you like most?', 'What is the biggest NFL news today?']
+    : ['Walk me through the MAX HEAT 5', 'Which MAX HEAT pick do you like most?', 'What is the biggest NFL news today?'];
 }
 
 /** One pick as the page prints it. */

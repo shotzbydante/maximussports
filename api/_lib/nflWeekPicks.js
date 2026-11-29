@@ -25,10 +25,12 @@ function labelFor(row, game) {
 }
 
 /** Pure: turn locked rows into picks with a live status. Exported for tests. */
-export function toWeekPicks({ games = [], rows = [], closes = new Map() }) {
+export function toWeekPicks({ games = [], rows = [], closes = new Map(), leans = false }) {
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
+  // A tracking row is a lean unless the engine marked it held back or "Not a bet".
+  const heldBack = (r) => /^(held back|not a bet)/i.test(r.rationale?.why || r.payload?.rationale?.why || r.payload?.why || '');
   return rows
-    .filter((r) => r.tier && r.tier !== 'tracking')
+    .filter((r) => r.tier && (r.tier !== 'tracking' || (leans && !heldBack(r))))
     .map((r) => {
       const game = byId.get(String(r.game_id));
       if (!game || game.status === 'upcoming') return null;
@@ -46,6 +48,7 @@ export function toWeekPicks({ games = [], rows = [], closes = new Map() }) {
         book: r.book || r.payload?.book?.title || null,
         label: labelFor(r, game),
         tier: r.tier,
+        role: r.tier === 'tracking' ? 'lean' : 'recommended',
         lockedAt: r.locked_at,
         evAtLock: num(r.expected_value),
         why: r.payload?.why || r.payload?.rationale?.why || null,
@@ -66,12 +69,14 @@ export function toWeekPicks({ games = [], rows = [], closes = new Map() }) {
 
 /**
  * @param {object} slate  from getNflSlate()
+ * @param {{ leans?: boolean }} [opts]  leans: also return leans (tier "tracking"), tagged role "lean".
+ *   The in-play board shows recommended picks only; chat needs both.
  * @returns {Promise<{ picks: Array, closes: Map, ok: boolean }>}
  */
-export async function getWeekPicksInPlay(slate) {
+export async function getWeekPicksInPlay(slate, { leans = false } = {}) {
   const started = (slate?.games || []).filter((g) => g.status === 'live' || g.status === 'final');
   if (started.length === 0) return { picks: [], closes: new Map(), ok: true };
   const ids = started.map((g) => g.gameId);
   const [locked, closes] = await Promise.all([getLockedPicks(ids), getLineSnapshots(ids)]);
-  return { picks: toWeekPicks({ games: started, rows: locked.rows || [], closes }), closes, ok: locked.ok !== false };
+  return { picks: toWeekPicks({ games: started, rows: locked.rows || [], closes, leans }), closes, ok: locked.ok !== false };
 }

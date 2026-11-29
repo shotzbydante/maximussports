@@ -268,3 +268,83 @@ describe('runTool', () => {
     expect(await runTool('place_bet', {}, newCtx(connector, PRO()))).toEqual({ error: 'Unknown tool place_bet.' });
   });
 });
+
+describe('get_max_heat', () => {
+  const heatPick = (n, extra = {}) => ({
+    n, id: `heat-${n}`, market: 'spread', side: 'away', label: 'Raiders +3.5', price: -110, book: 'BetMGM', role: 'lean',
+    heat: 60, heatLabel: 'Warm', why: 'Our ratings make this close.', current: null,
+    game: { gameId: 'g1', matchup: 'Raiders at Chiefs', status: 'upcoming', startTime: '2026-11-22T18:00:00Z', stateLabel: '', away: { nickname: 'Raiders', score: null }, home: { nickname: 'Chiefs', score: null } },
+    result: { state: 'upcoming', verdict: null, text: '' },
+    ...extra,
+  });
+  const card = (picks, summary = { won: 0, lost: 0, push: 0, live: 0, upcoming: picks.length }) => ({ ok: true, published: true, label: 'Week 12', picks, summary });
+
+  it('says so when the week has no card yet', async () => {
+    const { connector } = fakeConnector();
+    const out = await runTool('get_max_heat', {}, newCtx(connector, GUEST()));
+    expect(out.none).toMatch(/not out yet/);
+    expect(out.picks).toBeUndefined();
+  });
+
+  it('returns the five in order with the heat label, strength and a card id', async () => {
+    const { connector, board } = fakeConnector();
+    const first = board.trackingPicks.find((p) => p.market.type === 'runline') || board.heroPicks.find((p) => p.market.type === 'runline');
+    const pick = heatPick(1, { side: first.selection.side, game: { ...heatPick(1).game, gameId: String(first.gameId) } });
+    connector.maxHeat = async () => card([pick]);
+    const ctx = newCtx(connector, GUEST());
+    const out = await runTool('get_max_heat', {}, ctx);
+    expect(out.picks[0]).toMatchObject({ number: 1, pick: 'Raiders +3.5', price: '-110', book: 'BetMGM', heat: 'Warm', id: first.id });
+    expect(out.picks[0].status).toMatch(/^lean/);
+    expect(out.heat_meter).toMatch(/not a win probability/);
+    expect(ctx.heatIds.has(first.id)).toBe(true);
+  });
+
+  it('opens the five as cards for a guest, even a lean outside the free calls', async () => {
+    const { connector, board } = fakeConnector();
+    const lean = board.trackingPicks[board.trackingPicks.length - 1];
+    connector.maxHeat = async () => card([heatPick(1, { market: lean.market.type === 'total' ? 'total' : 'spread', side: lean.selection.side, game: { ...heatPick(1).game, gameId: String(lean.gameId) } })]);
+    const ctx = newCtx(connector, GUEST());
+    const before = await runTool('show_picks', { say: 'x', ids: [lean.id] }, newCtx(connector, GUEST()));
+    await runTool('get_max_heat', {}, ctx);
+    const after = await runTool('show_picks', { say: 'x', ids: [lean.id] }, ctx);
+    expect(after.shown).toContain(lean.id);
+    expect(before.shown.includes(lean.id) || before.needs_account === 1).toBe(true);
+  });
+
+  it('uses the live card and the running result once a game has started', async () => {
+    const { connector } = fakeConnector();
+    connector.maxHeat = async () => card([heatPick(1, {
+      id: 'row-1', label: 'Chiefs +2.5',
+      game: { gameId: 'g9', matchup: 'Chiefs at 49ers', status: 'live', startTime: '2026-11-22T11:00:00Z', stateLabel: 'Q3 8:12', away: { nickname: 'Chiefs', score: 14 }, home: { nickname: '49ers', score: 10 } },
+      result: { state: 'live', verdict: 'ahead', text: 'KC up 4 at Q3 8:12, covering by 6.5 at +2.5.' },
+    })], { won: 0, lost: 0, push: 0, live: 1, upcoming: 0 });
+    const out = await runTool('get_max_heat', {}, newCtx(connector, FREE()));
+    expect(out.picks[0]).toMatchObject({ id: 'live-row-1', score: 'Chiefs 14, 49ers 10', clock: 'Q3 8:12', standing: 'ahead' });
+    expect(out.picks[0].kickoff).toBeUndefined();
+  });
+
+  it('reports the record so far once any pick is settled', async () => {
+    const { connector } = fakeConnector();
+    connector.maxHeat = async () => card([heatPick(1)], { won: 1, lost: 1, push: 0, live: 2, upcoming: 1 });
+    const out = await runTool('get_max_heat', {}, newCtx(connector, FREE()));
+    expect(out.record_so_far).toBe('1-1 with 2 live and 1 to play');
+  });
+});
+
+describe('leans already in play', () => {
+  it('get_game reports a lean that has kicked off as a pick, with how it stands', async () => {
+    const lean = { ...(await fakeConnector().connector.inPlay()).picks[0], id: 'row-2', role: 'lean', label: 'KC +6.5', line: 6.5 };
+    const { connector } = fakeConnector({
+      inPlay: async () => ({ picks: [lean], asOf: Date.now() }),
+      games: async () => ({ games: [liveGame()], week: 12, slate: { games: [] }, asOf: Date.now() }),
+    });
+    const ctx = newCtx(connector, GUEST());
+    const out = await runTool('get_game', { team: 'Chiefs' }, ctx);
+    const text = JSON.stringify(out);
+    expect(text).toContain('KC +6.5');
+    expect(text).toMatch(/lean \(the model/);
+    const shown = await runTool('show_picks', { say: 'x', ids: ['live-row-2'] }, ctx);
+    expect(shown.shown).toEqual(['live-row-2']);
+    expect(ctx.cards[0].recommended).toBe(false);
+  });
+});
