@@ -20,6 +20,7 @@ export async function startProCheckout({ placement, userId, fetchImpl = fetch, g
     const res = await fetchImpl('/api/stripe/create-checkout-session', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ placement: placement || '' }),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.url) throw new Error(json.error || 'Could not start checkout.');
