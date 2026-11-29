@@ -1,0 +1,37 @@
+/* AskChips — questions that start the chat. One line that scrolls sideways
+   on a phone, so a row of chips never makes a card much taller. */
+
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.label {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+}
+.label img { width: 20px; height: 20px; object-fit: contain; }
+.chips {
+  display: flex; gap: 8px; margin: 0; padding: 2px 2px 4px; list-style: none; min-width: 0;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips li { flex-shrink: 0; }
+.chips li:last-child { padding-right: 24px; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border-radius: 999px;
+  font-size: 0.875rem; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.chip:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+
+.light .label { color: #1668e3; }
+.light .chip { color: #0f4fb5; background: #eef4ff; border: 1px solid #cfe0ff; }
+.light .chip:hover { background: #e0ecff; border-color: #a9c8ff; }
+
+.dark .label { color: #7cc4ff; }
+.dark .chip { color: #eaf2ff; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(124, 196, 255, 0.45); }
+.dark .chip:hover { background: rgba(56, 189, 248, 0.22); border-color: rgba(124, 196, 255, 0.8); }
+
+@media (max-width: 520px) {
+  .row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .chip { font-size: 0.8125rem; padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }

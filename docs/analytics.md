@@ -253,3 +253,27 @@ When a Pro checkout is opened and not paid, Stripe expires the session after an 
 | `subscription_started` | server (Stripe webhook) | now also `recovered`: true when the paid checkout was opened from a reminder |
 
 `checkout_started` → `checkout_recovery_sent` → `subscription_started` with `recovered: true` is the recovery funnel. Each send is also a row in `email_send_log` with `digest_type = 'checkout_recovery'`.
+
+## MAX HEAT 5 page (`/max-heat`)
+
+The page the MAX HEAT 5 post links to: the week's five picks with live scores and results, one email ask, and links on to each game page and to Ask Maximus. Short links: `/ig/heat` (campaign `max_heat_5`) and `/ads/heat` (campaign `max_heat_5_ads`).
+
+| Event | Sent from | Properties |
+|---|---|---|
+| `max_heat_viewed` | client | `week`, `published`, `picks`, `live`, `settled` |
+| `max_heat_dwell` | client | `seconds` (5, 15, 30, 60), counted only while the tab is showing |
+| `max_heat_pick_click` | client | `n` (pick number), `target` (`ask` or `game`), `market`, `state` |
+| `max_heat_email_shown` | client | fired once when the email card is at least half on screen |
+| `email_capture_submitted` | client | `placement: max_heat` |
+
+The funnel: `max_heat_viewed` → `max_heat_dwell` (15) → `max_heat_pick_click` or `email_capture_submitted` → `auth_account_created`.
+
+### Ask chips
+
+`AskChips` (src/components/ask/AskChips.jsx) puts questions on a page that open Ask Maximus in place and send the question. Every placement has its own `source`, which also rides on `ask_opened` and `ask_message_sent`.
+
+| Event | Sent from | Properties |
+|---|---|---|
+| `ask_chip_click` | client | `source`, `position` (1 is the first chip), plus placement detail (`n`, `state` on a MAX HEAT pick) |
+
+Sources on the MAX HEAT 5 page: `max_heat_top` (under the logo), `max_heat_pick` (on each pick, questions change with the game's state), `max_heat_more` (the rest of the board).

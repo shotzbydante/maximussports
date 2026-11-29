@@ -102,6 +102,16 @@
       "permanent": false
     },
     {
+      "source": "/ig/heat",
+      "destination": "/max-heat?utm_source=instagram&utm_medium=social&utm_campaign=max_heat_5",
+      "permanent": false
+    },
+    {
+      "source": "/ads/heat",
+      "destination": "/max-heat?utm_source=instagram&utm_medium=paid_social&utm_campaign=max_heat_5_ads",
+      "permanent": false
+    },
+    {
       "source": "/ig/picks",
       "destination": "/nfl/insights?utm_source=instagram&utm_medium=social&utm_campaign=picks",
       "permanent": false
