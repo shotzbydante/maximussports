@@ -29,6 +29,7 @@
 import Stripe from 'stripe';
 import { verifyUserToken, getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { resolveCustomerPlan, updateProfile } from '../_lib/stripeBilling.js';
+import { recoveryOptions, cleanPlacement } from '../_lib/checkoutRecovery.js';
 
 // ── Env-var guardrails ────────────────────────────────────────────────────────
 const STRIPE_SECRET_KEY   = process.env.STRIPE_SECRET_KEY;
@@ -151,6 +152,13 @@ export default async function handler(req, res) {
     // (customer_update only accepts address / name / shipping).
     const existingCustomerId = profile?.stripe_customer_id || null;
 
+    // Where in the app the upgrade started, and the settings that let an
+    // abandoned checkout be reopened from a reminder email (see
+    // api/_lib/checkoutRecovery.js).
+    const placement = cleanPlacement(req.body?.placement);
+    const metadata = { supabase_user_id: user.id, ...(placement ? { placement } : {}) };
+    const recovery = recoveryOptions();
+
     let session;
 
     // ── Guard: Stripe already has a live subscription for this customer ───────
@@ -178,7 +186,8 @@ export default async function handler(req, res) {
         subscription_data: {
           metadata: { supabase_user_id: user.id },
         },
-        metadata: { supabase_user_id: user.id },
+        metadata,
+        ...recovery,
         // customer_update: ONLY address / name / shipping are valid here.
         // email is NOT supported — do NOT include it.
         customer_update: { name: 'auto', address: 'auto' },
@@ -202,7 +211,8 @@ export default async function handler(req, res) {
         subscription_data: {
           metadata: { supabase_user_id: user.id },
         },
-        metadata: { supabase_user_id: user.id },
+        metadata,
+        ...recovery,
         // No customer_update here — there is no pre-existing customer.
       });
 

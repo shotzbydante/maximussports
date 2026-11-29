@@ -23,12 +23,17 @@
  *   invoice.paid
  *   customer.subscription.created
  *   invoice.payment_failed
+ *
+ * Also handled, outside the plan sync:
+ *   checkout.session.expired   an abandoned Pro checkout gets one reminder
+ *                              email (api/_lib/checkoutRecovery.js)
  */
 
 import Stripe from 'stripe';
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { captureEvent } from '../_lib/posthogServer.js';
 import { resolveCustomerPlan, updateProfile } from '../_lib/stripeBilling.js';
+import { sendCheckoutRecovery } from '../_lib/checkoutRecovery.js';
 
 /**
  * Record a billing milestone in PostHog. Analytics must never hold up or fail
@@ -109,7 +114,7 @@ export async function syncFromEvent(event, { stripeClient = stripe, sb = getSupa
   if (result.dropped.length) console.warn('[webhook] profiles is missing columns:', result.dropped.join(', '));
   if (plan.liveCount > 1) console.warn(`[webhook] customer ${customerId.slice(0, 8)}… has ${plan.liveCount} live subscriptions`);
 
-  if (plan.isPro && !wasPro) await record(userId, 'subscription_started', { plan: 'pro', status: plan.subscription.status });
+  if (plan.isPro && !wasPro) await record(userId, 'subscription_started', { plan: 'pro', status: plan.subscription.status, recovered: Boolean(obj.recovered_from) });
   if (!plan.isPro && wasPro) await record(userId, 'subscription_cancelled', { plan: 'pro' });
 
   console.log(`[webhook] ${event.type}: user ${userId.slice(0, 8)}… is now ${plan.isPro ? 'pro' : 'free'}`);
@@ -141,6 +146,11 @@ export default async function handler(req, res) {
   console.log(`[webhook] Processing event: ${event.type} (${event.id})`);
 
   try {
+    if (event.type === 'checkout.session.expired') {
+      const result = await sendCheckoutRecovery(event.data.object);
+      console.log(`[webhook] checkout.session.expired: reminder ${result.sent ? 'sent' : `skipped (${result.reason})`}`);
+      return res.status(200).json({ received: true });
+    }
     await syncFromEvent(event);
     return res.status(200).json({ received: true });
   } catch (err) {

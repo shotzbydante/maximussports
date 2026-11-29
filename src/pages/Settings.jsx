@@ -2216,6 +2216,7 @@ function PremiumProfile({ user, profile, onProfileUpdate, onSignOut, signingOut 
       const res = await fetch('/api/stripe/create-checkout-session', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ placement: 'settings' }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not start checkout.');

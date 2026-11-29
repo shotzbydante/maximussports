@@ -190,7 +190,7 @@ describe('webhook syncFromEvent', () => {
     await syncFromEvent(event('checkout.session.completed', { customer: 'cus_1', metadata: { supabase_user_id: 'user_1' } }),
       { stripeClient: fakeStripe([sub()]), sb: fakeDb({ profile }), record });
     expect(profile).toMatchObject({ plan_tier: 'pro', stripe_customer_id: 'cus_1', current_period_end: new Date(END * 1000).toISOString() });
-    expect(record).toHaveBeenCalledWith('user_1', 'subscription_started', { plan: 'pro', status: 'active' });
+    expect(record).toHaveBeenCalledWith('user_1', 'subscription_started', { plan: 'pro', status: 'active', recovered: false });
   });
 
   it('refreshes the renewal date from a new-shape invoice.paid with no metadata on the invoice', async () => {

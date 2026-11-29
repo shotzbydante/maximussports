@@ -242,3 +242,14 @@ Crawlers and AI agents do not run JavaScript, so none of the events above see th
 - The names come from the User-Agent header, which anyone can set. Treat counts as a guide, not proof.
 - No IP address is sent and no person profile is created. Named agents are filed under `agent:<name>`.
 - The list of names is in `api/_lib/visitorKind.js`. Other pages of the app are not covered: the middleware runs only on the paths above.
+
+## Checkout reminder
+
+When a Pro checkout is opened and not paid, Stripe expires the session after an hour and the webhook sends one reminder email with a link that reopens it (`api/_lib/checkoutRecovery.js`).
+
+| Event | Sent from | Properties |
+|---|---|---|
+| `checkout_recovery_sent` | server (Stripe webhook) | `plan`, `placement` (where the upgrade started) |
+| `subscription_started` | server (Stripe webhook) | now also `recovered`: true when the paid checkout was opened from a reminder |
+
+`checkout_started` → `checkout_recovery_sent` → `subscription_started` with `recovered: true` is the recovery funnel. Each send is also a row in `email_send_log` with `digest_type = 'checkout_recovery'`.
