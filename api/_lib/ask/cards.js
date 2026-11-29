@@ -103,7 +103,7 @@ export function inPlayPickCard(row, { asOf = null } = {}) {
     line: num(row.line),
     price: num(row.price),
     book: row.book || null,
-    recommended: true,
+    recommended: row.role !== 'lean',
     conviction: null,
     ev: typeof row.evAtLock === 'number' ? fmtPct(row.evAtLock) : null,
     why: row.why || row.whyShort || null,

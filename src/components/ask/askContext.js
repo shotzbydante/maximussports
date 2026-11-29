@@ -13,7 +13,7 @@ const nick = (slug) => getNflTeamBySlug(slug)?.nickname || null;
 
 /**
  * The page chat was opened from.
- * @returns {{ kind: 'game'|'team'|'picks'|'home', teams: string[], key: string }}
+ * @returns {{ kind: 'game'|'team'|'picks'|'heat'|'home', teams: string[], key: string }}
  *   key: one per distinct context, so a prompt is offered once for each
  */
 export function pageContext(pathname = '/') {
@@ -23,7 +23,7 @@ export function pageContext(pathname = '/') {
   const team = path.match(/^\/nfl\/teams\/([a-z0-9]+)$/);
   if (team && nick(team[1])) return { kind: 'team', teams: [team[1]], key: `team:${team[1]}` };
   if (path === '/nfl/insights') return { kind: 'picks', teams: [], key: 'picks' };
-  if (path === '/max-heat') return { kind: 'picks', teams: [], key: 'heat' };
+  if (path === '/max-heat') return { kind: 'heat', teams: [], key: 'heat' };
   return { kind: 'home', teams: [], key: 'home' };
 }
 
@@ -43,6 +43,7 @@ export function peekLine(ctx, status = {}) {
   const [a, b] = ctx.teams.map(nick);
   if (ctx.kind === 'game') return { text: `${a} at ${b}. Want my read?`, question: `Break down ${a} at ${b}` };
   if (ctx.kind === 'team') return { text: `Ask me about the ${a}.`, question: `How do the ${a} look this week?` };
+  if (ctx.kind === 'heat') return { text: 'The MAX HEAT 5 are in. Ask me why.', question: 'Walk me through the MAX HEAT 5' };
   const n = Number(status.picks) || 0;
   const week = status.week || 'this week';
   if (ctx.kind === 'picks') {
@@ -72,6 +73,9 @@ export function starters(ctx, { followed = null, shopPrices = false } = {}) {
   }
   if (ctx.kind === 'team') {
     return [`How do the ${a} look this week?`, `Will the ${a} make the playoffs?`, `${a} injury report`, `Latest ${a} news`];
+  }
+  if (ctx.kind === 'heat') {
+    return ['Walk me through the MAX HEAT 5', 'How are the MAX HEAT 5 doing?', 'Which MAX HEAT pick do you like most?', 'What is your record this season?'];
   }
   const mine = nick(followed);
   return [
