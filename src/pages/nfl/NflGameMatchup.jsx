@@ -14,7 +14,8 @@ import { MatchupTalent } from '../../components/nfl/NflTalent';
 import { getNflTeamBySlug } from '../../sports/nfl/teams';
 import { fetchNflGames } from '../../api/nfl';
 import s from '../../components/nfl/nfl.module.css';
-import AskAbout from '../../components/ask/AskAbout';
+import AskChips from '../../components/ask/AskChips';
+import { gameQuestions, matchupQuestions } from '../../components/ask/askPrompts';
 
 export default function NflGameMatchup() {
   const { matchup = '' } = useParams();
@@ -65,7 +66,10 @@ export default function NflGameMatchup() {
               </div>
             </div>
           </div>
-          <AskAbout question={`Break down ${away.nickname} at ${home.nickname}`} label="Ask Maximus about this game" source="game_page" />
+        </div>
+        {/* In the header so a signed-out visitor sees it above the sign-up wall. */}
+        <div className={s.askRow}>
+          <AskChips items={gameQuestions({ away, home, status: game?.status })} source="game_page" detail={{ game_status: game?.status || 'unknown' }} />
         </div>
       </header>
 
@@ -76,6 +80,10 @@ export default function NflGameMatchup() {
       </section>
 
       <MatchupTalent away={away.slug} home={home.slug} />
+
+      <section className={s.section}>
+        <AskChips items={matchupQuestions({ away, home })} source="game_matchup" label="Ask about this matchup" />
+      </section>
     </div>
   );
 }

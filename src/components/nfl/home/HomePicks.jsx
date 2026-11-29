@@ -31,7 +31,9 @@ import useGuestPass from '../../../hooks/useGuestPass';
 import { usePlan } from '../../../hooks/usePlan';
 import ProAlerts from './ProAlerts';
 import EmailCapture from '../../common/EmailCapture';
-import AskAbout from '../../ask/AskAbout';
+import AskChips from '../../ask/AskChips';
+import { getNflTeamBySlug } from '../../../sports/nfl/teams';
+import { pickQuestions, boardQuestions, homePickQuestions } from '../../ask/askPrompts';
 import h from './home.module.css';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 
@@ -160,7 +162,13 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           asOf={board?.generatedAt}
         >
           {full && <Reasons pick={p} />}
-          {full && <AskAbout question={`Why ${p.selection?.label}?`} label="Ask Maximus why" source="pick_card" />}
+          {full && (
+            <AskChips
+              items={pickQuestions({ label: p.selection?.label, away: getNflTeamBySlug(p.matchup?.awayTeam?.slug), home: getNflTeamBySlug(p.matchup?.homeTeam?.slug) })}
+              source="pick_card"
+              detail={{ market: p.market?.type, rank: i + 1 }}
+            />
+          )}
         </HomePickCard>
       ))}
     </div>
@@ -180,6 +188,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
       <>
         <section className={h.section} aria-label="Recommended picks">
           <SectionHead title={title} countBelow count={recommended.length > 0 ? `${recommended.length} ${recommended.length === 1 ? 'pick' : 'picks'}, ranked by conviction` : null} />
+          {board && total > 0 && <div className={h.askRow}><AskChips items={boardQuestions()} source="picks_top" /></div>}
           {/* Signed out, the wall sits right under this section: a short placeholder would put the wall on the first screen before any pick. */}
           {board === undefined
             ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" />
@@ -285,6 +294,10 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           {weekCount === 1 ? 'One pick clears' : 'Two picks clear'} the bar this week. A pick is only
           recommended when a book’s price beats the market’s fair price by 1.5% or more, so some weeks are short.
         </p>
+      )}
+
+      {board && (total > 0 || inPlay.length > 0) && (
+        <div className={h.askRow}><AskChips items={homePickQuestions({ started: inPlay.length > 0 })} source="home_picks" /></div>
       )}
 
       {(season || recent) ? (
