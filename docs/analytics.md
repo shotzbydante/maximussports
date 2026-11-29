@@ -277,3 +277,5 @@ The funnel: `max_heat_viewed` → `max_heat_dwell` (15) → `max_heat_pick_click
 | `ask_chip_click` | client | `source`, `position` (1 is the first chip), plus placement detail (`n`, `state` on a MAX HEAT pick) |
 
 Sources on the MAX HEAT 5 page: `max_heat_top` (under the logo), `max_heat_pick` (on each pick, questions change with the game's state), `max_heat_more` (the rest of the board).
+
+Sources across the NFL section: `game_page` (top of a game page, questions change with `game_status`), `game_matchup` (under the roster comparison), `picks_top` (top of the picks board), `pick_card` (on each recommended pick, with `market` and `rank`), `home_picks`, `home_brief` and `home_games` (NFL home), `team_page` (with `team`), `record_page`. The questions live in `src/components/ask/askPrompts.js`.

@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import NflScorecardReport from '../components/nfl/NflScorecardReport';
 import styles from './Record.module.css';
+import AskChips from '../components/ask/AskChips';
+import { recordQuestions } from '../components/ask/askPrompts';
 
 const RULES = [
   ['Posted before kickoff.', 'A pick is locked at a specific price at a specific sportsbook, with a timestamp. That ticket is what gets graded, even if the line moves afterwards.'],
@@ -26,6 +28,7 @@ export default function Record() {
           Maximus Sports publishes its NFL picks before kickoff and grades them in public. This page is the
           whole ledger: what we bet, the price we took, where the line closed and how it finished.
         </p>
+        <div className={styles.ask}><AskChips items={recordQuestions()} source="record_page" /></div>
       </header>
 
       <section className={styles.rules} aria-label="How grading works">

@@ -23,6 +23,8 @@ import { fetchNflGames } from '../../api/nfl';
 import { mascotFor } from '../../brand/mascots';
 import s from '../../components/nfl/nfl.module.css';
 import h from '../../components/nfl/home/home.module.css';
+import AskChips from '../../components/ask/AskChips';
+import { briefQuestions, slateQuestions } from '../../components/ask/askPrompts';
 import { trackBriefingRefresh, trackBriefingExpand } from '../../analytics/sportEvents';
 
 const SPLASH_MS = 1400;
@@ -236,6 +238,7 @@ export default function NflHome() {
             </div>
           </div>
         )}
+        {(brief || summary) && <div className={h.askRow}><AskChips items={briefQuestions()} source="home_brief" /></div>}
       </section>
 
       <section className={h.section} aria-label="This week's games">
@@ -257,6 +260,7 @@ export default function NflHome() {
             {board.slice(0, BOARD_PREVIEW).map((g) => <HomeGameTile key={g.gameId} game={g} />)}
           </Rail>
         )}
+        {board.length > 0 && <div className={h.askRow}><AskChips items={slateQuestions()} source="home_games" /></div>}
         {slate?.byeTeams?.length > 0 && (
           <p className={h.byes}>
             <span>On bye</span>

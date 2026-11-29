@@ -27,7 +27,8 @@ import {
 } from '../../api/nfl';
 import s from '../../components/nfl/nfl.module.css';
 import { trackFilterChange } from '../../analytics/sportEvents';
-import AskAbout from '../../components/ask/AskAbout';
+import AskChips from '../../components/ask/AskChips';
+import { teamQuestions } from '../../components/ask/askPrompts';
 
 const FREE_PIN_LIMIT = 3;
 
@@ -307,7 +308,7 @@ function TeamDetail({ team }) {
             {pinned ? 'Following' : 'Follow team'}
           </button>
         </div>
-        <AskAbout question={`How do the ${team.nickname || team.name} look this week?`} label={`Ask Maximus about the ${team.nickname || team.name}`} source="team_page" />
+        <div className={s.askRow}><AskChips items={teamQuestions(team)} source="team_page" detail={{ team: team.slug }} /></div>
         {pinError && (
           <div className={s.notice}>
             <span>{pinError}</span>
