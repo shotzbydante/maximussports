@@ -35,6 +35,8 @@ export default function StickyGuestCTA({
   // The chat asks for the email itself, after an answer. Here the bar covered
   // the starter questions and the box to type in on a phone.
   if (location.pathname === '/ask' || location.pathname === '/nfl/ask') return null;
+  // The MAX HEAT 5 page has its own email ask among the picks.
+  if (location.pathname === '/max-heat') return null;
 
   return (
     <div className={styles.stickyBar}>

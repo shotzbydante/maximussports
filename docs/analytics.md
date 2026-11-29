@@ -253,3 +253,17 @@ When a Pro checkout is opened and not paid, Stripe expires the session after an 
 | `subscription_started` | server (Stripe webhook) | now also `recovered`: true when the paid checkout was opened from a reminder |
 
 `checkout_started` → `checkout_recovery_sent` → `subscription_started` with `recovered: true` is the recovery funnel. Each send is also a row in `email_send_log` with `digest_type = 'checkout_recovery'`.
+
+## MAX HEAT 5 page (`/max-heat`)
+
+The page the MAX HEAT 5 post links to: the week's five picks with live scores and results, one email ask, and links on to each game page and to Ask Maximus. Short links: `/ig/heat` (campaign `max_heat_5`) and `/ads/heat` (campaign `max_heat_5_ads`).
+
+| Event | Sent from | Properties |
+|---|---|---|
+| `max_heat_viewed` | client | `week`, `published`, `picks`, `live`, `settled` |
+| `max_heat_dwell` | client | `seconds` (5, 15, 30, 60), counted only while the tab is showing |
+| `max_heat_pick_click` | client | `n` (pick number), `target` (`ask` or `game`), `market`, `state` |
+| `max_heat_email_shown` | client | fired once when the email card is at least half on screen |
+| `email_capture_submitted` | client | `placement: max_heat` |
+
+The funnel: `max_heat_viewed` → `max_heat_dwell` (15) → `max_heat_pick_click` or `email_capture_submitted` → `auth_account_created`.
