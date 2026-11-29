@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectMaxHeat, heatFor, currentLine, heatPick, heatSummary, buildMaxHeat, publishMaxHeat, HEAT_TOP } from './maxHeat.js';
+import { selectMaxHeat, heatFor, currentLine, heatPick, heatSummary, buildMaxHeat, publishMaxHeat, pickQuestions, cardQuestions, HEAT_TOP } from './maxHeat.js';
 import { week } from '../seo/_fixtures/nflWeek.js';
 
 const NOW = Date.parse('2026-11-28T20:00:00Z');
@@ -74,7 +74,8 @@ describe('heatPick', () => {
     expect(p).toMatchObject({ n: 1, market: 'total', label: 'Over 38', arrow: 'up', team: null, role: 'recommended', price: -110, book: 'Circa Sports' });
     expect(p.game.path).toBe('/nfl/games/raiders-at-browns');
     expect(p.game.matchup).toBe('Raiders at Browns');
-    expect(p.ask).toBe('Why Over 38 in Raiders at Browns?');
+    expect(p.asks[0]).toBe('Why Over 38 in Raiders at Browns?');
+    expect(p.asks).toHaveLength(3);
     expect(p.result).toMatchObject({ state: 'upcoming', verdict: null });
     expect(p.why).toBe(meta.why);
   });
@@ -156,5 +157,24 @@ describe('publishMaxHeat', () => {
   it('waits when the board has fewer than five', async () => {
     const db = fakeDb({ picks: five.slice(0, 3) });
     expect(await publishMaxHeat({ now: NOW, sb: db, week })).toMatchObject({ published: false, reason: 'not_enough_picks', picks: 3 });
+  });
+});
+
+describe('the questions offered', () => {
+  const base = { label: 'Over 38', matchup: 'Raiders at Browns' };
+  it('fit where the game is', () => {
+    expect(pickQuestions({ ...base, state: 'upcoming' })[0]).toBe('Why Over 38 in Raiders at Browns?');
+    expect(pickQuestions({ ...base, state: 'live' })[0]).toBe('How is Over 38 doing in Raiders at Browns?');
+    expect(pickQuestions({ ...base, state: 'final' })[0]).toBe('What happened in Raiders at Browns?');
+  });
+  it('always name the pick or the game, so each stands on its own in the chat', () => {
+    for (const state of ['upcoming', 'live', 'final']) {
+      for (const q of pickQuestions({ ...base, state })) expect(q).toMatch(/Raiders at Browns/);
+    }
+  });
+  it('lead with results once any game has started', () => {
+    expect(cardQuestions({ upcoming: 5 })[0]).toBe('What are your best bets this week?');
+    expect(cardQuestions({ live: 1, upcoming: 4 })[0]).toBe('How are this week’s picks doing?');
+    expect(cardQuestions({ won: 2, lost: 3 })[0]).toBe('How are this week’s picks doing?');
   });
 });

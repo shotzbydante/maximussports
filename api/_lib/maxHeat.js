@@ -109,6 +109,26 @@ function pickLabel(row, game) {
   return `${t.nickname || t.abbrev} ${line === 0 ? 'PK' : signed(line)}`;
 }
 
+/**
+ * The questions offered on a pick, fitted to where its game is: before
+ * kickoff the reason and what could change it, during the game how it is
+ * going, afterwards what happened. Each is a question Ask Maximus answers
+ * from the board, so each names the pick or the game in full.
+ */
+export function pickQuestions({ label, matchup, state }) {
+  if (state === 'final') return [`What happened in ${matchup}?`, `Why did you like ${label} in ${matchup}?`];
+  if (state === 'live') return [`How is ${label} doing in ${matchup}?`, `Why ${label} in ${matchup}?`];
+  return [`Why ${label} in ${matchup}?`, `Any injuries that matter in ${matchup}?`, `Where is the biggest mismatch in ${matchup}?`];
+}
+
+/** The questions for the whole card: before the games, the board; once they start, how it is going. */
+export function cardQuestions(summary = {}) {
+  const started = (summary.live || 0) + (summary.won || 0) + (summary.lost || 0) + (summary.push || 0) > 0;
+  return started
+    ? ['How are this week’s picks doing?', 'What are your best bets this week?', 'What is the biggest NFL news today?']
+    : ['What are your best bets this week?', 'What is the biggest NFL news today?', 'Which game has the biggest mismatch?'];
+}
+
 /** One pick as the page prints it. */
 export function heatPick(row, game, { n, heat, heatLabel, short = '', why = '' }) {
   const away = side(game.teams?.away);
@@ -150,7 +170,7 @@ export function heatPick(row, game, { n, heat, heatLabel, short = '', why = '' }
     },
     current: currentLine(row, game),
     result,
-    ask: `Why ${label} in ${matchup}?`,
+    asks: pickQuestions({ label, matchup, state: result.state }),
   };
 }
 
@@ -183,6 +203,7 @@ export function buildMaxHeat({ card, rows = [], week, now = Date.now() }) {
     publishedAt: null,
     picks: [],
     summary: heatSummary([]),
+    asks: cardQuestions({}),
     generatedAt: new Date(now).toISOString(),
   };
   if (!card || !Array.isArray(card.picks)) return base;
@@ -196,7 +217,8 @@ export function buildMaxHeat({ card, rows = [], week, now = Date.now() }) {
   const picks = entries.map(({ entry, row }, i) => heatPick(row, gameOf.get(String(row.game_id)), {
     n: i + 1, ...heats[i], short: entry.short || '', why: entry.why || '',
   }));
-  return { ...base, published: picks.length > 0, publishedAt: card.published_at || null, picks, summary: heatSummary(picks) };
+  const summary = heatSummary(picks);
+  return { ...base, published: picks.length > 0, publishedAt: card.published_at || null, picks, summary, asks: cardQuestions(summary) };
 }
 
 async function loadCard(sb, week) {

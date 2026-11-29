@@ -267,3 +267,13 @@ The page the MAX HEAT 5 post links to: the week's five picks with live scores an
 | `email_capture_submitted` | client | `placement: max_heat` |
 
 The funnel: `max_heat_viewed` → `max_heat_dwell` (15) → `max_heat_pick_click` or `email_capture_submitted` → `auth_account_created`.
+
+### Ask chips
+
+`AskChips` (src/components/ask/AskChips.jsx) puts questions on a page that open Ask Maximus in place and send the question. Every placement has its own `source`, which also rides on `ask_opened` and `ask_message_sent`.
+
+| Event | Sent from | Properties |
+|---|---|---|
+| `ask_chip_click` | client | `source`, `position` (1 is the first chip), plus placement detail (`n`, `state` on a MAX HEAT pick) |
+
+Sources on the MAX HEAT 5 page: `max_heat_top` (under the logo), `max_heat_pick` (on each pick, questions change with the game's state), `max_heat_more` (the rest of the board).

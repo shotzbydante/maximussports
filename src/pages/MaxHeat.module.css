@@ -133,16 +133,18 @@
 .why { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); }
 .why b { color: var(--ink); }
 
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.btnAsk, .btnGame {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 12px; border-radius: 14px;
-  font-size: 0.9375rem; font-weight: 800; text-decoration: none; text-align: center;
+.ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.btnGame {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; padding: 10px 12px; border-radius: 14px;
+  background: #eef2f7; color: var(--ink); font-size: 0.9375rem; font-weight: 800; text-decoration: none; text-align: center;
 }
-.btnAsk { background: #1668e3; color: #fff; }
-.btnGame { background: #eef2f7; color: var(--ink); }
-.btnAsk:hover { background: #1259c4; }
 .btnGame:hover { background: #e3e9f2; }
-.btnAsk:focus-visible, .btnGame:focus-visible, .submit:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.btnGame:focus-visible, .submit:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+.heroAsk { margin: 0 0 16px; }
+.more { margin-top: 22px; padding: 18px; border-radius: 22px; border: 1px solid rgba(124, 196, 255, 0.28); background: rgba(12, 33, 72, 0.6); }
+.moreTitle { margin: 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.01em; color: #fff; }
+.moreText { margin: 6px 0 12px; font-size: 0.9375rem; line-height: 1.5; color: #b7c7df; }
 
 /* ── Email ────────────────────────────────────────────────────────────── */
 .email {
@@ -167,7 +169,7 @@
 .error { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; font-weight: 700; color: var(--lose); }
 .emailFoot { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); }
 .emailFoot a { color: inherit; font-weight: 700; }
-@media (max-width: 520px) { .form { grid-template-columns: minmax(0, 1fr); } .btnAsk, .btnGame { font-size: 0.875rem; padding: 10px 6px; } }
+@media (max-width: 520px) { .form { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── States and footer ────────────────────────────────────────────────── */
 .skeleton { height: 420px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); }

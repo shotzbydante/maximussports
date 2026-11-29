@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEOHead from '../components/seo/SEOHead';
 import ConfirmEmailBar from '../components/common/ConfirmEmailBar';
+import AskChips from '../components/ask/AskChips';
 import { useAuth } from '../context/AuthContext';
 import { track } from '../analytics/index';
 import { requestSignupEmail } from '../features/account/signupFlow';
@@ -176,10 +177,10 @@ function PickCard({ pick }) {
       <GameLine game={pick.game} />
       {pick.result?.text && <p className={`${s.result} ${s[(VERDICT[pick.result.verdict] || [])[1]] || ''}`}>{pick.result.text}</p>}
       {pick.why && <p className={s.why}><b>Why:</b> {pick.why}</p>}
-      <div className={s.actions}>
-        <Link className={s.btnAsk} to={`/ask?q=${encodeURIComponent(pick.ask)}`} onClick={() => click('ask')}>Ask Maximus why</Link>
-        <Link className={s.btnGame} to={pick.game.path} onClick={() => click('game')}>Game breakdown →</Link>
+      <div className={s.ask}>
+        <AskChips items={pick.asks} source="max_heat_pick" detail={{ n: pick.n, state: pick.result?.state || 'upcoming' }} />
       </div>
+      <Link className={s.btnGame} to={pick.game.path} onClick={() => click('game')}>Game breakdown →</Link>
     </li>
   );
 }
@@ -290,6 +291,8 @@ export default function MaxHeat() {
           </div>
         </header>
 
+        {card && <div className={s.heroAsk}><AskChips items={card.asks} source="max_heat_top" tone="dark" /></div>}
+
         {card === undefined && <div className={s.skeleton} aria-busy="true" aria-label="Loading this week's picks" />}
 
         {card === null && (
@@ -317,6 +320,19 @@ export default function MaxHeat() {
         )}
 
         {card && !card.published && <EmailCard />}
+
+        {card && (
+          <section className={s.more}>
+            <h2 className={s.moreTitle}>Ask about anything else on the board.</h2>
+            <p className={s.moreText}>Maximus has every game this week: the lines, the matchups, the injuries and the weather.</p>
+            <AskChips
+              tone="dark"
+              source="max_heat_more"
+              label=""
+              items={['Which game has the biggest mismatch?', 'Who is out this week?', 'Any weather games this week?', 'What is your record this season?']}
+            />
+          </section>
+        )}
 
         <footer className={s.foot}>
           <p>Prices are as locked. Lines move, so check before you bet. Every pick and every result is on <Link to="/record">the record</Link>.</p>

@@ -23,6 +23,7 @@ export function pageContext(pathname = '/') {
   const team = path.match(/^\/nfl\/teams\/([a-z0-9]+)$/);
   if (team && nick(team[1])) return { kind: 'team', teams: [team[1]], key: `team:${team[1]}` };
   if (path === '/nfl/insights') return { kind: 'picks', teams: [], key: 'picks' };
+  if (path === '/max-heat') return { kind: 'picks', teams: [], key: 'heat' };
   return { kind: 'home', teams: [], key: 'home' };
 }
 
@@ -30,7 +31,7 @@ export function pageContext(pathname = '/') {
 export function launcherAllowed(pathname = '/') {
   const path = String(pathname).split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/ask' || path === '/nfl/ask') return false; // the full page is already the chat
-  return path === '/' || path === '/nfl' || path.startsWith('/nfl/');
+  return path === '/' || path === '/nfl' || path.startsWith('/nfl/') || path === '/max-heat';
 }
 
 /**
