@@ -4,7 +4,8 @@
  * Everything the agent knows about football comes through this interface.
  * The agent and its tools import only `getConnector()`; no provider code
  * (ESPN, the odds feed, nflverse, Supabase) lives outside a connector.
- * Adding the NBA is a second connector, not a change to the agent.
+ * Men's college basketball is a second connector (./ncaam.js) with its own
+ * read tools; the agent loop is the same.
  *
  * @typedef {object} AskDataConnector
  * @property {string} league
@@ -36,6 +37,7 @@ import seasonModelHandler from '../../nfl/season-model.js';
 import { loadNflHeadlines } from '../../nfl/news/headlines.js';
 import { getNflTeamBySlug } from '../../../src/sports/nfl/teams.js';
 import { getMaxHeat } from '../maxHeat.js';
+import { createNcaamConnector } from './ncaam.js';
 
 /** A stored board newer than this is used as is, without building. */
 const BOARD_FRESH_MS = 15 * 60 * 1000;
@@ -176,8 +178,9 @@ export function createNflConnector(deps = {}) {
   };
 }
 
-/** The connector for a league. NFL is the only one today. */
+/** The connector for a league: the NFL, or men's college basketball ('ncaam', in ./ncaam.js). */
 export function getConnector(league = 'nfl') {
+  if (league === 'ncaam') return createNcaamConnector();
   if (league !== 'nfl') throw new Error(`No Ask Maximus connector for ${league}`);
   return createNflConnector();
 }

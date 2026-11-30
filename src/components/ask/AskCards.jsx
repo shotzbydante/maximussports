@@ -28,17 +28,24 @@ const VERDICT = {
   level: { text: 'Level', tone: 'flat' },
 };
 
+/** A team's logo: the one a college card carries, or the NFL logo for the slug. */
+function Logo({ team, size }) {
+  if (team?.logo) return <img src={team.logo} alt="" width={size} height={size} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />;
+  return <NflLogo slug={team?.slug} size={size} />;
+}
+
 function Team({ team, size = 18 }) {
   if (!team) return null;
   return (
     <span className={a.team}>
-      <NflLogo slug={team.slug} size={size} />
-      <span>{team.name}</span>
+      <Logo team={team} size={size} />
+      <span>{team.rank ? `${team.rank} ` : ''}{team.name}</span>
     </span>
   );
 }
 
 function matchupPath(card) {
+  if (card.league === 'ncaam') return card.gameId ? `/ncaam/games/${card.gameId}` : null;
   return card.away?.slug && card.home?.slug ? `/nfl/games/${card.away.slug}-at-${card.home.slug}` : null;
 }
 
@@ -105,7 +112,7 @@ const PickCard = memo(function PickCard({ card, now, onAsk, onOpen }) {
       </div>
 
       <p className={a.call}>
-        {side && <NflLogo slug={side.slug} size={26} />}
+        {side && <Logo team={side} size={26} />}
         <span className={a.callLabel}>{card.label}</span>
         {price && <span className={a.callPrice}>{price}</span>}
       </p>

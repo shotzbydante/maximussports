@@ -4,7 +4,6 @@ import Layout from './components/layout/Layout';
 import ScrollToTop from './components/layout/ScrollToTop';
 import AnalyticsRouteListener from './components/layout/AnalyticsRouteListener';
 import ErrorBoundary from './components/ErrorBoundary';
-import Home from './pages/Home';
 import Landing from './pages/Landing';
 import { AskProvider } from './components/ask/AskProvider';
 import ToastContainer from './components/common/Toast';
@@ -15,9 +14,12 @@ import WorkspaceGate from './workspaces/WorkspaceGate';
 import RouteGate from './components/common/RouteGate';
 import { WorkspaceId, WORKSPACES } from './workspaces/config';
 
+const NcaamHome   = lazy(() => import('./pages/ncaam/NcaamHome'));
+const NcaamGames  = lazy(() => import('./pages/ncaam/NcaamGames'));
+const NcaamPicks  = lazy(() => import('./pages/ncaam/NcaamPicks'));
+const NcaamGameMatchup = lazy(() => import('./pages/ncaam/NcaamGameMatchup'));
 const Teams       = lazy(() => import('./pages/Teams'));
 const TeamPage    = lazy(() => import('./components/team/TeamPage'));
-const Games       = lazy(() => import('./pages/Games'));
 const Insights    = lazy(() => import('./pages/Insights'));
 const NewsFeed    = lazy(() => import('./pages/NewsFeed'));
 const Alerts      = lazy(() => import('./pages/Alerts'));
@@ -65,7 +67,6 @@ const RenderNbaDaily = lazy(() => import('./pages/RenderNbaDaily'));
 const RenderNflDaily = lazy(() => import('./pages/RenderNflDaily'));
 const CollegeBasketballPicksToday = lazy(() => import('./pages/CollegeBasketballPicksToday'));
 const MarchMadnessHub = lazy(() => import('./pages/MarchMadnessHub'));
-const GameMatchup = lazy(() => import('./pages/GameMatchup'));
 const Bracketology = lazy(() => import('./pages/Bracketology'));
 const Friends = lazy(() => import('./pages/Friends'));
 const Join = lazy(() => import('./pages/Join'));
@@ -98,18 +99,20 @@ export default function App() {
 
                   {/* ══ NCAAM routes (canonical: /ncaam/...) ══ */}
                   <Route path="ncaam">
-                    <Route index element={<Home />} />
+                    <Route index element={<NcaamHome />} />
                     <Route path="teams" element={<Teams />} />
                     <Route path="teams/:slug" element={<TeamPage />} />
-                    <Route path="games" element={<Games />} />
-                    <Route path="insights" element={<Insights />} />
+                    <Route path="games" element={<NcaamGames />} />
+                    <Route path="insights" element={<NcaamPicks />} />
+                    {/* Rankings, title odds and against-the-spread leaders: the page that used to be Odds Insights. */}
+                    <Route path="trends" element={<Insights />} />
                     <Route path="odds-insights" element={<Navigate to="/ncaam/insights" replace />} />
                     <Route path="news" element={<NewsFeed />} />
                     <Route path="alerts" element={<Alerts />} />
                     <Route path="bracketology" element={<Bracketology />} />
                     <Route path="friends" element={<Friends />} />
                     <Route path="join" element={<Join />} />
-                    <Route path="games/:matchupSlug" element={<GameMatchup />} />
+                    <Route path="games/:matchupSlug" element={<NcaamGameMatchup />} />
                     <Route path="college-basketball-picks-today" element={<CollegeBasketballPicksToday />} />
                     <Route path="march-madness-betting-intelligence" element={<MarchMadnessHub />} />
                     <Route path="dashboard" element={<Navigate to="/dashboard" replace />} />

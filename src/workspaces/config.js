@@ -181,6 +181,8 @@ export const WORKSPACES = {
       games: true,
       newsFeed: true,
       picks: true,
+      // Ask Maximus answers college basketball questions from the college board and slate.
+      ask: true,
     },
     access: { public: true },
     labels: {

@@ -5,7 +5,7 @@
  * Every page asks this once, so it does no real work: it reads the rollout
  * switch and the week's stored picks board. No model call, no build.
  *
- *   { enabled, week, picks, games, nextKickoff }
+ *   { enabled, week, picks, games, nextKickoff, ncaam: { picks, leans, games } }
  *
  * `picks` is how many recommended picks are on the board; the launcher's
  * one-line prompt is written from these numbers on the page.
@@ -19,6 +19,7 @@ import { verifyUserToken } from '../_lib/supabaseAdmin.js';
 import { isAdminEmail } from '../_lib/admin.js';
 import { isClaudeConfigured } from '../_lib/claude.js';
 import { getLatestNflPicksBoard } from '../_lib/nflPicksBuilder.js';
+import { getLatestNcaamPicksBoard } from '../_lib/ncaamPicksBuilder.js';
 import { rolloutMode, splitBoard } from '../_lib/ask/policy.js';
 
 const OFF = { enabled: false };
@@ -36,6 +37,15 @@ export function boardSummary(board, now = Date.now()) {
     games: new Set([...recommended, ...leans].map((p) => String(p.gameId))).size,
     nextKickoff: kicks.length ? new Date(Math.min(...kicks)).toISOString() : null,
   };
+}
+
+/** The same few numbers for today's college basketball board. Exported for tests. */
+export function collegeSummary(board, now = Date.now()) {
+  if (!board) return {};
+  const ahead = (p) => Date.parse(p?.matchup?.startTime) > now;
+  const picks = (board.heroPicks || []).filter(ahead);
+  const leans = (board.trackingPicks || []).filter(ahead);
+  return { picks: picks.length, leans: leans.length, games: new Set([...picks, ...leans].map((p) => String(p.gameId))).size };
 }
 
 async function isAdminRequest(req) {
@@ -61,6 +71,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   }
 
-  const board = await getLatestNflPicksBoard().catch(() => null);
-  return res.status(200).json({ enabled: true, ...boardSummary(board) });
+  const [board, college] = await Promise.all([
+    getLatestNflPicksBoard().catch(() => null),
+    getLatestNcaamPicksBoard().catch(() => null),
+  ]);
+  return res.status(200).json({ enabled: true, ...boardSummary(board), ...(college ? { ncaam: collegeSummary(college) } : {}) });
 }
