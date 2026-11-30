@@ -47,6 +47,18 @@
     "api/cron/nfl/build-picks.js": {
       "maxDuration": 60
     },
+    "api/ncaam/picks/built.js": {
+      "maxDuration": 60
+    },
+    "api/ncaam/chat/homeSummary.js": {
+      "maxDuration": 60
+    },
+    "api/cron/ncaam/build-picks.js": {
+      "maxDuration": 60
+    },
+    "api/cron/ncaam/settle-yesterday.js": {
+      "maxDuration": 60
+    },
     "api/cron/nfl/review-games.js": {
       "maxDuration": 60
     },
@@ -188,6 +200,9 @@
     {"path": "/api/cron/nfl/build-scorecard",                      "schedule": "45 9 * * *"},
     {"path": "/api/cron/nfl/build-picks",                          "schedule": "*/10 * * * *"},
     {"path": "/api/cron/nfl/review-games",                         "schedule": "7,37 * * * *"},
+    {"path": "/api/cron/ncaam/build-picks",                        "schedule": "3-59/10 * * * *"},
+    {"path": "/api/cron/ncaam/settle-yesterday",                   "schedule": "30 10 * * *"},
+    {"path": "/api/cron/ncaam/build-scorecard",                    "schedule": "45 10 * * *"},
     {"path": "/api/cron/instagram/refresh-token",                          "schedule": "17 11 * * 1"}
   ]
 }

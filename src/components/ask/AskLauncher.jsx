@@ -57,7 +57,7 @@ export default function AskLauncher() {
     const show = setTimeout(() => {
       writePeeks({ ...state, seen: [...seen, key] });
       setPeek({ key, ...peekLine(ctx, status || {}) });
-      track('ask_peek_shown', { sport: 'nfl', page: ctx.kind });
+      track('ask_peek_shown', { sport: ctx.league || 'nfl', page: ctx.kind });
       hide = setTimeout(() => setPeek(null), PEEK_FOR_MS);
     }, PEEK_AFTER_MS);
     return () => { clearTimeout(show); clearTimeout(hide); };

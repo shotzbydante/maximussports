@@ -36,6 +36,8 @@ import { isAdminEmail } from '../_lib/admin.js';
 import { isClaudeConfigured } from '../_lib/claude.js';
 import { captureEvent } from '../_lib/posthogServer.js';
 import { NFL_SLUGS } from '../../src/sports/nfl/teams.js';
+import { TEAMS as CBB_TEAMS } from '../../data/teams.js';
+import { schoolName } from '../../src/features/ncaam/schoolName.js';
 import { canAsk, canUse, limitsFor, guestCeilings, rolloutMode, TIERS, MAX_MESSAGE_CHARS } from '../_lib/ask/policy.js';
 import { beginTurn, saveReply, undoTurn, listThread, usedToday, clearThread } from '../_lib/ask/thread.js';
 import { takeGuestTurn, refundGuestTurn, guestUsed, cleanDeviceId, clientIp } from '../_lib/ask/guestLimit.js';
@@ -98,12 +100,40 @@ function parseBody(req) {
   try { return JSON.parse(req.body || '{}'); } catch { return {}; }
 }
 
-/** The page the visitor opened chat from. Only known kinds and real team slugs get through. */
+const CBB_SLUGS = new Set(CBB_TEAMS.map((t) => t.slug));
+// "Duke Blue Devils" is "Duke" in a sentence.
+const CBB_NAMES = new Map(CBB_TEAMS.map((t) => [t.slug, schoolName(t.name)]));
+
+/**
+ * The page the visitor opened chat from. Only known kinds, real NFL team
+ * slugs, a numeric college game id and a college team slug the app has a
+ * page for get through. Nothing here is free text.
+ */
 export function cleanPage(raw) {
   const kind = ['game', 'team', 'picks', 'heat', 'home'].includes(raw?.kind) ? raw.kind : null;
   if (!kind) return null;
+  if (raw.league === 'ncaam') {
+    if (kind === 'heat') return null;
+    const gameId = /^\d{6,12}$/.test(String(raw.gameId || '')) ? String(raw.gameId) : null;
+    const slug = String(raw.teams?.[0] || '').toLowerCase();
+    return { league: 'ncaam', kind, teams: CBB_SLUGS.has(slug) ? [slug] : [], gameId };
+  }
   const teams = (Array.isArray(raw.teams) ? raw.teams : []).map((s) => String(s).toLowerCase()).filter((s) => NFL_SLUGS.has(s)).slice(0, 2);
   return { kind, teams };
+}
+
+/** Names for a college page, from the day's games and the team list: the model never sees a name the browser sent. */
+async function labelCollegePage(page, connector) {
+  if (page?.league !== 'ncaam') return page;
+  try {
+    if (page.kind === 'game' && page.gameId) {
+      const { games } = await connector.games();
+      const g = games.find((x) => String(x.gameId) === page.gameId);
+      if (g) return { ...page, label: `${g.teams.away.name} ${g.venue?.neutralSite ? 'vs' : 'at'} ${g.teams.home.name}` };
+    }
+    if (page.kind === 'team' && page.teams[0]) return { ...page, label: CBB_NAMES.get(page.teams[0]) || null };
+  } catch { /* the page line is optional */ }
+  return page;
 }
 
 /** The browser's analytics id, if it sent a plausible one. Used only to file events under the right visitor. */
@@ -172,11 +202,12 @@ export default async function handler(req, res) {
   if (!asked.ok) return refuse(asked.code);
 
   const started = Date.now();
-  const page = cleanPage(body.context?.page);
+  const ncaam = getConnector('ncaam');
+  const page = await labelCollegePage(cleanPage(body.context?.page), ncaam);
   // File the server's events under the same visitor as the browser's: the account id, or the browser's analytics id.
   const who = guest ? (cleanVisitorId(body.visitor) || device || 'guest') : user.id;
   const base = {
-    sport: 'nfl', channel: 'web', plan: limits.tier, signed_in: !guest, page: page?.kind || null,
+    sport: page?.league || 'nfl', channel: 'web', plan: limits.tier, signed_in: !guest, page: page?.kind || null,
     page_teams: page?.teams || [], rollout: rolloutMode(), question: forAnalytics(asked.text),
   };
 
@@ -223,6 +254,7 @@ export default async function handler(req, res) {
       limits,
       context: { teams, page },
       connector: getConnector('nfl'),
+      connectors: { ncaam },
       onText: (delta) => send({ type: 'text', delta }),
       onReset: () => send({ type: 'reset' }),
       onStatus: (label) => send({ type: 'status', label }),

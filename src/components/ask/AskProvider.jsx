@@ -149,7 +149,7 @@ function AskState({ userId, authLoading, status, children }) {
     setMessages((prev) => [...prev, mine]);
     const started = Date.now();
     const page = pageContext(pathRef.current);
-    track('ask_message_sent', { sport: SPORT, source, length: text.length, page: page.kind, signed_in: !!userId });
+    track('ask_message_sent', { sport: page.league || SPORT, source, length: text.length, page: page.kind, signed_in: !!userId });
 
     const result = await sendMessage(text, {
       page: { kind: page.kind, teams: page.teams },
@@ -169,7 +169,7 @@ function AskState({ userId, authLoading, status, children }) {
       if (!userId) writeGuestThread(next);
       const cards = result.message.cards || [];
       track('ask_answer_shown', {
-        sport: SPORT, source, page: page.kind, plan: result.usage?.tier,
+        sport: page.league || SPORT, source, page: page.kind, plan: result.usage?.tier,
         cards: cards.filter((c) => c.type !== 'chips').length,
         locked: cards.some((c) => c.type === 'locked'),
         pro_offer: cards.some((c) => c.type === 'upgrade'),
@@ -180,7 +180,7 @@ function AskState({ userId, authLoading, status, children }) {
       setMessages(before);
       if (result.code !== 'capped') setDraft(text);
       setNotice(result.code === 'capped' ? null : { code: result.code, message: result.message });
-      track('ask_error', { sport: SPORT, code: result.code, page: page.kind });
+      track('ask_error', { sport: page.league || SPORT, code: result.code, page: page.kind });
     }
     setStreamed('');
     setWorking('');
@@ -214,7 +214,9 @@ function AskState({ userId, authLoading, status, children }) {
   const openAsk = useCallback(({ question = null, source = 'launcher' } = {}) => {
     setWanted(true);
     setOpen(true);
-    track('ask_opened', { sport: SPORT, source, page: pageContext(pathRef.current).kind, with_question: !!question });
+    const from = pageContext(pathRef.current);
+    // The section chat was opened from: 'ncaam' on a college basketball page, otherwise the NFL.
+    track('ask_opened', { sport: from.league || SPORT, source, page: from.kind, with_question: !!question });
     if (question) setQueued({ question, source });
   }, []);
   const close = useCallback(() => { setOpen(false); setExpanded(false); setIdeasOpen(false); }, []);

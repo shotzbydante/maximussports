@@ -8,8 +8,13 @@
  */
 
 import { getNflTeamBySlug } from '../../sports/nfl/teams.js';
+import { TEAMS as CBB_TEAMS } from '../../data/teams.js';
+import { schoolName } from '../../features/ncaam/schoolName.js';
 
 const nick = (slug) => getNflTeamBySlug(slug)?.nickname || null;
+/** "Duke Blue Devils" is "Duke" in a sentence. Null for a school the app has no page for. */
+const CBB_NAME = new Map(CBB_TEAMS.map((t) => [t.slug, schoolName(t.name)]));
+export const school = (slug) => CBB_NAME.get(slug) || null;
 
 /**
  * The page chat was opened from.
@@ -18,6 +23,7 @@ const nick = (slug) => getNflTeamBySlug(slug)?.nickname || null;
  */
 export function pageContext(pathname = '/') {
   const path = String(pathname).split('?')[0].replace(/\/+$/, '') || '/';
+  if (path === '/ncaam' || path.startsWith('/ncaam/')) return collegeContext(path);
   const game = path.match(/^\/nfl\/games\/([a-z0-9]+)-at-([a-z0-9]+)$/);
   if (game && nick(game[1]) && nick(game[2])) return { kind: 'game', teams: [game[1], game[2]], key: `game:${game[1]}-${game[2]}` };
   const team = path.match(/^\/nfl\/teams\/([a-z0-9]+)$/);
@@ -27,11 +33,23 @@ export function pageContext(pathname = '/') {
   return { kind: 'home', teams: [], key: 'home' };
 }
 
-/** Where the launcher lives: the home pages and the NFL section. Never over sign-up, checkout or admin. */
+/** A college basketball page. `league: 'ncaam'` rides along so the answer is about the right sport. */
+function collegeContext(path) {
+  const base = { league: 'ncaam', teams: [] };
+  const game = path.match(/^\/ncaam\/games\/(\d{6,12})$/);
+  if (game) return { ...base, kind: 'game', gameId: game[1], key: `cbb-game:${game[1]}` };
+  const team = path.match(/^\/ncaam\/teams\/([a-z0-9-]+)$/);
+  if (team && school(team[1])) return { ...base, kind: 'team', teams: [team[1]], key: `cbb-team:${team[1]}` };
+  if (path === '/ncaam/insights') return { ...base, kind: 'picks', key: 'cbb-picks' };
+  return { ...base, kind: 'home', key: 'cbb-home' };
+}
+
+/** Where the launcher lives: the home pages and the NFL and college basketball sections. Never over sign-up, checkout or admin. */
 export function launcherAllowed(pathname = '/') {
   const path = String(pathname).split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/ask' || path === '/nfl/ask') return false; // the full page is already the chat
-  return path === '/' || path === '/nfl' || path.startsWith('/nfl/') || path === '/max-heat';
+  return path === '/' || path === '/nfl' || path.startsWith('/nfl/') || path === '/max-heat'
+    || path === '/ncaam' || path.startsWith('/ncaam/');
 }
 
 /**
@@ -40,6 +58,7 @@ export function launcherAllowed(pathname = '/') {
  * @returns {{ text: string, question: string }}
  */
 export function peekLine(ctx, status = {}) {
+  if (ctx.league === 'ncaam') return collegePeek(ctx, status.ncaam || {});
   const [a, b] = ctx.teams.map(nick);
   if (ctx.kind === 'game') return { text: `${a} at ${b}. Want my read?`, question: `Break down ${a} at ${b}` };
   if (ctx.kind === 'team') return { text: `Ask me about the ${a}.`, question: `How do the ${a} look this week?` };
@@ -56,12 +75,38 @@ export function peekLine(ctx, status = {}) {
     : { text: `Lines are up for ${week}. Ask me about any game.`, question: 'What are the lines this week?' };
 }
 
+function collegePeek(ctx, board) {
+  const name = school(ctx.teams[0]);
+  if (ctx.kind === 'game') return { text: 'Want my read on this game?', question: 'Break down this game' };
+  if (ctx.kind === 'team' && name) return { text: `Ask me about ${name}.`, question: `How good is ${name} this season?` };
+  const picks = Number(board.picks) || 0;
+  const leans = Number(board.leans) || 0;
+  if (picks > 0) return { text: `${picks} college ${picks === 1 ? 'price beats' : 'prices beat'} the market today. Ask me which.`, question: 'What are your best college basketball bets today?' };
+  if (leans > 0) return { text: 'I have a lean on every ranked game today. Want them?', question: 'What are your strongest college basketball leans today?' };
+  return { text: 'College lines are going up. Ask me about any game.', question: 'What college basketball games are on today?' };
+}
+
+const COLLEGE_STARTERS = {
+  game: ['Break down this game', 'Who do you like here?', 'Which book has the best price on this game?', 'How do these two teams rate?'],
+  picks: ['What are your best college basketball bets today?', 'Which lean do you like most, and why?', 'How are today’s college picks doing?', 'What is your college basketball record?'],
+};
+
 /**
  * Four questions to start from, fitted to the page and the visitor.
  * @param {{ kind: string, teams: string[] }} ctx
  * @param {{ followed?: string, shopPrices?: boolean }} [who] first followed team; whether price shopping is included
  */
 export function starters(ctx, { followed = null, shopPrices = false } = {}) {
+  if (ctx.league === 'ncaam') {
+    const name = school(ctx.teams[0]);
+    if (ctx.kind === 'team' && name) return [`How good is ${name} this season?`, `Does ${name} play today?`, `What is the line on the ${name} game?`, 'Show me the Top 25'];
+    return COLLEGE_STARTERS[ctx.kind] || [
+      'What are your best college basketball bets today?',
+      'Which college game is the closest call today?',
+      'Show me the Top 25',
+      'What are your best NFL bets this week?',
+    ];
+  }
   const [a, b] = ctx.teams.map(nick);
   if (ctx.kind === 'game') {
     return [
@@ -92,6 +137,7 @@ export function starters(ctx, { followed = null, shopPrices = false } = {}) {
  * the game-level prompts name it; otherwise they ask about the whole week.
  */
 export function ideas(ctx, { followed = null, shopPrices = false } = {}) {
+  if (ctx?.league === 'ncaam') return collegeIdeas(ctx);
   const team = nick(ctx?.teams?.[0]) || nick(followed);
   const game = team ? `the ${team} game` : null;
   return [
@@ -135,6 +181,57 @@ export function ideas(ctx, { followed = null, shopPrices = false } = {}) {
         { emoji: '📒', title: 'My record, wins and losses both.', sub: 'Every graded pick at the price it was locked at, in units.', question: 'What is your record this season?' },
         { emoji: '🔍', title: 'Which picks missed, and why.', sub: 'The misses, stated plainly, at the price they were locked at.', question: 'Which picks lost last week?' },
         { emoji: '📏', title: 'Did I beat the closing line?', sub: 'The cleanest test of whether a pick had value when it was made.', question: 'How often do your picks beat the closing line?' },
+      ],
+    },
+  ];
+}
+
+/**
+ * The ideas page on a college basketball page: what Maximus can do for
+ * college hoops, then a way back to the NFL. Only things the college tools
+ * can answer are offered: there is no injury report or player data.
+ */
+function collegeIdeas(ctx) {
+  const name = school(ctx?.teams?.[0]);
+  const game = ctx?.kind === 'game' ? 'this game' : name ? `the ${name} game` : null;
+  return [
+    {
+      title: 'Today’s college calls',
+      items: [
+        { emoji: '🎯', title: 'Best bets today, with the price and the book.', sub: 'A recommended pick is a sportsbook price that beats the market. I name the book.', question: 'What are your best college basketball bets today?' },
+        { emoji: '🧭', title: 'A lean on every ranked game.', sub: 'The side my ratings prefer against the line, marked as a lean and graded like the rest.', question: 'Give me your lean on every ranked game today' },
+        { emoji: '🧠', title: 'Ask me why. I’ll walk through it.', sub: 'The market’s fair price, the book’s number and the gap between them.', question: 'Walk me through the reasoning on your strongest college call' },
+        { emoji: '📺', title: 'Games on? I’ll tell you how the calls are doing.', sub: 'Live score, and whether each call is on track.', question: 'How are today’s college basketball picks doing?' },
+      ],
+    },
+    {
+      title: 'Matchups and ratings',
+      items: [
+        { emoji: '🏀', title: 'Break down a game.', sub: 'The line, both teams’ ratings on offense and defense, and the score my ratings project.', question: game ? `Break down ${game}` : 'Break down the best college game today' },
+        { emoji: '📐', title: 'Is the line fair?', sub: 'The spread and total against what my ratings project, and which side that favours.', question: game ? `Is the line fair in ${game}?` : 'Which college line today is furthest from your ratings?' },
+        { emoji: '🚨', title: 'Upset watch.', sub: 'Ranked teams laying a short number, and where the ratings like the underdog.', question: 'Which ranked team is on upset watch today?' },
+        { emoji: '🏅', title: 'How good is a team, really?', sub: 'My rating for any team with its national rank on offense and defense.', question: name ? `How good is ${name} this season?` : 'Who are the top teams in your ratings?' },
+      ],
+    },
+    {
+      title: 'Prices',
+      items: [
+        { emoji: '🛒', title: 'I’ll shop every book for the best number.', sub: 'Spread, total and moneyline side by side. Half a point matters in college.', question: game ? `Which book has the best price on ${game}?` : 'Which book has the best price on your strongest college call?' },
+      ],
+    },
+    {
+      title: 'The slate and the poll',
+      items: [
+        { emoji: '🗓️', title: 'Today’s games, lines and scores.', sub: 'Every game with a ranked team, plus any other you ask for.', question: 'What college basketball games are on today?' },
+        { emoji: '📊', title: 'The AP Top 25.', sub: 'The poll with each team’s record, beside my own ratings.', question: 'Show me the Top 25' },
+        { emoji: '📰', title: 'The news that matters, with the source.', sub: 'College basketball headlines, each linked to its outlet.', question: 'What is the biggest college basketball news today?' },
+      ],
+    },
+    {
+      title: 'Keeping me honest',
+      items: [
+        { emoji: '📒', title: 'My college record, wins and losses both.', sub: 'Recommended picks and leans, graded separately, in units.', question: 'What is your college basketball record?' },
+        { emoji: '🏈', title: 'I do the NFL too.', sub: 'This week’s picks, matchups unit by unit, injuries and the MAX HEAT 5.', question: 'What are your best NFL bets this week?' },
       ],
     },
   ];

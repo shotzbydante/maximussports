@@ -1,6 +1,6 @@
 # Ask Maximus
 
-A conversational agent inside Maximus Sports. Anyone on the landing page or an NFL page can ask about this week's picks, prices, matchups, injuries, teams, news and the record, and gets a short answer with cards built from the same data the pages use. Built on the blueprint from the Wally project: one agent function, one thread per account, structured answers, policy in code. The audit behind this version is `docs/ask-maximus-full-audit-v1.md`.
+A conversational agent inside Maximus Sports. Anyone on the landing page, an NFL page or a college basketball page can ask about this week's picks, prices, matchups, injuries, teams, news and the record, and gets a short answer with cards built from the same data the pages use. Built on the blueprint from the Wally project: one agent function, one thread per account, structured answers, policy in code. The audit behind this version is `docs/ask-maximus-full-audit-v1.md`.
 
 ## The rules
 
@@ -74,6 +74,25 @@ Why `say` lives inside the display tool: on the current model, anything written 
 | `get_standings` | read | Division and conference tables |
 | `get_news` | read | Headlines, league-wide or for a team |
 | `show_picks`, `show_games`, `show_prices`, `show_record`, `show_team`, `show_news` | display | Take `say` plus ids; the server builds the cards |
+
+## College basketball
+
+Added Nov 30, 2026. The agent loop, the checks and the display tools are shared; college basketball has its own connector, read tools and cards in `api/_lib/ask/ncaam.js`.
+
+| Tool | What it gives |
+|---|---|
+| `get_cbb_picks` | Today's recommended picks and leans with price, book and reason; calls already tipped off |
+| `get_cbb_slate` | Today's featured games (or every Division I game) with lines and scores |
+| `get_cbb_game` | One game: lines, both teams' Maximus ratings, the projected score, the calls on it |
+| `shop_cbb_prices` | Every book's numbers for a game and the best on each side |
+| `get_cbb_team`, `get_cbb_rankings` | A team's rating and rank; the AP Top 25 |
+| `get_cbb_record`, `get_cbb_news` | The graded record; headlines |
+
+- College ids are namespaced (`ncaam-` picks, `cbb-` games, `cbb-news-` headlines), so `show_picks`, `show_games`, `show_prices` and `show_news` know which board to read. `show_record` takes `league: "ncaam"`.
+- Plans work as for the NFL. A visitor with no account sees what the signed-out college picks page shows (the recommended picks, topped up to three with leans, chosen by `freeCalls()` for both), and not the ratings' projection or calls in play. Price shopping is Pro, in chat and on the matchup page.
+- There is no injury, roster or player data for college basketball. The tools say so in their results and the prompt forbids filling the gap.
+- A page tells the agent its sport (`context.page.league`). The game or team name in the prompt is written by the server from the day's slate, never taken from the browser.
+- The launcher shows on `/ncaam` pages. The ideas page and starter questions switch to college ones there (`askContext.js`).
 
 ## Where it lives
 

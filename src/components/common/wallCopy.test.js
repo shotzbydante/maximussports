@@ -26,11 +26,18 @@ describe('wallCopy', () => {
     expect(wallCopy({ sport: 'nfl', pathname: '/nfl/games' }).button).toBe('Open the full page');
   });
 
-  it('offers no chat question outside the NFL, where chat has no data', () => {
-    for (const sport of ['nba', 'mlb', 'ncaam']) {
+  it('offers no chat question for the NBA and MLB, where chat has no data', () => {
+    for (const sport of ['nba', 'mlb']) {
       const c = wallCopy({ sport, pathname: `/${sport}/games` });
       expect(c.ask).toBeNull();
       expect(c.title).toMatch(/^See the full/);
     }
+  });
+
+  it('names what is behind the wall on the college pages, with a college question', () => {
+    expect(wallCopy({ sport: 'ncaam', pathname: '/ncaam/insights' })).toMatchObject({ title: 'See the call on every game', button: 'Show me the full board' });
+    expect(wallCopy({ sport: 'ncaam', pathname: '/ncaam/games/401900001' }).ask).toBe('Break down this game');
+    expect(wallCopy({ sport: 'ncaam', pathname: '/ncaam/games' }).ask).toMatch(/college basketball/);
+    expect(wallCopy({ sport: 'ncaam', pathname: '/ncaam/teams/duke-blue-devils' }).ask).toBeNull();
   });
 });

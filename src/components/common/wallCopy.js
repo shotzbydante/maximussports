@@ -14,13 +14,26 @@ const GENERIC = {
   mlb: { title: 'See the full MLB board', sub: 'Every matchup, pick, odds insight and team brief.' },
   nba: { title: 'See the full NBA board', sub: 'Every game tonight, the picks, team intel and the daily brief.' },
   nfl: { title: 'See the full NFL board', sub: 'Every game this week, the picks with their reasons, team intel and season projections.' },
-  ncaam: { title: 'See the full college basketball board', sub: 'Bracketology, picks, results against the spread and team intel.' },
+  ncaam: { title: 'See the full college basketball board', sub: 'Every game today, the picks with their reasons, rankings and team intel.' },
 };
 
 const nick = (slug) => { const t = getNflTeamBySlug(slug); return t?.nickname || t?.name || null; };
 
 export function wallCopy({ sport = 'mlb', pathname = '' } = {}) {
   const base = { ...(GENERIC[sport] || GENERIC.mlb), button: 'Open the full page', ask: null, askLabel: null };
+  if (sport === 'ncaam') {
+    const ask = { ask: 'What are your best college basketball bets today?', askLabel: 'Not ready? Ask for the best bets' };
+    if (/^\/ncaam\/insights\/?$/.test(pathname)) {
+      return { ...base, title: 'See the call on every game', sub: 'Every spread, total and moneyline today, with the reasons, the prices at each sportsbook and the graded record.', button: 'Show me the full board', ...ask };
+    }
+    if (/^\/ncaam\/games\/[^/]+\/?$/.test(pathname)) {
+      return { ...base, title: 'See the full breakdown', sub: 'Our call on the spread and the total, how the two teams rate, and the line at each sportsbook.', button: 'Show me the full breakdown', ask: 'Break down this game', askLabel: 'Not ready? Ask about this game' };
+    }
+    if (/^\/ncaam\/games\/?$/.test(pathname)) {
+      return { ...base, title: 'See every game today', sub: 'Live scores, lines and our call on every featured game, plus the rest of Division I.', button: 'Show me every game', ...ask };
+    }
+    return base;
+  }
   if (sport !== 'nfl') return base;
 
   const game = /^\/nfl\/games\/([a-z0-9]+)-at-([a-z0-9]+)\/?$/i.exec(pathname);
