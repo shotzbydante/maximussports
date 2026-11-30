@@ -145,8 +145,11 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const t = useAskThread();
   const { pathname } = useLocation();
   const { pinnedTeams } = usePinnedTeams({ sport: SPORT });
-  const mascot = mascotFor(SPORT).flat;
-  const { messages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, ask, clear, want, tier, userId, guestPass, maxChars } = t;
+  const ctx = useMemo(() => pageContext(pathname), [pathname]);
+  const college = ctx.league === 'ncaam';
+  // Maximus holds a basketball on a college page.
+  const mascot = mascotFor(college ? 'ncaam' : SPORT).flat;
+  const { messages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, askedKey, ask, clear, want, tier, userId, guestPass, maxChars } = t;
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [emailClosed, setEmailClosed] = useState(emailPromptClosed);
@@ -237,7 +240,6 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const onOpen = useCallback((card) => track('ask_card_opened', { sport: SPORT, card_type: card.type, game_id: card.gameId }), []);
   const onClear = async () => { setConfirmClear(false); await clear(); };
 
-  const ctx = useMemo(() => pageContext(pathname), [pathname]);
   const prompts = useMemo(
     () => starters(ctx, { followed: pinnedTeams?.[0], shopPrices: !!usage?.shopPrices }),
     [ctx, pinnedTeams, usage?.shopPrices],
@@ -247,7 +249,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
     [ctx, pinnedTeams, usage?.shopPrices],
   );
   const toggleIdeas = () => {
-    if (!showIdeas) track('ask_ideas_opened', { sport: SPORT, page: ctx.kind, from: 'page' });
+    if (!showIdeas) track('ask_ideas_opened', { sport: ctx.league || SPORT, page: ctx.kind, from: 'page' });
     setShowIdeas(!showIdeas);
   };
   // Opening the ideas page starts it from the top.
@@ -267,6 +269,9 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   // of the greeting: the page's own heading has said whose page this is.
   const top = useTopCall(variant === 'page');
   const leadWithCall = variant === 'page' && !off && !capped && top !== null;
+  // An earlier conversation is still in the panel when it opens on a new page:
+  // offer that page's questions above the box, so the next one is about what is on screen.
+  const offerPageQuestions = variant === 'panel' && !empty && !loading && !showIdeas && !busy && !off && !capped && askedKey !== ctx.key;
 
   return (
     <section className={`${a.chat} ${variant === 'panel' ? a.inPanel : a.inPage}`} aria-label="Ask Maximus">
@@ -301,9 +306,9 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
             ) : (
               <>
                 {variant === 'page' && <img className={a.hero} src={mascot} alt="" width="72" height="72" />}
-                <h2 className={a.hello}>I’m Maximus. I’ve done the math on this week.</h2>
+                <h2 className={a.hello}>{college ? 'I’m Maximus. I’ve done the math on today’s college games.' : 'I’m Maximus. I’ve done the math on this week.'}</h2>
                 <p className={a.sub}>
-                  Ask about a pick, a price or a matchup. I’ll give you my call and the reason, and say how strong it is.
+                  {college ? 'Ask about a game, a price or a team.' : 'Ask about a pick, a price or a matchup.'} I’ll give you my call and the reason, and say how strong it is.
                   {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
                 </p>
               </>
@@ -360,6 +365,11 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
             <span aria-hidden="true">💡</span> {showIdeas ? 'Back to chat' : 'See what I can do'}
           </button>
         )}
+        {offerPageQuestions && (
+          <div className={a.dockChips} role="group" aria-label="Questions for this page">
+            <Chips items={prompts} onAsk={send} disabled={busy} source="page_starter" />
+          </div>
+        )}
         {notice && <p className={a.notice} role="alert">{notice.message}</p>}
         {off && !loading && (
           <p className={a.notice} role="status">
@@ -377,7 +387,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
               className={a.input}
               rows={1}
               value={draft}
-              placeholder="Ask about a pick, a price or a matchup"
+              placeholder={college ? 'Ask about a college game, a price or a team' : 'Ask about a pick, a price or a matchup'}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               disabled={off || loading}

@@ -43,7 +43,9 @@ export default function AskLauncher() {
   const wasOpen = useRef(false);
 
   const allowed = launcherAllowed(pathname);
-  const key = pageContext(pathname).key;
+  const here = pageContext(pathname);
+  const key = here.key;
+  const sport = here.league || 'nfl';
 
   // One line, once per kind of page, a few seconds after arriving. Never
   // again after it has been dismissed or the panel has been used.
@@ -72,7 +74,7 @@ export default function AskLauncher() {
   if (!enabled || !allowed) return null;
 
   const line = peek && peek.key === key ? peek : null;
-  const quiet = () => { writePeeks({ ...readPeeks(), off: true }); setPeek(null); track('ask_peek_dismissed', { sport: 'nfl' }); };
+  const quiet = () => { writePeeks({ ...readPeeks(), off: true }); setPeek(null); track('ask_peek_dismissed', { sport }); };
   const stopPeeks = () => { writePeeks({ ...readPeeks(), off: true }); setPeek(null); };
   // Signed out, an open page carries the sign-up bar along the bottom: sit above it.
   const aboveBar = !user && pathname !== '/' && getRouteAccess(pathname) !== 'preview';
@@ -101,7 +103,7 @@ export default function AskLauncher() {
         aria-label="Ask Maximus"
         aria-haspopup="dialog"
       >
-        <span className={a.puckFace}><img src={mascotFor('nfl').flat} alt="" width="34" height="34" /></span>
+        <span className={a.puckFace}><img src={mascotFor(sport).flat} alt="" width="34" height="34" /></span>
         <span className={a.puckLabel}>Ask Maximus</span>
       </button>
     </div>

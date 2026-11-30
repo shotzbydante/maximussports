@@ -44,6 +44,15 @@ function collegeContext(path) {
   return { ...base, kind: 'home', key: 'cbb-home' };
 }
 
+/**
+ * What a question carries to the server about the page it was asked from.
+ * The league and a college game id must ride along: the server reads a page
+ * with no league as an NFL page.
+ */
+export function pagePayload(ctx) {
+  return { kind: ctx.kind, teams: ctx.teams, ...(ctx.league ? { league: ctx.league } : {}), ...(ctx.gameId ? { gameId: ctx.gameId } : {}) };
+}
+
 /** Where the launcher lives: the home pages and the NFL and college basketball sections. Never over sign-up, checkout or admin. */
 export function launcherAllowed(pathname = '/') {
   const path = String(pathname).split('?')[0].replace(/\/+$/, '') || '/';
@@ -103,8 +112,8 @@ export function starters(ctx, { followed = null, shopPrices = false } = {}) {
     return COLLEGE_STARTERS[ctx.kind] || [
       'What are your best college basketball bets today?',
       'Which college game is the closest call today?',
+      'Which ranked team is on upset watch today?',
       'Show me the Top 25',
-      'What are your best NFL bets this week?',
     ];
   }
   const [a, b] = ctx.teams.map(nick);

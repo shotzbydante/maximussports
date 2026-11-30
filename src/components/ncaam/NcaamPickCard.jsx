@@ -92,8 +92,9 @@ function lockStamp(iso) {
  * @param {object} props.pick     a call from the board
  * @param {object} [props.detail] the board's entry for the game (books, consensus)
  * @param {object} [props.game]   the game from the live feed (records, venue)
+ * @param {boolean} [props.compact] the home page's shorter ticket: no venue, shorter footer
  */
-export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surface = 'ncaam_home', children }) {
+export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surface = 'ncaam_home', compact = false, children }) {
   const m = pick.matchup || {};
   const away = { ...m.awayTeam, ...(game ? { record: game.teams.away.record, rank: game.teams.away.rank } : {}) };
   const home = { ...m.homeTeam, ...(game ? { record: game.teams.home.record, rank: game.teams.home.rank } : {}) };
@@ -131,9 +132,9 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
       <Board pick={pick} q={q} away={away} home={home} neutral={neutral} />
 
       <p className={h.tMeta}>
-        {place}
-        {place && q ? '. ' : ''}
-        {q ? `Lines from ${q.source}${stamp ? `, ${q.at ? 'updated' : 'as of'} ${stamp}` : ''}.` : ''}
+        {compact ? '' : place}
+        {!compact && place && q ? '. ' : ''}
+        {q ? `Lines from ${q.source}${stamp ? `, ${compact ? '' : q.at ? 'updated ' : 'as of '}${stamp}` : ''}.` : ''}
       </p>
 
       <div className={h.call}>
@@ -158,7 +159,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
         <span className={h.footFacts}>
           {recommended && pick.displayMetrics?.edgeValue && <b>{lock?.evAtLock != null ? evPct(lock.evAtLock) : pick.displayMetrics.edgeValue} expected value{lock ? ' at lock' : ''}</b>}
           {recommended && lock?.lockedAt && <span>Locked {lockStamp(lock.lockedAt)}{evMoved ? `, now ${evPct(lock.evNow)}` : ''}</span>}
-          {!recommended && <span>Lower conviction. Tracked and graded, not a recommended bet.</span>}
+          {!recommended && <span>{compact ? 'A lean, still graded.' : 'Lower conviction. Tracked and graded, not a recommended bet.'}</span>}
         </span>
         {to && (
           <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'ncaam', surface, pick, rank })}>
