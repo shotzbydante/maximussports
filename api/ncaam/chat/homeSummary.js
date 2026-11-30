@@ -25,7 +25,7 @@ import {
   buildNcaamBriefData, buildNcaamEngineBrief, ncaamBriefPrompt, parseNcaamBrief, ncaamBriefToText, ncaamBriefSignature,
 } from '../../_lib/ncaamBrief.js';
 
-const FRESH_KEY = 'chat:ncaam:home:brief:v1';
+const FRESH_KEY = 'chat:ncaam:home:brief:v2';
 const GEN_LOCK_KEY = 'chat:ncaam:home:briefLock';
 const FORCE_LOCK_KEY = 'chat:ncaam:home:forceLock';
 const TTL_LIVE_SEC = 6 * 60;

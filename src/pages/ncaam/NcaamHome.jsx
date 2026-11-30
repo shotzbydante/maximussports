@@ -26,6 +26,7 @@ import { rankedName } from '../../components/ncaam/ncaamFormat';
 import { mascotFor } from '../../brand/mascots';
 import { trackBriefingRefresh } from '../../analytics/sportEvents';
 import h from '../../components/nfl/home/home.module.css';
+import n from '../../components/ncaam/ncaam.module.css';
 
 const LLM_TTL_MS = 60_000;
 // A brief that is out of date is rewritten before the server answers, which can take a while.
@@ -128,7 +129,7 @@ export default function NcaamHome() {
   const all = slate?.totalGames || 0;
 
   return (
-    <div className={h.page}>
+    <div className={`${h.page} ${n.home}`}>
       <SEOHead
         title={seoTitle}
         description={seoDescription}
@@ -146,8 +147,8 @@ export default function NcaamHome() {
               <>
                 {'. '}
                 {slate.counts.live > 0 && <span className={h.metaLive}>{slate.counts.live} live, </span>}
-                {slate.counts.upcoming} to play, {slate.counts.final} final
-                {all > games.length ? ` among the featured games; ${all} in Division I` : ''}
+                {games.length} featured {games.length === 1 ? 'game' : 'games'}
+                {all > games.length ? `, ${all} in Division I` : ''}
               </>
             )}
           </p>
@@ -156,6 +157,17 @@ export default function NcaamHome() {
       </header>
 
       <NcaamSectionTabs />
+
+      {/* One row of questions, first thing on the page: the quickest way into the day is to ask. */}
+      <div className={`${h.askRow} ${n.askTop}`}>
+        <AskChips
+          sport="ncaam"
+          items={liveNow
+            ? ['How are today’s college basketball picks doing?', 'What are your best college basketball bets still to play?', 'Which ranked team is on upset watch today?', 'What is the biggest college basketball news today?']
+            : ['What are your best college basketball bets today?', 'Which college basketball game is the closest call today?', 'Which ranked team is on upset watch today?', 'What is the biggest college basketball news today?']}
+          source="ncaam_home_top"
+        />
+      </div>
 
       <NcaamPicks games={slate ? games : undefined} />
 
@@ -172,11 +184,6 @@ export default function NcaamHome() {
                 ? <p><TeamText text={fallback} teams={games.flatMap((g) => [g.teams.away, g.teams.home])} /></p>
                 : <p>The brief can’t load right now. Picks and games on this page are still current.</p>}
             </div>
-          </div>
-        )}
-        {brief && (
-          <div className={h.askRow}>
-            <AskChips sport="ncaam" items={['What is the biggest college basketball news today?', 'Who is the favorite to win the national title?']} source="ncaam_home_brief" />
           </div>
         )}
       </section>
@@ -196,11 +203,6 @@ export default function NcaamHome() {
               <NcaamGameTile key={g.gameId} game={g} call={g.status === 'upcoming' ? callByGame.get(String(g.gameId)) : null} />
             ))}
           </Rail>
-        )}
-        {games.length > 0 && (
-          <div className={h.askRow}>
-            <AskChips sport="ncaam" items={['Which college basketball game is the closest call today?', 'Which ranked team is on upset watch today?']} source="ncaam_home_games" />
-          </div>
         )}
       </section>
 

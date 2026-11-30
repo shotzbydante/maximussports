@@ -24,7 +24,7 @@ import { recommendedPicks, leadCalls, ncaamLiveStatus, score } from '../../src/f
 import { isFigure, dropMatchupLabel } from './nbaBrief.js';
 import { fixPositiveOdds } from './oddsText.js';
 
-export const NCAAM_BRIEF_LIMITS = Object.freeze({ headline: 72, dek: 220, item: 240, take: 340, also: 440, value: 9, label: 110, now: 4, next: 5, numbers: 3 });
+export const NCAAM_BRIEF_LIMITS = Object.freeze({ headline: 64, dek: 160, item: 180, take: 250, also: 300, value: 9, label: 80, now: 4, next: 4, numbers: 3 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const odds = (v) => (isNum(v) ? (v > 0 ? `+${v}` : `${v}`) : null);
@@ -293,18 +293,19 @@ FORMAT
 Reply with one JSON object and nothing else. No markdown, no code fence.
 {
   "headline": "max ${L.headline} characters, no period, about right now",
-  "dek": "one or two sentences, max ${L.dek} characters, setting up today",
-  "now": [{ "gameId": "from liveGames", "text": "one or two sentences, max ${L.item} characters" }],
-  "next": [{ "gameId": "from gamesToCome", "text": "one or two sentences, max ${L.item} characters" }],
+  "dek": "one sentence, aim for under 110 characters and never over ${L.dek}, setting up today",
+  "now": [{ "gameId": "from liveGames", "text": "one sentence, two short ones at most; aim for under 130 characters and never over ${L.item}" }],
+  "next": [{ "gameId": "from gamesToCome", "text": "one sentence, two short ones at most; aim for under 130 characters and never over ${L.item}" }],
   "numbers": [{ "value": "digits only: a number, a price or a record from the data (71, 151.5, +260, 8-0). Never a word and never a pick such as Over 151.5", "label": "what it is and why it matters, max ${L.label} characters" }],
-  "take": "Maximus's own read on the best thing left on the board, max ${L.take} characters. If a maximusCall is still to come, this is about the strongest one.",
+  "take": "Maximus's own read on the best thing left on the board, two sentences, aim for under 190 characters and never over ${L.take}. If a maximusCall is still to come, this is about the strongest one.",
   "also": "optional: one short paragraph on the title market, the top of the poll or the day's biggest headline, max ${L.also} characters. Empty string if it adds nothing."
 }
 - The page prints the two teams, the tip time and the network beside every "now" and "next" line. Do not open a line with the matchup or the time. Start with the line or with your read.
 - "now": up to ${L.now} live games, our calls first. Empty array if nothing is live.
 - "next": up to ${L.next} games still to come, games with a maximusCall first, in tip-off order. Empty array if none are left.
 - "numbers": exactly 3 when the data supports it. Each must be a different kind of fact.
-- Do not start two items the same way. Do not repeat a fact across sections.`;
+- Do not start two items the same way. Do not repeat a fact across sections: a number used in a line is not used again in "numbers" or "take".
+- This is read on a phone. Every line is short: the line, then the read. Leave out a game that has no spread and no maximusCall unless it is the only game left.`;
   const user = `DATA:\n${JSON.stringify(facts)}\n\nA plain version of this brief, for reference on what matters (rewrite it, do not copy it):\n${JSON.stringify({ headline: base.headline, now: base.now, next: base.next })}\n\nWrite the brief now as one JSON object.`;
   return { system, user };
 }

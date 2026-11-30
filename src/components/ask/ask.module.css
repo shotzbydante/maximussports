@@ -446,3 +446,12 @@
   .recordRow { grid-template-columns: 6rem auto 1fr; }
   .gate { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The page's own questions above the box, when an older conversation is showing: one line that scrolls sideways. */
+.dockChips { min-width: 0; margin: 0 -12px; }
+.dockChips .chips {
+  flex-wrap: nowrap; overflow-x: auto; padding: 0 12px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.dockChips .chips::-webkit-scrollbar { display: none; }
+.dockChips .chipBtn { flex-shrink: 0; white-space: nowrap; min-height: 36px; padding: 6px 12px; font-size: 0.8125rem; color: #0f4fb5; background: #eef4ff; border-color: #cfe0ff; }

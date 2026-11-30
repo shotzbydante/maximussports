@@ -34,6 +34,9 @@ export default function NcaamGameTile({ game, call }) {
   const showScore = gs.isLive || gs.isFinal;
   const spread = market.pregameSpread;
   const ml = market.moneyline || {};
+  const total = market.pregameTotal;
+  // Books post no moneyline on a very large spread: the column shows the total instead of two dashes.
+  const noMl = ml.away == null && ml.home == null && total != null;
   return (
     <Link to={`/ncaam/games/${game.gameId}`} className={h.tile} role="listitem" style={{ textDecoration: 'none', color: 'inherit' }}>
       <div className={h.gameTop}>
@@ -54,18 +57,18 @@ export default function NcaamGameTile({ game, call }) {
         <div className={h.gameGrid}>
           <span />
           <span className={h.colHead}>Spread</span>
-          <span className={h.colHead}>To win</span>
+          <span className={h.colHead}>{noMl ? 'Total' : 'To win'}</span>
           <Team team={away} />
           <span className={`${h.cellNum} ${h.cellBox}`}>{spread != null ? fmtLine(-spread) : '–'}</span>
-          <span className={`${h.cellNum} ${h.cellBox}`}>{fmtOdds(ml.away) || '–'}</span>
+          <span className={`${h.cellNum} ${h.cellBox}`}>{noMl ? `O ${total}` : fmtOdds(ml.away) || '–'}</span>
           <Team team={home} />
           <span className={`${h.cellNum} ${h.cellBox}`}>{spread != null ? fmtLine(spread) : '–'}</span>
-          <span className={`${h.cellNum} ${h.cellBox}`}>{fmtOdds(ml.home) || '–'}</span>
+          <span className={`${h.cellNum} ${h.cellBox}`}>{noMl ? `U ${total}` : fmtOdds(ml.home) || '–'}</span>
         </div>
       )}
 
       <div className={h.gameFoot}>
-        <span>{market.pregameTotal != null ? <>Total <b>{market.pregameTotal}</b></> : (showScore ? '' : 'No total posted')}</span>
+        <span>{total != null ? (noMl && !showScore ? '' : <>Total <b>{total}</b></>) : (showScore ? '' : 'No total posted')}</span>
         {showScore
           ? spread != null && <span>Line <b>{home.name} {fmtLine(spread)}</b></span>
           : market.booksCount > 0 ? <span>{market.booksCount} books</span> : game.venue?.neutralSite ? <span>Neutral site</span> : null}

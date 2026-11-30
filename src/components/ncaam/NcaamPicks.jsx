@@ -106,6 +106,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           game={gameById.get(String(p.gameId)) || null}
           rank={i + 1}
           to={full ? undefined : INSIGHTS}
+          compact={!full}
           asOf={board?.oddsAsOf || board?.generatedAt}
           surface={full ? 'ncaam_picks' : 'ncaam_home'}
         >
@@ -133,8 +134,8 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   const leanNote = shownLeans > 0 && (
     <p className={h.sectionNote}>
       {recommended.length > 0
-        ? `${recommended.length === 1 ? 'One price beats' : `${recommended.length} prices beat`} the market by enough to recommend. The ${shownLeans === 1 ? 'other call is a lean' : `other ${shownLeans} are leans`}: the side Maximus ratings prefer, at lower conviction, tracked and graded.`
-        : 'No book’s price beats the market by enough to recommend a bet right now. These are our strongest leans instead: the side Maximus ratings prefer, at lower conviction, tracked and graded.'}
+        ? `${recommended.length === 1 ? 'One price beats' : `${recommended.length} prices beat`} the market. The ${shownLeans === 1 ? 'other call is a lean' : `other ${shownLeans} are leans`}: lower conviction, still graded.`
+        : 'No price beats the market right now, so these are leans: the side our ratings prefer, at lower conviction, still graded.'}
     </p>
   );
 
@@ -195,18 +196,6 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
       {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || (inPlay.length > 0 ? null : nothingYet))}
       {!inPlayFirst && <NcaamInPlay rows={inPlay} />}
 
-      {board && (total > 0 || inPlay.length > 0) && (
-        <div className={h.askRow}>
-          <AskChips
-            sport="ncaam"
-            items={inPlay.length > 0
-              ? ['How are today’s college basketball picks doing?', 'What are your best college basketball bets still to play?']
-              : ['What are your best college basketball bets today?', 'Which college basketball game is the closest call today?']}
-            source="ncaam_home_picks"
-          />
-        </div>
-      )}
-
       {(season || recent || leanRecord) ? (
         <Link to={INSIGHTS} className={h.recordLine}>
           {recent && <span><b>{recent}</b> recommended, last 7 days</span>}
@@ -215,7 +204,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
         </Link>
       ) : card !== undefined && total > 0 ? (
         <p className={h.fine}>
-          No graded results yet. Each call is locked at its line, price and book before tip-off, then graded against the final score.
+          No graded results yet. Every call locks before tip-off and is graded on the final score.
         </p>
       ) : null}
     </section>

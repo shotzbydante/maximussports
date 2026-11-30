@@ -13,6 +13,10 @@ import { mascotFor } from '../../brand/mascots';
 import { NcaamLogo, TeamText } from './NcaamTeamTag';
 import { statusText, tipShort } from './ncaamFormat';
 import h from '../nfl/home/home.module.css';
+import n from './ncaam.module.css';
+
+/** Games shown before "Show all": the brief is a glance, the Games section has the rest. */
+const LINES_SHOWN = 2;
 
 function updatedText(iso) {
   if (!iso) return '';
@@ -51,10 +55,13 @@ export default function NcaamBrief({ brief, games = [], generatedAt, onRefresh, 
   const [chosen, setChosen] = useState(null);
   const tab = tabs.some((t) => t.key === chosen) ? chosen : (tabs[0]?.key || 'now');
   const [more, setMore] = useState(false);
+  const [allLines, setAllLines] = useState(false);
   const stamp = updatedText(generatedAt);
   const showNext = tab === 'next' && next.length > 0;
   const list = showNext ? next : now.length > 0 ? now : next;
   const live = !showNext && now.length > 0;
+  const shown = allLines ? list : list.slice(0, LINES_SHOWN);
+  const hidden = list.length - shown.length;
 
   return (
     <div className={h.brief}>
@@ -65,6 +72,13 @@ export default function NcaamBrief({ brief, games = [], generatedAt, onRefresh, 
         </div>
         <img className={h.brMascot} src={mascotFor('ncaam').flat} alt="" width="56" height="56" />
       </div>
+
+      {brief.take && (
+        <div className={`${h.brTake} ${n.takeFirst}`}>
+          <span className={h.brTakeLabel}>Maximus says</span>
+          <p><TeamText text={brief.take} teams={teams} /></p>
+        </div>
+      )}
 
       {tabs.length > 0 && (
         <div className={h.brBody}>
@@ -79,7 +93,7 @@ export default function NcaamBrief({ brief, games = [], generatedAt, onRefresh, 
           )}
           {tabs.length === 1 && <p className={h.brLabel}>{tabs[0].label}</p>}
           <ul className={h.brList}>
-            {list.map((item) => {
+            {shown.map((item) => {
               const game = byId.get(String(item.gameId));
               return (
                 <li key={item.gameId} className={h.brRow}>
@@ -89,24 +103,22 @@ export default function NcaamBrief({ brief, games = [], generatedAt, onRefresh, 
               );
             })}
           </ul>
+          {hidden > 0 && (
+            <button type="button" className={h.linkBtn} onClick={() => setAllLines(true)}>
+              {hidden === 1 ? 'One more game' : `${hidden} more games`}
+            </button>
+          )}
         </div>
       )}
 
       {brief.numbers?.length > 0 && (
-        <div className={h.brNumbers}>
+        <div className={`${h.brNumbers} ${allLines ? '' : n.wideOnly}`}>
           {brief.numbers.map((n) => (
             <div key={`${n.value}-${n.label}`} className={h.brNumber}>
               <b>{n.value}</b>
               <span><TeamText text={n.label} teams={teams} /></span>
             </div>
           ))}
-        </div>
-      )}
-
-      {brief.take && (
-        <div className={h.brTake}>
-          <span className={h.brTakeLabel}>Maximus says</span>
-          <p><TeamText text={brief.take} teams={teams} /></p>
         </div>
       )}
 

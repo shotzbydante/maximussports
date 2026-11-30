@@ -1,0 +1,20 @@
+/*
+ * College basketball pages: the few places they differ from the shared
+ * light layout (components/nfl/home/home.module.css).
+ */
+
+/* The questions that open Ask Maximus, straight under the section tabs. */
+.askTop { margin-top: -14px; }
+
+/* The brief leads with Maximus's read, so the box sits under the headline, not at the foot. */
+.takeFirst { margin: 12px 14px 2px; }
+
+/* On a phone the page is one column and every section is a scroll: tighter gaps, and the
+   brief's three numbers (which repeat its lines) wait behind "more games". */
+@media (max-width: 719px) {
+  .home { gap: 22px; }
+  .askTop { margin-top: -10px; }
+  .wideOnly { display: none; }
+}
+
+@media (min-width: 900px) { .takeFirst { margin: 16px 22px 2px; } }

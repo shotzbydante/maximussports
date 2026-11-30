@@ -12,9 +12,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { mascotFor } from '../../brand/mascots';
 import { useAsk } from './askState';
+import { pageContext } from './askContext';
 import AskThread from './AskThread';
 import a from './ask.module.css';
 import { track } from '../../analytics/index';
@@ -37,6 +38,9 @@ function usePhone() {
 export default function AskPanel() {
   const { close, expanded, setExpanded, ideasOpen, setIdeasOpen } = useAsk();
   const phone = usePhone();
+  const { pathname } = useLocation();
+  const college = pageContext(pathname).league === 'ncaam';
+  const sport = college ? 'ncaam' : 'nfl';
   const panelRef = useRef(null);
   const titleRef = useRef(null);
   const drag = useRef(null);
@@ -125,10 +129,10 @@ export default function AskPanel() {
         onPointerCancel={onPointerUp}
       >
         <span className={a.grabber} aria-hidden="true" />
-        <img src={mascotFor('nfl').flat} alt="" width="32" height="32" />
+        <img src={mascotFor(sport).flat} alt="" width="32" height="32" />
         <p className={a.panelName}>
           <b id="ask-panel-title" ref={titleRef} tabIndex={-1}>Maximus</b>
-          <span>NFL picks, prices and matchups</span>
+          <span>{college ? 'College basketball picks and prices' : 'NFL picks, prices and matchups'}</span>
         </p>
         <button
           type="button"
@@ -136,7 +140,7 @@ export default function AskPanel() {
           aria-pressed={ideasOpen}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
-            if (!ideasOpen) track('ask_ideas_opened', { sport: 'nfl', from: 'header' });
+            if (!ideasOpen) track('ask_ideas_opened', { sport, from: 'header' });
             setIdeasOpen(!ideasOpen);
           }}
         >

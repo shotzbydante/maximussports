@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pageContext, launcherAllowed, peekLine, starters, ideas } from './askContext.js';
+import { pageContext, pagePayload, launcherAllowed, peekLine, starters, ideas } from './askContext.js';
 
 describe('pageContext', () => {
   it('reads the game, team and picks pages', () => {
@@ -85,5 +85,23 @@ describe('ideas', () => {
     const shop = (o) => ideas(pageContext('/nfl'), o).flatMap((s) => s.items).find((i) => i.emoji === '🛒');
     expect(shop({}).pro).toBe(true);
     expect(shop({ shopPrices: true }).pro).toBe(false);
+  });
+});
+
+describe('pagePayload', () => {
+  it('tells the server a college page is a college page', () => {
+    expect(pagePayload(pageContext('/ncaam'))).toEqual({ kind: 'home', teams: [], league: 'ncaam' });
+    expect(pagePayload(pageContext('/ncaam/insights'))).toMatchObject({ kind: 'picks', league: 'ncaam' });
+    expect(pagePayload(pageContext('/ncaam/games/401820123'))).toEqual({ kind: 'game', teams: [], league: 'ncaam', gameId: '401820123' });
+  });
+
+  it('sends an NFL page as before, with no league', () => {
+    expect(pagePayload(pageContext('/nfl/games/raiders-at-chiefs'))).toEqual({ kind: 'game', teams: ['raiders', 'chiefs'] });
+  });
+
+  it('starts a college page with college questions only', () => {
+    for (const p of ['/ncaam', '/ncaam/games', '/ncaam/insights', '/ncaam/games/401820123']) {
+      expect(starters(pageContext(p)).join(' ')).not.toMatch(/NFL/);
+    }
   });
 });

@@ -19,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import useGuestPass from '../../hooks/useGuestPass';
 import { track } from '../../analytics/index';
 import { fetchStatus, fetchThread, sendMessage, clearThread } from './askClient';
-import { pageContext } from './askContext';
+import { pageContext, pagePayload } from './askContext';
 import { AskUiCtx, AskThreadCtx } from './askState';
 
 const SPORT = 'nfl';
@@ -79,6 +79,8 @@ function AskState({ userId, authLoading, status, children }) {
   const [working, setWorking] = useState('');
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState(null);
+  // The page the last question was asked from. On any other page the panel offers that page's questions again.
+  const [askedKey, setAskedKey] = useState(null);
 
   const lastIdRef = useRef(0);
   const busyRef = useRef(false);
@@ -149,10 +151,11 @@ function AskState({ userId, authLoading, status, children }) {
     setMessages((prev) => [...prev, mine]);
     const started = Date.now();
     const page = pageContext(pathRef.current);
+    setAskedKey(page.key);
     track('ask_message_sent', { sport: page.league || SPORT, source, length: text.length, page: page.kind, signed_in: !!userId });
 
     const result = await sendMessage(text, {
-      page: { kind: page.kind, teams: page.teams },
+      page: pagePayload(page),
       history: userId ? null : before.slice(-GUEST_HISTORY).map((m) => ({ role: m.role, text: m.text })),
       onEvent: (event) => {
         if (event.type === 'status') setWorking(event.label);
@@ -227,9 +230,9 @@ function AskState({ userId, authLoading, status, children }) {
     [enabled, status, open, onFullPage, expanded, openAsk, close, ideasOpen],
   );
   const thread = useMemo(() => ({
-    messages, usage, ready, reason, loading: wanted && !loaded, busy, streamed, working, draft, setDraft, notice,
+    messages, usage, ready, reason, loading: wanted && !loaded, busy, streamed, working, draft, setDraft, notice, askedKey,
     ask, clear, want, signedIn: !!userId, userId, guestPass: pass, tier: usage?.tier || (userId ? 'free' : 'guest'), maxChars: MAX_CHARS,
-  }), [messages, usage, ready, reason, wanted, loaded, busy, streamed, working, draft, notice, ask, clear, want, userId, pass]);
+  }), [messages, usage, ready, reason, wanted, loaded, busy, streamed, working, draft, notice, askedKey, ask, clear, want, userId, pass]);
 
   return (
     <AskUiCtx.Provider value={ui}>
