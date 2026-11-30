@@ -188,7 +188,8 @@ function PickCard({ pick }) {
 function summaryLine(sum) {
   const parts = [];
   const settled = sum.won + sum.lost + sum.push;
-  if (settled > 0) parts.push(`${sum.won}-${sum.lost}${sum.push ? `-${sum.push}` : ''} so far`);
+  const done = sum.live === 0 && sum.upcoming === 0;
+  if (settled > 0) parts.push(`${done ? 'Final: ' : ''}${sum.won}-${sum.lost}${sum.push ? `-${sum.push}` : ''}${done ? '' : ' so far'}`);
   if (sum.live > 0) parts.push(`${sum.live} live`);
   if (sum.upcoming > 0) parts.push(`${sum.upcoming} to play`);
   return parts.join(' · ');
@@ -309,13 +310,16 @@ export default function MaxHeat() {
               🌡️ The <b>heat-o-meter</b> shows how strongly we like each pick against this week’s top pick. It is not a win probability.
               {hasLean && <> Picks marked <b>Lean</b> are lower conviction: our ratings like the side, but no sportsbook price beats the market.</>}
             </p>
-            <ol className={s.list}>
-              {picks.slice(0, 3).map((p) => <PickCard key={p.id} pick={p} />)}
-            </ol>
-            <EmailCard />
-            <ol className={s.list} start={4}>
-              {picks.slice(3).map((p) => <PickCard key={p.id} pick={p} />)}
-            </ol>
+            {/* One column on a phone; on a wide screen the lists dissolve into a two-column board. */}
+            <div className={s.board}>
+              <ol className={s.list}>
+                {picks.slice(0, 3).map((p) => <PickCard key={p.id} pick={p} />)}
+              </ol>
+              <EmailCard />
+              <ol className={s.list} start={4}>
+                {picks.slice(3).map((p) => <PickCard key={p.id} pick={p} />)}
+              </ol>
+            </div>
           </>
         )}
 

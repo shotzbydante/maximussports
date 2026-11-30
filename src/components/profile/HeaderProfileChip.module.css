@@ -103,3 +103,8 @@
     border-color: rgba(255, 255, 255, 0.08);
   }
 }
+
+/* The NFL section's bar carries eight links, so the counts collide with "Settings"
+   until the window is very wide. They are also in the sidebar's profile block. */
+@media (max-width: 1899px) { .chipCounts { display: none; } }
+

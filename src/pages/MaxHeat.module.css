@@ -192,3 +192,17 @@
   .tally { font-size: 0.6875rem; letter-spacing: 0.05em; padding: 6px 12px; white-space: nowrap; }
   .legend { font-size: 0.8125rem; }
 }
+
+/* ── Wide screens: a two-column board ─────────────────────────────────── */
+.legend { max-width: 76ch; }
+@media (min-width: 1100px) {
+  .inner { max-width: 1080px; }
+  .hero { gap: 28px; margin-bottom: 22px; }
+  .mascot { width: 208px; }
+  .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .board .list { display: contents; }
+  .board .pick, .board .email { margin-top: 0; display: flex; flex-direction: column; }
+  .board .email { justify-content: center; }
+  .board .btnGame { margin-top: auto; }
+}
+@media (min-width: 1100px) { .board .pick > :nth-last-child(2) { margin-bottom: 10px; } }
