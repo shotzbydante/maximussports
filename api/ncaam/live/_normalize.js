@@ -9,6 +9,7 @@
 
 import { getTeamSlug } from '../../../src/utils/teamSlug.js';
 import { todayET, etDateCompact } from '../../_lib/dateWindows.js';
+import { schoolName } from '../../../src/features/ncaam/schoolName.js';
 
 export const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard';
 export const FETCH_TIMEOUT_MS = 8000;
@@ -39,7 +40,8 @@ export function resolveTeam(comp) {
     slug: ours || (espnId ? `ncaa-${espnId}` : null),
     hasPage: !!ours,
     espnId: espnId || null,
-    name: t.shortDisplayName || t.location || fullName,
+    // The school as it is said in a sentence: "Arizona State", not ESPN's short "Arizona St".
+    name: t.location || schoolName(fullName) || t.shortDisplayName || fullName,
     fullName,
     abbrev: t.abbreviation || '',
     logo: t.logo || (espnId ? `https://a.espncdn.com/i/teamlogos/ncaa/500/${espnId}.png` : null),

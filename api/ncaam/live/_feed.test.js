@@ -4,7 +4,7 @@ import { nameScore, matchOdds, mergeOdds, parseOddsEvent } from './_odds.js';
 
 const comp = (id, name, short, homeAway, rank = 99, score = null) => ({
   homeAway, score, curatedRank: { current: rank }, records: [{ name: 'overall', summary: '5-2' }],
-  team: { id, displayName: name, shortDisplayName: short, abbreviation: short.toUpperCase().slice(0, 4), logo: `https://x/${id}.png` },
+  team: { id, displayName: name, shortDisplayName: short, location: short, abbreviation: short.toUpperCase().slice(0, 4), logo: `https://x/${id}.png` },
 });
 const event = (over = {}) => ({
   id: '401', date: '2026-12-01T00:00Z',
