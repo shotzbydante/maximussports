@@ -72,7 +72,7 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
         {error && <p id={`${id}-error`} className={styles.error} role="alert">{error}</p>}
       </form>
       <p className={styles.foot}>
-        {note || 'Free. No password, no card. The page opens right away and we email a link to confirm.'}{' '}
+        {note || <><strong className={styles.lead}>Free. No password, no card.</strong> The page opens right away and we email a link to confirm.</>}{' '}
         <Link to={signInHref} className={styles.alt} onClick={() => trackSignupCtaClicked({ placement, sport })}>
           {isEmbeddedBrowser() ? 'Already have an account? Sign in' : 'Use Google or sign in'}
         </Link>
