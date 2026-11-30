@@ -115,7 +115,7 @@ export default function GatedContent({
           <h3 className={styles.ctaTitle}>{copy.title}</h3>
           <p className={styles.ctaSub}>{copy.sub}</p>
           <EmailCapture sport={sport} next={next} placement="gate_wall" label={copy.button} buttonClassName={styles[`btn_${sport}`] || ''} />
-          {copy.ask && <AskAbout question={copy.ask} label={copy.askLabel} source="signup_wall" className={styles.askAlt} />}
+          {copy.ask && <AskAbout question={copy.ask} label={copy.askLabel} source="signup_wall" className={styles.askAlt} sport={sport} />}
         </div>
       </div>
     </div>

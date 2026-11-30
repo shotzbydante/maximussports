@@ -19,7 +19,9 @@ import { TeamText } from '../../components/ncaam/NcaamTeamTag';
 import AskChips from '../../components/ask/AskChips';
 import { SectionHead, Rail } from '../../components/nfl/home/HomeParts';
 import { fetchNcaamGames, fetchNcaamPicks } from '../../api/ncaam';
-import { bestPerGame } from '../../features/ncaam/picks/pickHelpers';
+import { bestPerGame, freeCalls } from '../../features/ncaam/picks/pickHelpers';
+import { useAuth } from '../../context/AuthContext';
+import useGuestPass from '../../hooks/useGuestPass';
 import { rankedName } from '../../components/ncaam/ncaamFormat';
 import { mascotFor } from '../../brand/mascots';
 import { trackBriefingRefresh } from '../../analytics/sportEvents';
@@ -57,6 +59,9 @@ function slateSummary(slate) {
 }
 
 export default function NcaamHome() {
+  const { user, loading: authLoading } = useAuth();
+  const pass = useGuestPass();
+  const guest = !user && !authLoading && !pass;
   const [briefing, setBriefing] = useState(() => (
     _llmCache.data && Date.now() - _llmCache.ts < LLM_TTL_MS ? _llmCache.data : null
   ));
@@ -117,7 +122,8 @@ export default function NcaamHome() {
     'College basketball picks for today from Maximus Sports: the sportsbook prices that beat the market, a lean on every ranked game, live scores and lines, and a public graded record.';
 
   const games = slate?.games || [];
-  const callByGame = new Map(bestPerGame(board?.fullSlatePicks || []).map((p) => [String(p.gameId), p]));
+  // Signed out, a game tile names our call only when it is one of the free ones.
+  const callByGame = new Map((guest ? freeCalls(board) : bestPerGame(board?.fullSlatePicks || [])).map((p) => [String(p.gameId), p]));
   const fallback = slateSummary(slate);
   const all = slate?.totalGames || 0;
 

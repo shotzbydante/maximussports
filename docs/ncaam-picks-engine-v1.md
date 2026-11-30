@@ -36,8 +36,12 @@ The two feeds spell schools differently. A game is matched on tip-off time (45 m
 - A recommended pick is locked the first time it is published, with its line, price and book. A lean is locked six hours before tip-off. Rows go in the shared `picks` table with `sport = 'ncaam'`; no migration is needed for that.
 - `api/cron/ncaam/build-picks` runs every 10 minutes and builds every run when a featured game tips within three hours, every 30 minutes otherwise, hourly when nothing is left today.
 - `api/cron/ncaam/settle-yesterday` (10:30 UTC) grades in units at the locked price. `build-scorecard` (10:45 UTC) writes the daily row the season record adds up.
-- Closing-line value needs `docs/ncaam-picks-migration.sql` (one new table). Until it is run, picks are locked and graded as normal and the "vs close" column stays empty.
+- Closing-line value uses `ncaam_line_snapshots` (`docs/ncaam-picks-migration.sql`, applied to production on Nov 30, 2026): each build overwrites one row per game, and the last one before tip-off is the close.
 - Writes happen in production only (`VERCEL_ENV=production`, or `NCAAM_PICKS_PERSIST=1`).
+
+## Who sees what
+
+The same as the NFL. `/ncaam` is open. `/ncaam/insights`, `/ncaam/games` and the matchup page preview and then ask for an email when signed out; on the picks page a signed-out reader gets the recommended picks topped up to three calls. Book-by-book prices on the matchup page are Pro.
 
 ## Files
 

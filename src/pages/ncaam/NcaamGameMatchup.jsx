@@ -19,6 +19,10 @@ import { fetchNcaamAllGames, fetchNcaamPicks } from '../../api/ncaam';
 import { byConviction, isRecommended } from '../../features/ncaam/picks/pickHelpers';
 import { fmtLine, fmtOdds, rankedName, stampShort } from '../../components/ncaam/ncaamFormat';
 import { parseMatchupSlug } from '../../utils/matchupSlug';
+import { useAuth } from '../../context/AuthContext';
+import { usePlan } from '../../hooks/usePlan';
+import { startProCheckout, PRO_PRICE_TEXT } from '../../features/account/upgrade';
+import { track } from '../../analytics/index';
 import s from '../../components/nfl/nfl.module.css';
 import h from '../../components/nfl/home/home.module.css';
 
@@ -81,9 +85,39 @@ function Ratings({ detail }) {
   );
 }
 
+/** Shopping every book is part of Pro, here as in Ask Maximus. A free account sees what it would get. */
+function PricesOffer({ books }) {
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const upgrade = async () => {
+    setBusy(true);
+    setError('');
+    track('ncaam_prices_upgrade_clicked', { sport: 'ncaam', surface: 'ncaam_game_page' });
+    const result = await startProCheckout({ placement: 'ncaam_game_prices', userId: user?.id });
+    if (!result.ok) { setBusy(false); setError(result.message); }
+  };
+  return (
+    <section className={s.section} aria-label="Prices by sportsbook">
+      <div className={s.sectionHead}>
+        <div>
+          <h2 className={s.sectionTitle}>Prices by sportsbook</h2>
+          <p className={s.sectionSub}>
+            {books} books have this game. Pro puts every book’s spread, total and moneyline side by side, so you can take the best number.
+          </p>
+        </div>
+      </div>
+      {error && <p className={s.note} role="alert">{error}</p>}
+      <p><button type="button" className={`${s.sortBtn} ${s.sortBtnActive}`} onClick={upgrade} disabled={busy}>{busy ? 'Opening checkout…' : `Go Pro, ${PRO_PRICE_TEXT}`}</button></p>
+    </section>
+  );
+}
+
 function Prices({ detail }) {
+  const { planTier } = usePlan();
   const books = detail.books || [];
-  if (books.length === 0) return null;
+  if (books.length === 0 || !planTier) return null;
+  if (planTier !== 'pro') return <PricesOffer books={books.length} />;
   const { awayTeam: away, homeTeam: home } = detail;
   const price = (v) => (v == null ? '' : ` (${fmtOdds(v)})`);
   const newest = books.map((b) => b.lastUpdate).filter(Boolean).sort().pop();

@@ -9,8 +9,10 @@
  * look: pick ids start "ncaam-", picks in play "live-ncaam-", games "cbb-",
  * headlines "cbb-news-".
  *
- * Unlike the NFL picks page, the college pages are open to everyone, so
- * nothing here is withheld by plan.
+ * Plans work as they do for the NFL. A visitor with no account is shown
+ * what the signed-out picks page shows, chosen by the same function
+ * (freeCalls), and the ratings' projection is held back. Shopping every
+ * book for the best price is a Pro feature.
  */
 
 import { getNcaamSlate } from '../ncaamSlate.js';
@@ -18,7 +20,7 @@ import { buildNcaamPicksBoard, getLatestNcaamPicksBoard } from '../ncaamPicksBui
 import { getNcaamRatings } from '../ncaamResults.js';
 import { fetchRankingsSource, fetchNewsAggregateSource } from '../../_sources.js';
 import scorecardHandler from '../../ncaam/picks/scorecard.js';
-import { ncaamLiveStatus, recommendedPicks, leanPicks, score } from '../../../src/features/ncaam/picks/pickHelpers.js';
+import { ncaamLiveStatus, recommendedPicks, leanPicks, freeCalls, score } from '../../../src/features/ncaam/picks/pickHelpers.js';
 import { getTeamSlug } from '../../../src/utils/teamSlug.js';
 import { nameScore } from '../../ncaam/live/_odds.js';
 import { fmtOdds, fmtLine, fmtPct, kickoffET, MARKET_LABEL, recordCard, bestPrices } from './cards.js';
@@ -261,6 +263,20 @@ function ratingFact(t, r, teams) {
   return `${t.name}: rating ${s(r.rating)} (No. ${r.rank} of ${teams}), offense ${s(r.off)} (No. ${r.offRank}), points allowed ${s(r.def)} (No. ${r.defRank}; lower is better), from ${r.games} games.`;
 }
 
+// ── Plans ───────────────────────────────────────────────────────────────────
+
+/** The ids of the calls this visitor may be shown, and how many are held back. */
+function openCalls(board, ctx) {
+  const now = Date.now();
+  const all = (board?.fullSlatePicks || []).filter((p) => Date.parse(p.matchup?.startTime) > now);
+  if (ctx.limits?.picks === 'all') return { open: null, locked: 0, games: 0 };
+  const open = new Set(freeCalls(board, { now }).map((p) => p.id));
+  return { open, locked: Math.max(0, all.length - open.size), games: new Set(all.map((p) => String(p.gameId))).size };
+}
+const guestNote = (locked, games) => (locked > 0
+  ? `This visitor has no account. ${locked} more ${locked === 1 ? 'call' : 'calls'} across ${games} ${games === 1 ? 'game' : 'games'} today ${locked === 1 ? 'is' : 'are'} not in this result. A free account opens all of them. You may say that once, briefly. Never guess or hint at what they are.`
+  : undefined);
+
 // ── Read tools ──────────────────────────────────────────────────────────────
 
 const MARKET_ARG = { spread: 'runline', moneyline: 'moneyline', total: 'total' };
@@ -271,14 +287,16 @@ async function getPicks(input, ctx) {
   const hit = input?.team ? findCbbGame(games, input.team) : null;
   if (input?.team && !hit) return { error: `No college game today matches "${input.team}".` };
   const now = Date.now();
-  const keep = (p) => (!market || p.market?.type === market) && (!hit || String(p.gameId) === String(hit.game.gameId)) && Date.parse(p.matchup?.startTime) > now;
+  const { open, locked, games: lockedGames } = openCalls(board, ctx);
+  const keep = (p) => (!open || open.has(p.id)) && (!market || p.market?.type === market) && (!hit || String(p.gameId) === String(hit.game.gameId)) && Date.parse(p.matchup?.startTime) > now;
   const recommended = recommendedPicks(board).filter(keep);
   // Leans a reader can act on: not held back, and a moneyline only when asked for.
   const leans = leanPicks(board).filter(keep)
-    .filter((p) => hit || market || (p.lowSignalReason === 'no_price_edge' && p.market?.type !== 'moneyline'))
+    .filter((p) => open || hit || market || (p.lowSignalReason === 'no_price_edge' && p.market?.type !== 'moneyline'))
     .slice(0, recommended.length > 0 ? 5 : 8);
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
-  const inPlay = (board?.startedPicks || [])
+  // Calls in play are shown to accounts; a signed-out page shows none.
+  const inPlay = (open ? [] : board?.startedPicks || [])
     .filter((p) => (!market || p.market === market) && (!hit || String(p.gameId) === String(hit.game.gameId)))
     .map((p) => inPlayRow(p, byId)).filter(Boolean)
     .sort((a, b) => (a.pick.role === 'lean') - (b.pick.role === 'lean')).slice(0, 10).map(inPlayFact);
@@ -292,6 +310,7 @@ async function getPicks(input, ctx) {
     leans_only: recommended.length === 0 && leans.length > 0
       ? 'No price beats the market by enough to recommend right now. These are leans: lead with the strongest ones and why. Say once that they are leans. Do not open with "no recommended picks".' : undefined,
     none: recommended.length === 0 && leans.length === 0 && inPlay.length === 0 ? 'No call matches this. Lines may not be posted yet.' : undefined,
+    account_note: guestNote(locked, lockedGames),
     rule: QUOTE_RULE,
   };
 }
@@ -323,14 +342,18 @@ async function getGame(input, ctx) {
     fact.maximus_ratings = [ratingFact(away, ratings.teams[away.slug], ratings.teamCount), ratingFact(home, ratings.teams[home.slug], ratings.teamCount)];
     fact.ratings_note = 'Points better than an average Division I team, from this season\'s scores, adjusted for opponents. No injuries or lineups in them.';
   }
-  if (detail?.projection) {
+  const { open } = openCalls(board, ctx);
+  if (detail?.projection && !open) {
     const p = detail.projection;
     fact.ratings_projection = `${p.margin >= 0 ? home.name : away.name} by ${Math.abs(p.margin)}, ${away.name} ${p.awayPoints}, ${home.name} ${p.homePoints}, total ${p.total}. The ratings' estimate, not a pick.`;
   }
   if (game.status === 'upcoming') {
-    fact.calls_on_this_game = Object.values(detail?.picks || {}).filter(Boolean).sort((a, b) => score(b) - score(a)).map(pickFact);
-    if (fact.calls_on_this_game.length === 0) fact.no_call = 'No call on this game: no price beats the market, and leans are written for featured games only.';
-  } else {
+    const onGame = Object.values(detail?.picks || {}).filter(Boolean).sort((a, b) => score(b) - score(a));
+    fact.calls_on_this_game = onGame.filter((p) => !open || open.has(p.id)).map(pickFact);
+    if (open && (fact.calls_on_this_game.length < onGame.length || detail?.projection)) {
+      fact.account_note = 'This visitor has no account. The ratings\' projection and some of the calls on this game are not in this result. A free account opens them. You may say that once, briefly. Never guess them.';
+    } else if (fact.calls_on_this_game.length === 0) fact.no_call = 'No call on this game: no price beats the market, and leans are written for featured games only.';
+  } else if (!open) {
     const byId = new Map([[String(game.gameId), game]]);
     const started = (board?.startedPicks || []).filter((p) => String(p.gameId) === String(game.gameId)).map((p) => inPlayRow(p, byId)).filter(Boolean).map(inPlayFact);
     if (started.length) fact.calls_already_tipped_off = started;
@@ -351,6 +374,10 @@ function priceRows(detail) {
 }
 
 async function shopPrices(input, ctx) {
+  if (!ctx.limits?.shopPrices) {
+    ctx.proOnly = 'shop_prices';
+    return { pro_only: 'Shopping every sportsbook for the best price is part of Pro. Say so in a few words and give the consensus line from get_cbb_game instead.' };
+  }
   const found = await locate(input, ctx);
   if (found.error) return found;
   const { game } = found;
@@ -540,12 +567,14 @@ export async function showCbbPicks(ids, ctx) {
   const [{ board, asOf, stale }, { games }] = await Promise.all([ctx.ncaam.picks(), ctx.ncaam.games()]);
   const byId = new Map((board?.fullSlatePicks || []).map((p) => [p.id, p]));
   const gameById = new Map(games.map((g) => [String(g.gameId), g]));
-  const live = new Map((board?.startedPicks || []).map((p) => [`live-${p.id}`, p]));
+  const { open } = openCalls(board, ctx);
+  const live = new Map((open ? [] : board?.startedPicks || []).map((p) => [`live-${p.id}`, p]));
   const shown = [], unknown = [];
   for (const id of ids) {
     const row = live.has(id) ? inPlayRow(live.get(id), gameById) : null;
     if (row) { ctx.cards.push(ncaamInPlayCard(row, { asOf: Date.now() })); shown.push(id); }
-    else if (byId.has(id)) { ctx.cards.push(ncaamPickCard(byId.get(id), { asOf, stale })); shown.push(id); }
+    // A call this visitor's plan does not include is treated as unknown: there is nothing to leak.
+    else if (byId.has(id) && (!open || open.has(id))) { ctx.cards.push(ncaamPickCard(byId.get(id), { asOf, stale })); shown.push(id); }
     else unknown.push(id);
   }
   return { shown, unknown };
@@ -563,6 +592,7 @@ export async function showCbbGames(ids, ctx) {
 }
 
 export async function showCbbPrices(id, ctx) {
+  if (!ctx.limits?.shopPrices) { ctx.proOnly = 'shop_prices'; return null; }
   const [{ board, asOf }, { games }] = await Promise.all([ctx.ncaam.picks(), ctx.ncaam.games()]);
   const game = games.find((g) => String(g.gameId) === gameIdOf(id));
   const detail = (board?.byGame || []).find((g) => String(g.gameId) === gameIdOf(id));

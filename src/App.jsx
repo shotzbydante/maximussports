@@ -102,8 +102,9 @@ export default function App() {
                     <Route index element={<NcaamHome />} />
                     <Route path="teams" element={<Teams />} />
                     <Route path="teams/:slug" element={<TeamPage />} />
-                    <Route path="games" element={<NcaamGames />} />
-                    <Route path="insights" element={<NcaamPicks />} />
+                    {/* Signed out, these three preview and then ask for an email, the same as the NFL pages. */}
+                    <Route path="games" element={<RouteGate><NcaamGames /></RouteGate>} />
+                    <Route path="insights" element={<RouteGate><NcaamPicks /></RouteGate>} />
                     {/* Rankings, title odds and against-the-spread leaders: the page that used to be Odds Insights. */}
                     <Route path="trends" element={<Insights />} />
                     <Route path="odds-insights" element={<Navigate to="/ncaam/insights" replace />} />
@@ -112,7 +113,7 @@ export default function App() {
                     <Route path="bracketology" element={<Bracketology />} />
                     <Route path="friends" element={<Friends />} />
                     <Route path="join" element={<Join />} />
-                    <Route path="games/:matchupSlug" element={<NcaamGameMatchup />} />
+                    <Route path="games/:matchupSlug" element={<RouteGate><NcaamGameMatchup /></RouteGate>} />
                     <Route path="college-basketball-picks-today" element={<CollegeBasketballPicksToday />} />
                     <Route path="march-madness-betting-intelligence" element={<MarchMadnessHub />} />
                     <Route path="dashboard" element={<Navigate to="/dashboard" replace />} />

@@ -63,6 +63,19 @@ export function leadCalls(board, want = 5, { now = Date.now() } = {}) {
   return [...picks, ...leans];
 }
 
+/** How many calls a signed-out reader is shown. The same number the NFL page and chat use. */
+export const GUEST_FREE_CALLS = 3;
+
+/**
+ * The calls a signed-out reader sees: every recommended pick, topped up to
+ * three with the strongest leans. One function for the pages and for Ask
+ * Maximus, so chat is never a way around the sign-up wall.
+ */
+export function freeCalls(board, { now = Date.now() } = {}) {
+  const picks = recommendedPicks(board).filter((p) => Date.parse(p.matchup?.startTime) > now);
+  return leadCalls(board, Math.max(GUEST_FREE_CALLS, picks.length), { now });
+}
+
 /** "3-1" or "3-1-1" from a record object; null when nothing is graded. */
 export function recordText(r) {
   if (!r) return null;

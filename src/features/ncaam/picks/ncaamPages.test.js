@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildNcaamPicks } from './buildNcaamPicks.js';
 import { buildRatings } from './ratings.js';
 import { applyLocks, ticketEv, closingLineValue, startedPick } from './locks.js';
-import { leadCalls, ncaamLiveStatus, minutesPlayed, quoteFor, recommendedPicks } from './pickHelpers.js';
+import { freeCalls, leadCalls, ncaamLiveStatus, minutesPlayed, quoteFor, recommendedPicks } from './pickHelpers.js';
 import { team, book, game, roundRobin } from './fixtures.js';
 import { buildNcaamBriefData, buildNcaamEngineBrief, parseNcaamBrief } from '../../../../api/_lib/ncaamBrief.js';
 import { splitTeamMentions } from '../../../components/ncaam/ncaamFormat.js';
@@ -61,6 +61,9 @@ describe('ncaam pick helpers', () => {
     expect(lead[0].pickRole).toBe('hero');
     expect(new Set(lead.map((p) => p.gameId)).size).toBe(lead.length);
     expect(recommendedPicks(b)).toHaveLength(1);
+    // Signed out: the picks, topped up to three.
+    expect(freeCalls(b, { now: NOW.getTime() }).length).toBeLessThanOrEqual(3);
+    expect(freeCalls(b, { now: NOW.getTime() })[0].pickRole).toBe('hero');
   });
 
   it('quotes the book a pick is at', () => {

@@ -18,9 +18,13 @@ import NcaamPickCard from './NcaamPickCard';
 import NcaamInPlay from './NcaamInPlay';
 import NcaamEveryGame from './NcaamEveryGame';
 import AskChips from '../ask/AskChips';
+import EmailCapture from '../common/EmailCapture';
+import { GateStart } from '../common/GatedContent';
+import { useAuth } from '../../context/AuthContext';
+import useGuestPass from '../../hooks/useGuestPass';
 import { SectionHead } from '../nfl/home/HomeParts';
 import { fmtLine } from './ncaamFormat';
-import { isRecommended, leadCalls, leanPicks, recommendedPicks, recordText, splitByStart } from '../../features/ncaam/picks/pickHelpers';
+import { freeCalls, isRecommended, leadCalls, leanPicks, recommendedPicks, recordText, splitByStart } from '../../features/ncaam/picks/pickHelpers';
 import { trackPicksBoardView } from '../../analytics/sportEvents';
 import h from '../nfl/home/home.module.css';
 
@@ -47,6 +51,10 @@ function Numbers({ pick, detail }) {
 
 export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   const full = variant === 'full';
+  const { user, loading: authLoading } = useAuth();
+  // A guest pass (an email given at the wall) opens the whole board.
+  const pass = useGuestPass();
+  const guest = !user && !authLoading && !pass;
   const [board, setBoard] = useState(undefined);
   const [card, setCard] = useState(undefined);
   const [ownGames, setOwnGames] = useState(null);
@@ -70,9 +78,13 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   const recommended = recommendedPicks(board).filter((p) => Date.parse(p.matchup?.startTime) > now);
   const leans = leanPicks(board);
   // Home: up to five calls, picks first, topped up with leans. Picks page: every pick, or the three best leans when there are none.
-  const lead = full
-    ? (recommended.length > 0 ? recommended : leadCalls(board, 3, { now }))
-    : leadCalls(board, HOME_MAX, { now });
+  // Signed out: the recommended picks, topped up to three with leans. The rest is behind the wall.
+  const lead = guest
+    ? freeCalls(board, { now })
+    : full
+      ? (recommended.length > 0 ? recommended : leadCalls(board, 3, { now }))
+      : leadCalls(board, HOME_MAX, { now });
+  const gameCount = new Set((board?.fullSlatePicks || []).map((p) => p.gameId)).size;
   const shownLeans = lead.filter((p) => !isRecommended(p)).length;
   const total = recommended.length + leans.length;
   const title = 'Maximus’s picks for today';
@@ -97,7 +109,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           asOf={board?.oddsAsOf || board?.generatedAt}
           surface={full ? 'ncaam_picks' : 'ncaam_home'}
         >
-          {full && <Numbers pick={p} detail={detailById.get(String(p.gameId))} />}
+          {full && !guest && <Numbers pick={p} detail={detailById.get(String(p.gameId))} />}
           {full && (
             <AskChips
               sport="ncaam"
@@ -144,9 +156,27 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
             </div>
           )}
           {leanNote}
-          {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || (inPlay.length > 0 ? null : nothingYet))}
-          <NcaamInPlay rows={inPlay} />
+          {board === undefined
+            ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" />
+            : (cards || (inPlay.length > 0 ? null : nothingYet))}
+          {guest && board && total > 0 && (
+            <aside className={h.inlineCapture} aria-label="Get every call by email">
+              <div className={h.inlineCaptureText}>
+                <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game'}</b>
+                <p className={h.proBody}>Enter your email and the full board opens now: every spread and total, the reasons, and the graded record.</p>
+              </div>
+              <EmailCapture sport="ncaam" next={INSIGHTS} placement="under_first_pick" note="Free. No password, no card." />
+            </aside>
+          )}
+          {!guest && <NcaamInPlay rows={inPlay} />}
         </section>
+        {guest && total > 0 && (
+          <GateStart
+            title={gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game'}
+            sub="Enter your email to open every spread, total and moneyline today, with the reasons, the prices at each sportsbook and the graded record."
+            freePicks={lead.length}
+          />
+        )}
         {total > 0 && <NcaamEveryGame picks={board.fullSlatePicks || []} valueFloor={board.meta?.model?.evThresholds?.thin} />}
       </>
     );

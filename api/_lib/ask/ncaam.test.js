@@ -17,7 +17,7 @@ const ratings = buildRatings(roundRobin({ 'duke-blue-devils': [8, -6], 'kansas-j
 const board = buildNcaamPicks({ games: [g], ratings });
 for (const d of board.byGame) d.books = books;
 
-function ctx(over = {}) {
+function ctx(over = {}, tier = TIERS.PRO) {
   const ncaam = createNcaamConnector({
     getSlate: async () => ({ games: [g], date: '2026-11-30' }),
     getLatestBoard: async () => ({ ...board, generatedAt: new Date().toISOString() }),
@@ -28,7 +28,7 @@ function ctx(over = {}) {
     getHeadlines: async () => ({ items: [{ title: 'Kansas heads to Durham', source: 'ESPN', link: 'https://espn.com/a', pubDate: 'today' }] }),
     ...over,
   });
-  return { connector: { picks: async () => { throw new Error('the NFL board must not be read for a college answer'); }, games: async () => { throw new Error('nfl'); } }, ncaam, limits: limitsFor(TIERS.GUEST), cards: [], chips: null, say: '' };
+  return { connector: { picks: async () => { throw new Error('the NFL board must not be read for a college answer'); }, games: async () => { throw new Error('nfl'); } }, ncaam, limits: limitsFor(tier), cards: [], chips: null, say: '' };
 }
 
 describe('Ask Maximus: college basketball', () => {
@@ -46,7 +46,7 @@ describe('Ask Maximus: college basketball', () => {
     expect(findCbbGame([g], 'Gonzaga')).toBeNull();
   });
 
-  it('returns picks with price, book and reason, open to a guest', async () => {
+  it('returns picks with price, book and reason', async () => {
     const out = await runTool('get_cbb_picks', {}, ctx());
     expect(out.recommended_picks).toHaveLength(1);
     expect(out.recommended_picks[0]).toMatchObject({ pick: 'Kansas +8', price: '-110', book: 'SLOWBOOK', status: 'recommended', game: 'No. 9 Kansas at No. 13 Duke' });
@@ -87,6 +87,37 @@ describe('Ask Maximus: college basketball', () => {
     expect(c.cards[2]).toMatchObject({ type: 'prices', league: 'ncaam' });
     expect(c.cards[2].best.spreadAway).toMatchObject({ book: 'SLOWBOOK', line: 8 });
     expect((await runTool('show_record', { say: 'x', league: 'ncaam' }, c)).note).toMatch(/No graded college/);
+  });
+
+  it('shows a signed-out visitor what the signed-out page shows, and no more', async () => {
+    // A second featured game, so the board has more than three calls.
+    const g2 = { ...game('402', team('houston-cougars', 'Houston', { rank: 1 }), team('c', 'Rice'), books, { startTime: soon }), market: g.market, gameState: {} };
+    const big = buildNcaamPicks({ games: [g, g2], ratings: { ...ratings, teams: { ...ratings.teams, 'houston-cougars': ratings.teams['duke-blue-devils'] } } });
+    const deps = { getSlate: async () => ({ games: [g, g2] }), getLatestBoard: async () => ({ ...big, generatedAt: new Date().toISOString() }) };
+    const all = big.fullSlatePicks.length;
+    expect(all).toBeGreaterThan(3);
+    const guest = ctx(deps, TIERS.GUEST);
+    const out = await runTool('get_cbb_picks', {}, guest);
+    const seen = [...out.recommended_picks, ...out.leans].map((p) => p.id);
+    // One call a game at most, so two games open two calls.
+    expect(seen).toHaveLength(2);
+    expect(out.account_note).toMatch(new RegExp(`${all - 2} more`));
+    const hidden = big.fullSlatePicks.find((p) => !seen.includes(p.id));
+    const shown = await runTool('show_picks', { say: 'x', ids: [seen[0], hidden.id] }, guest);
+    expect(shown.shown).toEqual([seen[0]]);
+    expect(guest.cards.filter((c) => c.type === 'pick')).toHaveLength(1);
+    const breakdown = await runTool('get_cbb_game', { team: 'Duke' }, guest);
+    expect(breakdown.ratings_projection).toBeUndefined();
+    // The same request from an account returns every call.
+    const member = await runTool('get_cbb_picks', { team: 'Houston' }, ctx(deps, TIERS.FREE));
+    expect(member.account_note).toBeUndefined();
+  });
+
+  it('keeps price shopping for Pro', async () => {
+    const free = ctx({}, TIERS.FREE);
+    expect((await runTool('shop_cbb_prices', { team: 'Kansas' }, free)).pro_only).toMatch(/part of Pro/);
+    expect(free.proOnly).toBe('shop_prices');
+    expect((await runTool('show_prices', { say: 'x', game_id: 'cbb-401' }, free)).shown).toEqual([]);
   });
 
   it('says so when college basketball is not wired into the turn', async () => {
