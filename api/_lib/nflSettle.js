@@ -38,8 +38,13 @@ export function closingValueDue(pick, now = Date.now()) {
  */
 export async function settleNflSlate({ slateDate, force = false, tag = 'nflSettle' }) {
   const t0 = Date.now();
-  const { picks, totalRaw, droppedDuplicates, ok, error: readError } = await getNflPicks({ from: slateDate });
+  const stored = await getNflPicks({ from: slateDate });
+  const { totalRaw, droppedDuplicates, ok, error: readError } = stored;
   if (!ok) return { ok: false, slateDate, sport: 'nfl', graded: 0, error: readError };
+  // The record's picks, plus published leans that a recommended pick later
+  // replaced: graded, but never counted in the record.
+  const replaced = stored.replaced || [];
+  const picks = [...stored.picks, ...replaced];
   if (picks.length === 0) {
     return { ok: true, slateDate, sport: 'nfl', graded: 0, totalRaw, note: 'no picks persisted for slate_date' };
   }
@@ -114,7 +119,7 @@ export async function settleNflSlate({ slateDate, force = false, tag = 'nflSettl
     totalPicks: picks.length, totalRaw, droppedDuplicates,
     alreadyGraded: alreadyGraded.size,
     finalsSeen: index.map.size,
-    matched, unmatched, graded: count, clvSaved,
+    matched, unmatched, graded: count, clvSaved, replacedLeans: replaced.length,
     durationMs: Date.now() - t0,
     error: error || null,
   };

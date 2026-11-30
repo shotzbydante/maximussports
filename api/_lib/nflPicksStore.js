@@ -61,10 +61,27 @@ export function resolvePicks(rows = []) {
 }
 
 /**
+ * Locked leans that a recommended pick on the same game and market later
+ * replaced. They are not part of the record (resolvePicks drops them), but
+ * they were published, so they are graded: MAX HEAT 5 fills its list with
+ * leans, and a lean it showed must have a result whatever the engine
+ * recommended afterwards.
+ */
+export function replacedLeans(rows = []) {
+  const heroAt = new Map();
+  for (const p of rows) {
+    if (!p?.locked_at || p.tier === 'tracking') continue;
+    const key = `${p.game_id}|${p.market_type}`;
+    if (!heroAt.has(key) || String(p.locked_at) < heroAt.get(key)) heroAt.set(key, String(p.locked_at));
+  }
+  return rows.filter((p) => p?.locked_at && p.tier === 'tracking' && heroAt.has(`${p.game_id}|${p.market_type}`));
+}
+
+/**
  * @param {object} args
  * @param {string} args.from — 'YYYY-MM-DD' inclusive
  * @param {string} [args.to] — 'YYYY-MM-DD' inclusive (defaults to `from`)
- * @returns {Promise<{ picks: Array, totalRaw: number, droppedDuplicates: number, ok: boolean, error?: string }>}
+ * @returns {Promise<{ picks: Array, replaced: Array, totalRaw: number, droppedDuplicates: number, ok: boolean, error?: string }>}
  */
 export async function getNflPicks({ from, to = from }) {
   let sb;
@@ -87,7 +104,7 @@ export async function getNflPicks({ from, to = from }) {
       if (!data || data.length < 1000) break;
     }
     const picks = resolvePicks(rows);
-    return { picks, totalRaw: rows.length, droppedDuplicates: rows.length - picks.length, ok: true };
+    return { picks, replaced: replacedLeans(rows), totalRaw: rows.length, droppedDuplicates: rows.length - picks.length, ok: true };
   } catch (e) {
     return { picks: [], totalRaw: 0, droppedDuplicates: 0, ok: false, error: e?.message || 'exception' };
   }

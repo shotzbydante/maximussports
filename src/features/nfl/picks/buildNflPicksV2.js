@@ -494,7 +494,7 @@ export function buildNflPicksV2({
         if (c.tier === 'tier1') c.tier = SITUATIONAL_MAX.tier;
         score = Math.min(score, SITUATIONAL_MAX.score);
       }
-      return makePick({
+      return Object.assign(makePick({
         game, e, kind, side, line: kind === 'moneyline' ? null : offer.line, price: offer.price,
         book: { key: offer.book, title: offer.title }, probs: offer.probs, ev: offer.ev,
         tier: c.tier, role, reason: hold, score,
@@ -510,7 +510,9 @@ export function buildNflPicksV2({
         },
         modelSource: wind ? 'nfl_v2_wind' : 'nfl_v2_price',
         why, whyShort,
-      });
+        // Where the edge is: the wind, a line that differs from the market's, or
+        // a better price on the market's own line. The review ledger tracks them apart.
+      }), { priceEdge: wind ? 'wind' : offMarket ? 'line' : 'price' });
     };
 
     if (bestSide) picks[bestSide.kind] = valuePick(bestSide);

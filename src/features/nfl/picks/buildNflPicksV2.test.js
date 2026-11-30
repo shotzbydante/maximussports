@@ -336,6 +336,7 @@ describe('the reason on every pick', () => {
     const breezy = build([g(12)]).heroPicks.find((x) => x.market.type === 'total');
     expect(breezy).toMatchObject({ selection: { side: 'under' }, modelSource: 'nfl_v2_price' });
     expect(breezy.why).toMatch(/has Under 46 while the market/);
+    expect(breezy.priceEdge).toBe('line');
     expect(breezy.rationale.bullets.join(' ')).toContain('Sustained wind of 12 mph');   // the wind is still shown as context
     const calm = build([g(5)]).heroPicks.find((x) => x.market.type === 'total');
     expect(breezy.ev).toBeGreaterThan(calm.ev);                                         // and still counted in the price

@@ -285,6 +285,28 @@ const lastName = (name) => {
   return (parts[parts.length - 1] || '').toLowerCase().replace(/[^a-z]/g, '');
 };
 
+/**
+ * Where a recommended price pick found its edge: 'line' when the book's
+ * spread or total differed from the market's, 'price' when it paid better
+ * on the market's own line. Stored on picks from Nov 30, 2026; for older
+ * picks it is read from the stored reason, and left out when that cannot
+ * be told. Wind picks are their own kind and get no value here.
+ */
+export function priceEdgeOf(pick) {
+  if (!pick || isWindPick(pick)) return null;
+  const stored = pick.payload?.priceEdge;
+  if (stored === 'line' || stored === 'price') return stored;
+  if (pick.market_type === 'moneyline') return 'price';
+  const why = String(pick.rationale?.why || '');
+  if (/ while the market across /.test(why)) return 'line';
+  if (/the market’s fair price is /.test(why)) return 'price';
+  // Before reasons were stored: a total whose line sits most of a point from the fair total.
+  const fair = num(String(pick.rationale?.bullets?.[0] || '').match(/fair total at (\d+(\.\d+)?)/)?.[1]);
+  const line = num(pick.line_value);
+  if (pick.market_type === 'total' && isNum(fair) && isNum(line)) return Math.abs(fair - line) >= 0.75 ? 'line' : 'price';
+  return null;
+}
+
 /** Points the ticket won (positive) or lost (negative) by. */
 export function decidedBy({ market, side, line, home, away }) {
   if (!isNum(home) || !isNum(away)) return null;
@@ -437,6 +459,8 @@ export function reviewPick({ pick, result = resultOf(pick), close = null, contex
   }
   if (role === 'hero') {
     tags.kind = isWindPick(pick) ? 'wind' : 'price';
+    const edge = priceEdgeOf(pick);
+    if (edge) tags.edge = edge;
     if (pick.book) tags.book = pick.book;
     const lead = (Date.parse(pick.start_time || '') - Date.parse(pick.locked_at || '')) / 3_600_000;
     if (Number.isFinite(lead)) tags.lead = lead < 24 ? 'under_24h' : lead < 48 ? '24_to_48h' : 'over_48h';
@@ -665,6 +689,7 @@ const TAG_LABELS = {
   side: { favorite: 'Favorites', underdog: 'Underdogs', pickem: 'Pick’em', over: 'Overs', under: 'Unders' },
   venue: { home: 'Home sides', away: 'Road sides' },
   kind: { price: 'Price picks', wind: 'Wind picks' },
+  edge: { line: 'Price picks: the book’s line differed from the market', price: 'Price picks: a better price on the market’s line' },
   tier: { tier1: 'Tier 1', tier2: 'Tier 2', tier3: 'Tier 3' },
   lead: { under_24h: 'Locked inside 24 hours', '24_to_48h': 'Locked 24 to 48 hours out', over_48h: 'Locked more than 48 hours out' },
 };
@@ -681,7 +706,7 @@ export function buildLedger({ reviews = [], signals = [] }, rules = TREND_RULES)
   const group = (role) => {
     const list = reviews.filter((r) => r.role === role);
     const lines = [pickLine('all', role === 'hero' ? 'All recommended picks' : 'All model leans', list, rules)];
-    for (const dim of ['market', 'side', 'venue', 'kind', 'tier', 'lead', 'book']) {
+    for (const dim of ['market', 'side', 'venue', 'kind', 'edge', 'tier', 'lead', 'book']) {
       if (role !== 'hero' && !['market', 'side', 'venue'].includes(dim)) continue;
       const values = [...new Set(list.map((r) => r.tags?.[dim]).filter(Boolean))].sort();
       if (dim !== 'book' && values.length < 2 && dim !== 'market') continue;
