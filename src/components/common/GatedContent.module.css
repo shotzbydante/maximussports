@@ -89,18 +89,20 @@
   gap: 10px;
 }
 
-.lockIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  color: var(--color-text-secondary, #3d5a73);
-  background: rgba(60, 100, 160, 0.06);
-  border: 1px solid rgba(60, 100, 160, 0.10);
-  margin-bottom: 4px;
+.freeTag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0b8a5c;
+  background: rgba(11, 138, 92, 0.1);
+  margin-bottom: 2px;
 }
+
+/* The second way forward: ask first, sign up later. */
+.askAlt { margin-top: 6px; }
 
 .ctaTitle {
   font-size: 1.1rem;

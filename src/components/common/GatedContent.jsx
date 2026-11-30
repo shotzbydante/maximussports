@@ -5,8 +5,8 @@
  *   <GatedContent sport="mlb" next="/mlb/games">{children}</GatedContent>
  *
  * Renders children clipped to ~25% of their full height, with a gradient
- * fade and a centered create-account CTA below. Shared across MLB and NBA
- * (and any future preview-gated surfaces).
+ * fade and a centered email ask below. What the ask says comes from
+ * wallCopy.js, by sport and page.
  *
  * A page can say where its free part ends by rendering an element with
  * `data-gate-start` (see GateStart below). The preview then runs to that
@@ -15,9 +15,12 @@
  */
 
 import { useRef, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import styles from './GatedContent.module.css';
 import { trackSignupWallViewed } from '../../analytics/onboarding';
 import EmailCapture from './EmailCapture';
+import AskAbout from '../ask/AskAbout';
+import { wallCopy } from './wallCopy';
 
 /** How much of the gated part shows, faded, below the free part. */
 const PEEK_PX = 96;
@@ -26,25 +29,6 @@ const PEEK_PX = 96;
 export function GateStart({ title, sub, freePicks }) {
   return <div data-gate-start="" data-gate-title={title || undefined} data-gate-sub={sub || undefined} data-gate-free={freePicks ?? undefined} aria-hidden="true" />;
 }
-
-const SPORT_COPY = {
-  mlb: {
-    title: 'Unlock full MLB intelligence',
-    sub: 'Create your free account to access every matchup, pick, odds insight, and team intel brief.',
-  },
-  nba: {
-    title: 'Unlock full NBA intelligence',
-    sub: 'Create your free account to access every game tonight, the picks, team intel, and the daily brief.',
-  },
-  nfl: {
-    title: 'Unlock full NFL intelligence',
-    sub: 'Create your free account to access every game on the board, the picks, team intel, and season projections.',
-  },
-  ncaam: {
-    title: 'Unlock full NCAAM intelligence',
-    sub: 'Create your free account to access bracketology, picks, ATS analytics, and team intel.',
-  },
-};
 
 export default function GatedContent({
   sport = 'mlb',
@@ -57,7 +41,9 @@ export default function GatedContent({
   const wallRef = useRef(null);
   const [previewPx, setPreviewPx] = useState(420);
   const [mark, setMark] = useState(null);
-  const copy = { ...(SPORT_COPY[sport] || SPORT_COPY.mlb), ...(mark?.title ? { title: mark.title } : {}), ...(mark?.sub ? { sub: mark.sub } : {}) };
+  const { pathname } = useLocation();
+  // The page's own heading wins where it marks its wall; the button and the chat question come from the route.
+  const copy = { ...wallCopy({ sport, pathname }), ...(mark?.title ? { title: mark.title } : {}), ...(mark?.sub ? { sub: mark.sub } : {}) };
 
   useEffect(() => {
     function measure() {
@@ -124,15 +110,12 @@ export default function GatedContent({
       {/* CTA card */}
       <div className={`${styles.ctaFill} ${styles[`fill_${sport}`] || ''}`}>
         <div className={styles.ctaCard} ref={wallRef}>
-          <div className={styles.lockIcon} aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0110 0v4" />
-            </svg>
-          </div>
+          {/* No padlock: a lock reads as a paywall before anyone reads the word free. */}
+          <span className={styles.freeTag}>Free</span>
           <h3 className={styles.ctaTitle}>{copy.title}</h3>
           <p className={styles.ctaSub}>{copy.sub}</p>
-          <EmailCapture sport={sport} next={next} placement="gate_wall" buttonClassName={styles[`btn_${sport}`] || ''} />
+          <EmailCapture sport={sport} next={next} placement="gate_wall" label={copy.button} buttonClassName={styles[`btn_${sport}`] || ''} />
+          {copy.ask && <AskAbout question={copy.ask} label={copy.askLabel} source="signup_wall" className={styles.askAlt} />}
         </div>
       </div>
     </div>
