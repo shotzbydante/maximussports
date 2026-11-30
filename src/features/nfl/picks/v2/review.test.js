@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   gameFacts, summaryState, boxScoreRead, gameContext, decidedBy, reviewPick, reviewNote, reviewSignals,
-  trendStatus, buildLedger, ledgerFindings, summarizeReviews, weekKeyOf, TREND_RULES, REVIEW_PARAMS,
+  trendStatus, buildLedger, priceEdgeOf, ledgerFindings, summarizeReviews, weekKeyOf, TREND_RULES, REVIEW_PARAMS,
 } from './review.js';
 
 const stat = (name, displayValue) => ({ name, displayValue: String(displayValue) });
@@ -279,6 +279,23 @@ describe('reviewPick', () => {
     expect(r.verdict).toBe('push');
     expect(r.play.luck).toBeNull();
     expect(reviewNote(r)).toMatch(/^Landed on the number: a push\./);
+  });
+});
+
+describe('priceEdgeOf', () => {
+  const price = (over) => pick({ payload: { modelSource: 'nfl_v2_price' }, rationale: { pickRole: 'hero', headline: 'Over 38 at -110' }, ...over });
+  it('reads the stored value, then the stored reason, then the first bullet', () => {
+    expect(priceEdgeOf(price({ payload: { modelSource: 'nfl_v2_price', priceEdge: 'line' } }))).toBe('line');
+    expect(priceEdgeOf(price({ rationale: { why: 'Circa Sports has Over 38 while the market across 12 books is 39.5. At -110 that is +2.8% expected value.' } }))).toBe('line');
+    expect(priceEdgeOf(price({ rationale: { why: 'BetMGM is paying -108 on Over 48; the market’s fair price is -113. That gap is +2.2% expected value.' } }))).toBe('price');
+    expect(priceEdgeOf(price({ line_value: '54', rationale: { bullets: ['12 books put the fair total at 54.9. BetRivers has Over 54 at -107.'] } }))).toBe('line');
+    expect(priceEdgeOf(price({ market_type: 'moneyline', line_value: null }))).toBe('price');
+  });
+  it('gives wind picks no value, and says nothing when it cannot tell', () => {
+    expect(priceEdgeOf(pick())).toBeNull();
+    expect(priceEdgeOf(price({ market_type: 'runline', rationale: {} }))).toBeNull();
+    const r = reviewPick({ pick: price({ payload: { modelSource: 'nfl_v2_price', priceEdge: 'line' } }), result: result('lost', 30, 20) });
+    expect(r.tags).toMatchObject({ kind: 'price', edge: 'line' });
   });
 });
 
