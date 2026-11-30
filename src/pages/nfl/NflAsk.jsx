@@ -15,6 +15,7 @@ import { useAsk } from '../../components/ask/askState';
 import NflSectionTabs from '../../components/nfl/home/NflSectionTabs';
 import SEOHead from '../../components/seo/SEOHead';
 import h from '../../components/nfl/home/home.module.css';
+import a from '../../components/ask/ask.module.css';
 
 /** Seconds of the page being on screen at which to record that the visitor is still here. */
 const DWELL_MARKS = [5, 15, 30, 60];
@@ -51,7 +52,7 @@ export default function NflAsk() {
   const [params] = useSearchParams();
   usePageMeasure(status !== null, enabled);
   return (
-    <div className={h.page}>
+    <div className={`${h.page} ${a.askPage}`}>
       <SEOHead
         title="Ask Maximus: NFL Picks, Prices and Matchups, Answered"
         description="Ask Maximus about this week's NFL picks, spreads, totals and matchups. Every answer comes with the price, the book and the reason."

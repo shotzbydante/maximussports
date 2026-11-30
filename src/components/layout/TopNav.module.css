@@ -284,8 +284,8 @@
 
 /* ─── Progressive compression for narrower desktop / laptop widths ─── */
 
-/* ≤1599px: hide the tagline text. Premium polish on 13"/14" MacBooks. */
-@media (max-width: 1599px) {
+/* ≤1799px: hide the tagline text, which otherwise squeezes the links into the profile chip. */
+@media (max-width: 1799px) {
   .brandTagline {
     display: none;
   }

@@ -41,7 +41,15 @@
   font-family: var(--ask-body);
   -webkit-font-smoothing: antialiased;
 }
-.inPage { gap: 14px; max-width: 680px; margin: 0 auto; min-height: 52vh; }
+.inPage { gap: 14px; min-height: 52vh; }
+
+/* The full page is one reading column: the title, the thread and the box share its edges. */
+.askPage.askPage { max-width: 760px; }
+
+/* The layout's <main> and <body> hide sideways overflow, which makes each a scroll container and
+   stops the question box from pinning to the bottom of the window. On this page it
+   clips instead, so the box stays in reach however long the thread gets. */
+:global(main):has(.inPage), :global(body):has(.inPage) { overflow-x: clip; }
 .inPanel { flex: 1; min-height: 0; }
 
 .scroll { display: flex; flex-direction: column; gap: 14px; }
@@ -49,7 +57,7 @@
 .inPanel .scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 12px; }
 
 .dock { display: flex; flex-direction: column; gap: 8px; }
-.inPage .dock { position: sticky; bottom: 10px; z-index: 2; margin-top: auto; }
+.inPage .dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 10px 0 12px; background: linear-gradient(180deg, transparent, var(--color-bg, #f2f5fa) 22px); }
 .inPanel .dock { padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--hair-soft); background: var(--surface); }
 
 /* ── Empty state ────────────────────────────────────────────────────── */
