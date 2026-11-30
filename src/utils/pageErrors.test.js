@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { isHostAppNoise, isStaleBuildError, reloadOnceForNewBuild } from './pageErrors.js';
+import { isHostAppNoise, isStaleBuildError, isReloadingForNewBuild, reloadOnceForNewBuild } from './pageErrors.js';
 
 function memoryStore() {
   const m = new Map();
@@ -11,6 +11,23 @@ describe('page errors', () => {
     expect(isHostAppNoise('Uncaught Error: Error invoking postMessage: Java object is gone')).toBe(true);
     expect(isHostAppNoise("Cannot read properties of undefined (reading 'map')")).toBe(false);
     expect(isHostAppNoise(undefined)).toBe(false);
+  });
+
+  it('recognises the iOS in-app browser noise and a bare cross-origin "Script error."', () => {
+    expect(isHostAppNoise("TypeError: undefined is not an object (evaluating 'window.webkit.messageHandlers')")).toBe(true);
+    expect(isHostAppNoise('Script error.')).toBe(true);
+    expect(isHostAppNoise('Script error in NflPicks: x is undefined')).toBe(false);
+  });
+
+  it('recognises a missing script answered with the HTML page', () => {
+    expect(isStaleBuildError("TypeError: 'text/html' is not a valid JavaScript MIME type.")).toBe(true);
+    expect(isStaleBuildError('Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".')).toBe(true);
+  });
+
+  it('knows a reload is under way once one has started', () => {
+    expect(isReloadingForNewBuild()).toBe(false);
+    expect(reloadOnceForNewBuild({ storage: memoryStore(), now: 5_000_000, reload: () => {} })).toBe(true);
+    expect(isReloadingForNewBuild()).toBe(true);
   });
 
   it('recognises a page asking for a replaced build', () => {
