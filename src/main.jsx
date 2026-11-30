@@ -4,7 +4,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import './index.css';
 import App from './App.jsx';
 import { initAnalytics, track } from './analytics/index';
-import { isHostAppNoise, isStaleBuildError, reloadOnceForNewBuild } from './utils/pageErrors';
+import { isHostAppNoise, isStaleBuildError, isReloadingForNewBuild, reloadOnceForNewBuild } from './utils/pageErrors';
 
 // ── Bootstrap analytics (non-blocking) ────────────────────────────────────────
 initAnalytics();
@@ -15,7 +15,7 @@ initAnalytics();
 window.addEventListener('unhandledrejection', (event) => {
   try {
     const msg = (event.reason?.message ?? String(event.reason ?? '')).slice(0, 200);
-    if (isHostAppNoise(msg)) return;
+    if (isHostAppNoise(msg) || isReloadingForNewBuild()) return;
     if (isStaleBuildError(msg) && reloadOnceForNewBuild()) return;
     const stack = (event.reason?.stack ?? '').slice(0, 500);
     track('ui_error', { component: 'unhandledrejection', message: msg, stack });
@@ -25,7 +25,7 @@ window.addEventListener('unhandledrejection', (event) => {
 window.addEventListener('error', (event) => {
   try {
     const msg   = (event.message ?? 'unknown').slice(0, 200);
-    if (isHostAppNoise(msg)) return;
+    if (isHostAppNoise(msg) || isReloadingForNewBuild()) return;
     const stack = (event.error?.stack ?? '').slice(0, 500);
     track('ui_error', { component: 'window.onerror', message: msg, stack });
   } catch { /* never crash */ }

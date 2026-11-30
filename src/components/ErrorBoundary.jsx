@@ -5,7 +5,7 @@
  */
 import { Component } from 'react';
 import { track } from '../analytics/index';
-import { isStaleBuildError, reloadOnceForNewBuild } from '../utils/pageErrors';
+import { isStaleBuildError, isReloadingForNewBuild, reloadOnceForNewBuild } from '../utils/pageErrors';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -21,6 +21,9 @@ export default class ErrorBoundary extends Component {
     try {
       // A page file from a build that has since been replaced: load the new build.
       if (isStaleBuildError(error?.message) && reloadOnceForNewBuild()) return;
+      // The reload has already started (main.jsx caught the missing file first) and
+      // this is the screen that never arrived failing to render: not a fault.
+      if (isReloadingForNewBuild()) return;
 
       // Extract first meaningful frame from componentStack; drop full trace for brevity.
       const componentHint = info?.componentStack
@@ -42,6 +45,15 @@ export default class ErrorBoundary extends Component {
   };
 
   render() {
+    // Mid-reload: show a quiet line, not "Something went wrong", for the moment before the new build loads.
+    if (this.state.hasError && isReloadingForNewBuild()) {
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', padding: '2rem', color: 'var(--color-text-muted, #777)' }} role="status">
+          Loading the latest version…
+        </div>
+      );
+    }
+
     if (this.state.hasError) {
       return (
         <div
