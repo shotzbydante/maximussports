@@ -522,8 +522,10 @@ function StepProfile({ onNext, defaultName = '', userId, primarySport }) {
       try {
         const sb = getSupabase();
         if (!sb) { setUsernameStatus('available'); return; }
-        const { data } = await sb.from('profiles').select('id').eq('username', username).maybeSingle();
-        if (data && data.id !== userId) {
+        // RPC returns only true/false, so the browser never reads other users' profile rows.
+        const { data: isFree, error: checkErr } = await sb.rpc('username_available', { p_username: username });
+        if (checkErr) throw checkErr;
+        if (isFree === false) {
           setUsernameStatus('taken');
           setSuggestions([`${username}1`, `${username}23`, `${username}_fan`]);
         } else {
@@ -870,8 +872,10 @@ function EditProfileForm({ user, profile, onSave, onCancel }) {
       try {
         const sb = getSupabase();
         if (!sb) { setUsernameStatus('available'); return; }
-        const { data } = await sb.from('profiles').select('id').eq('username', username).maybeSingle();
-        if (data && data.id !== user.id) {
+        // RPC returns only true/false, so the browser never reads other users' profile rows.
+        const { data: isFree, error: checkErr } = await sb.rpc('username_available', { p_username: username });
+        if (checkErr) throw checkErr;
+        if (isFree === false) {
           setUsernameStatus('taken');
           setSuggestions([`${username}1`, `${username}_fan`, `${username}99`]);
         } else {
