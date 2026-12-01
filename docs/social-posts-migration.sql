@@ -90,11 +90,10 @@ CREATE POLICY "admin can read social posts"
     auth.jwt() ->> 'email' = 'dantedicicco@gmail.com'
   );
 
-CREATE POLICY "service role full access"
-  ON social_posts
-  FOR ALL
-  USING (true)
-  WITH CHECK (true);
+-- Do NOT add a "service role full access" policy here. A policy with no TO clause
+-- applies to PUBLIC, so USING (true) opens the table to anyone holding the anon
+-- key. The service role bypasses RLS and needs no policy.
+-- (Removed from production 2026-12-01, see docs/security-hardening-2026-12-01.sql.)
 
 -- 5. Supabase Storage bucket
 -- ─────────────────────────────────────────────────────────────
@@ -108,9 +107,7 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('social-assets', 'social-assets', true)
 ON CONFLICT (id) DO NOTHING;
 
--- Storage RLS — allow service role to upload/download freely.
-CREATE POLICY "service role storage full access"
-  ON storage.objects
-  FOR ALL
-  USING (bucket_id = 'social-assets')
-  WITH CHECK (bucket_id = 'social-assets');
+-- No storage.objects policy is needed: the service role bypasses RLS for uploads,
+-- and a public bucket serves files by URL without one. The old
+-- "service role storage full access" policy applied to PUBLIC and let anyone
+-- upload, overwrite or delete in this bucket (removed from production 2026-12-01).
