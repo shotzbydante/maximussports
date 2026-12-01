@@ -73,8 +73,27 @@ export function normalizeMlbMatchup(game) {
     },
   };
 
-  // Derive away ML from home ML if available
-  if (market.moneyline.home != null) {
+  // Real prices from the books, when the odds feed supplied them (engine
+  // 2.1.0). They replace the single home price and the estimated away price.
+  const priced = game.market?.priced || null;
+  market.priced = priced;
+  if (priced?.moneyline?.consensus) {
+    market.moneyline.home = priced.moneyline.consensus.home ?? market.moneyline.home;
+    market.moneyline.away = priced.moneyline.consensus.away ?? null;
+  }
+  if (priced?.runLine?.homeLine != null) {
+    market.runLine.homeLine = priced.runLine.homeLine;
+    market.runLine.homePrice = priced.runLine.consensus?.home ?? null;
+    market.runLine.awayPrice = priced.runLine.consensus?.away ?? null;
+  }
+  if (priced?.total?.line != null) {
+    market.total.points = priced.total.line;
+    market.total.overPrice = priced.total.consensus?.over ?? null;
+    market.total.underPrice = priced.total.consensus?.under ?? null;
+  }
+
+  // No away price from the books: estimate it from the home price.
+  if (market.moneyline.home != null && market.moneyline.away == null) {
     market.moneyline.away = estimateOppositeML(market.moneyline.home);
   }
 
