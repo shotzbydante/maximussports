@@ -88,4 +88,29 @@ describe('NFL picks email', () => {
     for (const out of [renderHTML(data()), renderText(data()), getSubject(data())]) expect(findVoiceIssues(out)).toEqual([]);
     expect(renderText(data({ pinnedSlugs: ['chiefs'] }))).toContain('YOUR TEAMS');
   });
+
+  it('shows readers who are not Pro what the alert was worth, and spares Pro readers the pitch', () => {
+    const moved = { ...rec, lock: { lockedAt: '2026-11-20T14:14:00Z', move: { locked: 'Under 42.5', now: '40.5', gap: 2, unit: 'points' } } };
+    const b = { ...board, tiers: { ...board.tiers, tier2: [moved] }, fullSlatePicks: [moved, lean, tracked] };
+    const free = renderHTML(data({ nflPicksBoard: b }));
+    expect(free).toContain('Locked Fri 9:14 AM ET at Under 42.5. The market is 40.5 now.');
+    expect(free).toContain('Pro members got this pick by email the moment it locked.');
+    expect(free).toContain('Its locked number is still better than the market now.');
+    expect(free).toContain('openBilling=1');
+    expect(renderText(data({ nflPicksBoard: b }))).toContain('Pro members got these by email');
+    const pro = renderHTML(data({ nflPicksBoard: b, isPro: true }));
+    expect(pro).not.toContain('Get pick alerts');
+    expect(pro).toContain('The market is 40.5 now.'); // the fact stays: it is the record
+    expect(renderText(data({ nflPicksBoard: b, isPro: true }))).not.toContain('Pro members got');
+    // No movement: the band still says what Pro is, without a claim about the line.
+    const still = renderHTML(data());
+    expect(still).toContain('Pro members got this pick by email');
+    expect(still).not.toContain('still better than the market');
+  });
+
+  it('keeps the new lines in house voice', () => {
+    const moved = { ...rec, lock: { lockedAt: '2026-11-20T14:14:00Z', move: { locked: 'Under 42.5', now: '40.5', gap: 2, unit: 'points' } } };
+    const b = { ...board, tiers: { ...board.tiers, tier2: [moved] }, fullSlatePicks: [moved, lean, tracked] };
+    expect(findVoiceIssues(renderText(data({ nflPicksBoard: b })))).toEqual([]);
+  });
 });

@@ -24,6 +24,7 @@ const SITE = 'https://maximussports.ai';
 const UTM = 'utm_source=email&utm_medium=email&utm_campaign=nfl_picks';
 const PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
 const RECORD_URL = `${SITE}/record?${UTM}`;
+const PRO_URL = `${SITE}/settings?openBilling=1&${UTM}&utm_content=pro_band`;
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -175,6 +176,23 @@ export function renderHTML(data = {}) {
   </td>
 </tr>`;
 
+  // Readers who are not Pro: what the alert is, shown with this email's own picks.
+  const moved = c.picks.filter((p) => p.moveText).length;
+  const proBlock = !data.isPro && c.picks.length > 0 ? `
+<tr>
+  <td style="padding:4px 24px 14px;" class="section-td">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:#eef4fd;border-radius:8px;">
+      <tr>
+        <td style="padding:14px 16px;font-family:${F};">
+          <p style="margin:0;font-size:14px;font-weight:700;color:${NAVY};line-height:20px;font-family:${F};">Pro members got ${c.picks.length === 1 ? 'this pick' : 'each of these picks'} by email the moment it locked.</p>
+          <p style="margin:4px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">${moved > 0 ? `${moved === c.picks.length ? (moved === 1 ? 'Its' : 'Each one&rsquo;s') : `${moved} of these picks&rsquo;`} locked number is still better than the market now. ` : ''}Pick alerts, 150 Ask Maximus questions a day and every sportsbook&rsquo;s price side by side, for $7.99 a month.</p>
+          <p style="margin:10px 0 0;font-family:${F};"><a href="${PRO_URL}" style="display:inline-block;background-color:#2d6ca8;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:6px;font-family:${F};">Get pick alerts</a></p>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>` : '';
+
   const teamsBlock = c.teams.length > 0
     ? `${sectionTitle('Your teams', c.teams.length === 1 ? 'Your team this week' : 'Your teams this week')}${c.teams.map(teamRow).join('')}`
     : '';
@@ -197,7 +215,7 @@ export function renderHTML(data = {}) {
 </tr>`;
 
   return EmailShell({
-    content: [hero, picksBlock, teamsBlock, leansBlock, close].join('\n'),
+    content: [hero, picksBlock, proBlock, teamsBlock, leansBlock, close].join('\n'),
     previewText: c.picks.length > 0
       ? `${c.picks.map((p) => p.pick).join(', ')}. Price, book and reason inside.`
       : `No bet clears the bar yet. ${plural(c.leans.length, 'lean')} on the games left.`,
@@ -216,8 +234,10 @@ export function renderText(data = {}) {
     for (const p of c.picks) {
       out.push(`- ${p.pick}${p.price ? ` (${p.price}${p.book ? ` at ${p.book}` : ''})` : ''}, ${p.matchup}, ${kickoff(p.kickoff)}`);
       if (p.why) out.push(`  Why: ${p.why}`);
+      if (p.moveText) out.push(`  ${p.moveText}`);
     }
     out.push('');
+    if (!data.isPro) out.push(`Pro members got these by email the moment each locked. Pick alerts for $7.99 a month: ${PRO_URL}`, '');
   } else {
     out.push('Nothing is recommended right now. No sportsbook is paying more than the fair price on the games left.', '');
   }

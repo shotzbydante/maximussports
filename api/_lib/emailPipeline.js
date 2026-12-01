@@ -451,11 +451,12 @@ export async function enrichMlbTeamDigests(teamDigests, getTeamBySlugFn) {
  * @returns {object} emailData ready to pass to template
  */
 export function buildEmailData(type, assembledData, recipientContext = {}) {
-  const { displayName = '', pinnedTeams = [], pinnedSlugs = [] } = recipientContext;
+  const { displayName = '', pinnedTeams = [], pinnedSlugs = [], isPro = false } = recipientContext;
   const maximusNote = assembledData.botIntelBullets?.[0] || '';
 
   return {
     displayName,
+    isPro,
     scoresToday: assembledData.scoresToday,
     rankingsTop25: assembledData.rankingsTop25,
     atsLeaders: assembledData.atsLeaders,

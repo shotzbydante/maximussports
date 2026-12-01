@@ -827,3 +827,32 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
 
 /* A row of Ask Maximus chips under a section. */
 .askRow { min-width: 0; }
+
+/* What a Pro alert was worth on this pick (HomePickCard ProEdge). */
+.proEdge {
+  margin: 0 16px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 104, 227, 0.07);
+  border: 1px solid rgba(22, 104, 227, 0.18);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-2, #3b4d68);
+}
+.proEdge p { margin: 0; }
+.proEdge b { color: var(--ink, #0b1b33); font-weight: 650; }
+.proEdgeBtn {
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary, #1668e3);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.proEdgeBtn:disabled { opacity: 0.7; cursor: default; }
+.proEdgeBtn:focus-visible { outline: 2px solid var(--color-primary, #1668e3); outline-offset: 2px; }
+.proEdgeError { margin-top: 6px !important; color: #c0392b; }

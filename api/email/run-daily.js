@@ -675,7 +675,9 @@ export default async function handler(req, res) {
       // used by send-test.js.
       let emailData;
       if (canonicalAssembled) {
-        emailData = buildEmailData(type, canonicalAssembled, { displayName, pinnedTeams, pinnedSlugs });
+        // Pro readers do not get the Pro pitch; anything short of an active Pro plan does.
+        const isPro = profile?.plan_tier === 'pro' && ['active', 'trialing'].includes(profile?.subscription_status);
+        emailData = buildEmailData(type, canonicalAssembled, { displayName, pinnedTeams, pinnedSlugs, isPro });
 
         // Hero-email section presence diagnostics (first user only)
         if (i === 0 && tplType === 'globalBriefing') {

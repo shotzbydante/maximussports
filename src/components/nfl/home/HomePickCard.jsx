@@ -8,7 +8,7 @@
  * from the picks engine.
  */
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getNflTeamBySlug } from '../../../sports/nfl/teams';
 import NflLogo from '../NflLogo';
@@ -16,6 +16,8 @@ import { fmtLine, fmtOdds, kickoffShort, stampShort } from './format';
 import { ticketSummary } from './pickSummary';
 import h from './home.module.css';
 import { trackPickOpen } from '../../../analytics/sportEvents';
+import { track } from '../../../analytics/index';
+import { startProCheckout, PRO_PRICE_TEXT } from '../../../features/account/upgrade';
 
 const MARKET = { moneyline: 'Moneyline', runline: 'Spread', total: 'Over/under' };
 
@@ -118,7 +120,48 @@ function Board({ pick, q, away, home }) {
   );
 }
 
-export default function HomePickCard({ pick, game, rank, to, asOf, children }) {
+/**
+ * What a Pro alert was worth on this pick: the number it locked at against
+ * the market now. Shown to readers who are not Pro, and only when the locked
+ * number is still the better one (pick.lock.move, from lineMove.js).
+ * mode 'checkout' adds the upgrade button (a free account); 'note' is the
+ * line alone (no account yet, so nothing to upgrade).
+ */
+function ProEdge({ pick, mode, userId, rank }) {
+  const move = pick.lock?.move;
+  const seen = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!move || !mode || seen.current) return;
+    seen.current = true;
+    track('pro_nudge_shown', { sport: 'nfl', surface: 'pick_card_line', mode, market: pick.market?.type, rank, gap: move.gap });
+  }, [move, mode, pick.market?.type, rank]);
+  if (!move || !mode) return null;
+  async function go() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const out = await startProCheckout({ placement: 'pick_card_line', userId });
+    if (!out.ok) { setBusy(false); setError(out.message); }
+  }
+  return (
+    <div className={h.proEdge}>
+      <p>
+        <b>Locked {lockStamp(pick.lock.lockedAt)} at {move.locked}. The market is {move.now} now.</b>
+        {' '}Pro members get an email the moment a pick locks, while that price is still there.
+      </p>
+      {mode === 'checkout' && (
+        <button type="button" className={h.proEdgeBtn} onClick={go} disabled={busy}>
+          {busy ? 'Opening checkout…' : `Get pick alerts, ${PRO_PRICE_TEXT}`}
+        </button>
+      )}
+      {error && <p className={h.proEdgeError} role="alert">{error}</p>}
+    </div>
+  );
+}
+
+export default function HomePickCard({ pick, game, rank, to, asOf, children, proNudge = null, userId = null }) {
   const m = pick.matchup || {};
   const away = m.awayTeam;
   const home = m.homeTeam;
@@ -187,6 +230,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children }) {
       </div>
 
       {summary && <p className={h.logic}>{summary}</p>}
+      <ProEdge pick={pick} mode={proNudge} userId={userId} rank={rank} />
       {children}
 
       <div className={h.pickFoot}>

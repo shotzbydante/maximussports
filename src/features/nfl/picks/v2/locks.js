@@ -14,6 +14,7 @@
 
 import { spreadProbs, totalProbs, expectedValue, probToAmerican } from './distribution.js';
 import { SITUATION_RECORDS } from './situations.js';
+import { lineMove } from './lineMove.js';
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
 const r3 = (v) => (isNum(v) ? Math.round(v * 1000) / 1000 : null);
@@ -119,6 +120,8 @@ export function applyLocks(board, rows = [], { maxPerTier = { tier1: 3, tier2: 5
         evAtLock: r.expected_value == null ? (r.payload?.ev ?? null) : Number(r.expected_value),
         evNow,
         fairPriceNow: probToAmerican(winShare),
+        // The locked number against the market now, when the locked one is still better (lineMove.js).
+        move: lineMove({ market: r.market_type, side: r.selection_side, line, price, consensus: g.market }),
       },
     };
     pick.rationale = {
