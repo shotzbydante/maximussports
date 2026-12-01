@@ -28,7 +28,7 @@ export const MLB_DEFAULT_CONFIG = Object.freeze({
   }),
 });
 
-export const MLB_MODEL_VERSION = 'mlb-picks-v2.0.0';
+export const MLB_MODEL_VERSION = 'mlb-picks-v2.1.0';
 
 export function getDefaultConfigForSport(sport) {
   if (sport === 'mlb') return MLB_DEFAULT_CONFIG;

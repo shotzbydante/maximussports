@@ -98,6 +98,8 @@ export function buildPickRow({ pick, runId, sport, slateDate, modelVersion, conf
     selection_side: pick?.selection?.side ?? null,
     line_value: pick?.market?.line ?? null,
     price_american: pick?.market?.priceAmerican ?? null,
+    // Where the stored price comes from (a book, or the consensus across books).
+    book: pick?.book?.title ?? pick?.priceSource ?? null,
     away_team_slug: pick?.matchup?.awayTeam?.slug ?? null,
     home_team_slug: pick?.matchup?.homeTeam?.slug ?? null,
     start_time: pick?.matchup?.startTime ?? null,

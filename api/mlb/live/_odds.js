@@ -5,6 +5,7 @@
  */
 
 import { createCache, coalesce } from '../../_cache.js';
+import { priceTwoWay, consensusPoint } from '../../../src/features/mlb/picks/v2/priceEdge.js';
 
 const ODDS_SPORT = 'baseball_mlb';
 const ODDS_BASE = `https://api.the-odds-api.com/v4/sports/${ODDS_SPORT}/odds`;
@@ -96,7 +97,7 @@ async function fetchOddsApi() {
   }
 }
 
-function parseOddsEvent(ev) {
+export function parseOddsEvent(ev) {
   const homeSlug = resolveSlug(ev.home_team);
   const awaySlug = resolveSlug(ev.away_team);
   if (!homeSlug || !awaySlug) return null;
@@ -105,20 +106,34 @@ function parseOddsEvent(ev) {
   const spreads = [];
   const totals = [];
   const moneylines = [];
+  // Each book's quote, kept so a price can be compared with the market's
+  // middle price on the same bet (engine 2.1.0).
+  const mlQuotes = [], runLineQuotes = [], totalQuotes = [];
 
   for (const bm of bookmakers) {
+    const book = bm.title || bm.key || null;
     for (const mkt of bm.markets || []) {
       if (mkt.key === 'spreads' && mkt.outcomes?.length >= 2) {
         const homeOut = mkt.outcomes.find((o) => resolveSlug(o.name) === homeSlug) || mkt.outcomes[0];
-        if (homeOut?.point != null) spreads.push(homeOut.point);
+        const awayOut = mkt.outcomes.find((o) => o !== homeOut);
+        if (homeOut?.point != null) {
+          spreads.push(homeOut.point);
+          runLineQuotes.push({ book, point: homeOut.point, home: homeOut.price ?? null, away: awayOut?.price ?? null });
+        }
       }
       if (mkt.key === 'totals' && mkt.outcomes?.length >= 2) {
         const over = mkt.outcomes.find((o) => o.name === 'Over');
-        if (over?.point != null) totals.push(over.point);
+        const under = mkt.outcomes.find((o) => o.name === 'Under');
+        if (over?.point != null) {
+          totals.push(over.point);
+          totalQuotes.push({ book, point: over.point, over: over.price ?? null, under: under?.price ?? null });
+        }
       }
       if (mkt.key === 'h2h' && mkt.outcomes?.length >= 2) {
         const homeOut = mkt.outcomes.find((o) => resolveSlug(o.name) === homeSlug);
+        const awayOut = mkt.outcomes.find((o) => resolveSlug(o.name) === awaySlug);
         if (homeOut?.price != null) moneylines.push(homeOut.price);
+        mlQuotes.push({ book, home: homeOut?.price ?? null, away: awayOut?.price ?? null });
       }
     }
   }
@@ -130,6 +145,12 @@ function parseOddsEvent(ev) {
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   };
 
+  // Prices are compared only between books posting the same number.
+  const runLineHome = consensusPoint(runLineQuotes.map((q) => q.point));
+  const totalLine = consensusPoint(totalQuotes.map((q) => q.point));
+  const runLine = priceTwoWay(runLineQuotes.filter((q) => q.point === runLineHome), 'home', 'away');
+  const total = priceTwoWay(totalQuotes.filter((q) => q.point === totalLine), 'over', 'under');
+
   return {
     homeSlug,
     awaySlug,
@@ -138,7 +159,19 @@ function parseOddsEvent(ev) {
     total: median(totals),
     moneyline: median(moneylines),
     booksCount: bookmakers.length,
+    priced: {
+      moneyline: priceTwoWay(mlQuotes, 'home', 'away', { power: true }),
+      runLine: runLine ? { ...runLine, homeLine: runLineHome } : null,
+      total: total ? { ...total, line: totalLine } : null,
+    },
   };
+}
+
+/** Swap home and away in a priced market, for a feed that lists the teams the other way round. */
+function flipSides(m) {
+  if (!m) return m;
+  const sw = (o) => (o ? { home: o.away, away: o.home } : o);
+  return { ...m, consensus: sw(m.consensus), fair: sw(m.fair), best: sw(m.best), ...(m.homeLine != null ? { homeLine: -m.homeLine } : {}) };
 }
 
 /* ── enrichment ───────────────────────────────────────────────────────────── */
@@ -189,6 +222,13 @@ export async function enrichGamesWithOdds(games) {
       : game.market?.pregameSpread;
     const total = match.total ?? game.market?.pregameTotal;
     const moneyline = match.moneyline ?? game.market?.moneyline;
+    const priced = match.priced
+      ? {
+          moneyline: reversed ? flipSides(match.priced.moneyline) : match.priced.moneyline,
+          runLine: reversed ? flipSides(match.priced.runLine) : match.priced.runLine,
+          total: match.priced.total,
+        }
+      : null;
 
     // Derive simple model edge from moneyline
     // If moneyline exists, compute implied probability and derive fair spread estimate
@@ -232,6 +272,7 @@ export async function enrichGamesWithOdds(games) {
         pregameSpread: spread ?? game.market?.pregameSpread,
         pregameTotal: total ?? game.market?.pregameTotal,
         moneyline: moneyline ?? game.market?.moneyline,
+        priced,
       },
       model: {
         ...game.model,

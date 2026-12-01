@@ -12,7 +12,7 @@
 import { normalizeMlbMatchup } from '../normalizeMlbMatchup.js';
 import { scoreMlbMatchup } from '../scoreMlbMatchup.js';
 import { computeBetScore } from './betScore.js';
-import { assignTiers } from './tier.js';
+import { MLB_PRICE_GATE, sideEdge, selectRecommended, HOLD_NOTES } from './priceEdge.js';
 import { MLB_DEFAULT_CONFIG, MLB_MODEL_VERSION } from '../../../picks/tuning/defaultConfig.js';
 
 function isNum(v) { return v != null && isFinite(v); }
@@ -172,11 +172,49 @@ export function buildMlbPicksV2({
     p => Number.isFinite(p?.betScore?.total) && p.betScore.total > 0
   );
 
-  // Sort + assign tiers
-  const assigned = assignTiers(cleanCandidates, config);
+  // ── Recommended picks: a book's price against the market's fair price ──
+  // The model's sides above are leans. One is recommended only when a book
+  // is paying enough more than the market's own fair price (priceEdge.js).
+  const gate = { ...MLB_PRICE_GATE, ...(config?.priceGate || {}) };
+  const assigned = selectRecommended(cleanCandidates, gate);
+  for (const p of assigned.published) {
+    const e = p.priceEdge;
+    p.tier = assigned.tier1.includes(p) ? 'tier1' : 'tier2';
+    p.market = { ...p.market, priceAmerican: e.bestPrice };
+    p.book = e.book ? { title: e.book } : null;
+    p.priceSource = null;
+    p.ev = e.ev;
+    p.pick = { ...p.pick, value: p.market.type === 'moneyline' ? e.bestPrice : p.pick.value };
+    if (p.market.type === 'moneyline') {
+      p.selection = { ...p.selection, label: `${p.selection.team || p.selection.side.toUpperCase()} ${fmtOdds(e.bestPrice)}` };
+      p.pick.label = p.selection.label;
+    }
+    p.rationale = priceRationale(p);
+    p.pick.explanation = p.rationale.headline;
+  }
   meta.picksPublished = assigned.published.length;
   meta.invalidBetScoreDropped = invalidBS.length;
-  const topPick = assigned.tier1[0] || assigned.tier2[0] || null;
+  meta.heldReasons = {};
+  for (const why of assigned.held.values()) meta.heldReasons[why] = (meta.heldReasons[why] || 0) + 1;
+
+  // Every side the model took, recommended or not, is stored and graded.
+  const recommendedIds = new Set(assigned.published.map(p => p.id));
+  const fullSlatePicks = cleanCandidates.map(p => {
+    const isHero = recommendedIds.has(p.id);
+    const why = assigned.held.get(p.id) || null;
+    return {
+      ...p,
+      tier: isHero ? p.tier : 'tracking',
+      pickRole: isHero ? 'hero' : 'tracking',
+      isHeroPick: isHero,
+      heldReason: why,
+      rationale: {
+        ...(p.rationale || {}),
+        pickRole: isHero ? 'hero' : 'tracking',
+        ...(why ? { heldReason: why, heldNote: HOLD_NOTES[why] || null } : {}),
+      },
+    };
+  });
 
   // ── Coverage pool ────────────────────────────────────────────────────────
   // Additional graded candidates that did NOT clear any tier threshold but
@@ -195,7 +233,9 @@ export function buildMlbPicksV2({
   meta.coverageAvailable = coverage.length;
 
   // Build legacy.categories for back-compat
-  const legacy = buildLegacyCategories(assigned.published);
+  const heroPicks = fullSlatePicks.filter(p => p.isHeroPick)
+    .sort((a, b) => (b.priceEdge?.ev ?? 0) - (a.priceEdge?.ev ?? 0));
+  const legacy = buildLegacyCategories(heroPicks);
 
   return {
     sport: 'mlb',
@@ -203,12 +243,15 @@ export function buildMlbPicksV2({
     modelVersion,
     configVersion: config?.version || 'mlb-picks-unknown',
     generatedAt: new Date().toISOString(),
-    topPick,
+    topPick: heroPicks[0] || null,
     tiers: {
-      tier1: assigned.tier1,
-      tier2: assigned.tier2,
-      tier3: assigned.tier3,
+      tier1: heroPicks.filter(p => p.tier === 'tier1'),
+      tier2: heroPicks.filter(p => p.tier === 'tier2'),
+      tier3: [],              // no third tier since 2.1.0 (50.2% in 2026)
     },
+    fullSlatePicks,
+    heroPicks,
+    trackingPicks: fullSlatePicks.filter(p => !p.isHeroPick),
     coverage,
     scorecardSummary: scorecardSummary || null,
     meta,
@@ -248,6 +291,11 @@ function makePick(matchup, score, info, bs) {
 
   const pickKey = `${matchup.gameId}-${info.marketType}-${info.side}`;
   const rationale = buildRationale({ marketType: info.marketType, side: info.side, team, score, info, bs });
+  const priceEdge = edgeFor(matchup, info);
+  // A lean is stored at the market's middle price; a recommended pick is
+  // re-priced at the book's price when it is selected.
+  const storedPrice = priceEdge?.consensusPrice ?? info.priceAmerican ?? null;
+  const isSidePick = info.marketType === 'moneyline' || info.marketType === 'runline';
 
   return {
     id: pickKey,
@@ -257,7 +305,11 @@ function makePick(matchup, score, info, bs) {
     tier: null,      // assigned later
     conviction: { label: convictionLabel(bs.total), score: Math.round(bs.total * 100) },
 
-    market: { type: info.marketType, line: info.lineValue ?? null, priceAmerican: info.priceAmerican ?? null },
+    market: { type: info.marketType, line: info.lineValue ?? null, priceAmerican: storedPrice },
+    priceSource: priceEdge ? `Consensus (${priceEdge.books} books)` : null,
+    priceEdge,
+    // The model's strongest input favours the other team.
+    signalAgainst: isSidePick && !!score?.topSignalSide && score.topSignalSide !== info.side,
     selection: { side: info.side, team: team?.shortName || null, label },
 
     matchup: {
@@ -300,6 +352,42 @@ function makePick(matchup, score, info, bs) {
       dataQuality: round3(score?.dataQuality),
       signalAgreement: round3(score?.signalAgreement),
     },
+  };
+}
+
+function fmtOdds(v) { return isNum(v) ? (v > 0 ? `+${v}` : `${v}`) : ''; }
+
+/** The price edge for a candidate, read from the priced market on the same bet. */
+function edgeFor(matchup, info) {
+  const priced = matchup?.market?.priced;
+  if (!priced) return null;
+  if (info.marketType === 'moneyline') return sideEdge(priced.moneyline, info.side);
+  if (info.marketType === 'runline') {
+    const rl = priced.runLine;
+    if (!rl || !isNum(rl.homeLine)) return null;
+    const line = info.side === 'home' ? rl.homeLine : -rl.homeLine;
+    return line === info.lineValue ? sideEdge(rl, info.side) : null;
+  }
+  if (info.marketType === 'total') {
+    const t = priced.total;
+    return t && t.line === info.lineValue ? sideEdge(t, info.side) : null;
+  }
+  return null;
+}
+
+/** Why a recommended pick is recommended: the price, in plain numbers. */
+function priceRationale(p) {
+  const e = p.priceEdge;
+  const pct = v => `${(v * 100).toFixed(1)}%`;
+  const what = p.market.type === 'moneyline' ? `${p.selection.team || p.selection.side} to win`
+    : p.selection.label;
+  return {
+    headline: `${e.book || 'A book'} is paying ${fmtOdds(e.bestPrice)} on ${what}; the market's fair price is ${pct(e.fair)}.`,
+    bullets: [
+      `${e.books} books put this at ${pct(e.fair)} with the vig removed. ${e.book || 'The best book'} is paying ${fmtOdds(e.bestPrice)}, against a middle price of ${fmtOdds(e.consensusPrice)}.`,
+      `Expected return at that price: ${e.ev >= 0 ? '+' : ''}${pct(e.ev)} per unit.`,
+      'The model takes the same side.',
+    ],
   };
 }
 

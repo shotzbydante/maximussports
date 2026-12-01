@@ -69,13 +69,12 @@ export function scoreMlbMatchup(matchup) {
   homeAdv += 0.06;
   dataQuality += 0.04;
 
-  // ── Signal 7: Market dislocation from live enricher (weight: 0.10) ──
-  if (isUsable(matchup.modelEdge)) {
-    const edgeDir = matchup.modelEdge > 0 ? 1 : -1;
-    awayAdv += matchup.modelEdge * 0.10 * edgeDir;
-    signals.push(sig('Market edge', matchup.modelEdge * edgeDir));
-    dataQuality += 0.10;
-  }
+  // ── Signal 7: Market dislocation (weight: 0, was 0.10) ──
+  // Removed in engine 2.1.0. The number was the market's own moneyline
+  // turned into a point spread with a basketball-sized conversion, so it
+  // said nothing the price did not. It was also added to the away side
+  // whatever its sign, and led the reasons on most picks. Picks it led
+  // went 571-623 in 2026.
 
   // ── Signal 8: Model confidence from season projection ──
   if (isUsable(away.confidenceScore) && isUsable(home.confidenceScore)) {
@@ -131,6 +130,8 @@ export function scoreMlbMatchup(matchup) {
     signalAgreement,
     expectedTotal,
     topSignals: selectTopSignals(signals, 3),
+    // The side the strongest input favours ('away' | 'home' | null).
+    topSignalSide: topSignalSide(signals),
   };
 }
 
@@ -171,6 +172,11 @@ function computeSignalAgreement(signals) {
   const homeCount = dirs.filter(d => d === 'home').length;
   const awayCount = dirs.filter(d => d === 'away').length;
   return Math.max(homeCount, awayCount) / dirs.length;
+}
+
+function topSignalSide(signals) {
+  const top = [...signals].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0];
+  return top && top.direction !== 'neutral' ? top.direction : null;
 }
 
 function selectTopSignals(signals, n) {
