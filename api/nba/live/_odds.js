@@ -107,23 +107,56 @@ export function medianAmerican(prices) {
   return Math.round(p >= 0.5 ? -(p / (1 - p)) * 100 : ((1 - p) / p) * 100);
 }
 
-function parseOddsEvent(ev) {
+/** Plain median of a list of numbers; null when empty. */
+function medianOf(arr) {
+  if (arr.length === 0) return null;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * The middle price on each side of a two-way market, across the books that
+ * post the consensus number. A price at a different number is a different
+ * bet, so it is left out. Returns null when no book posts the number.
+ */
+export function pricesAtLine(quotes, line, sideA, sideB) {
+  if (line == null) return null;
+  const at = (quotes || []).filter((q) => q.point === line);
+  if (at.length === 0) return null;
+  const a = medianAmerican(at.map((q) => q[sideA]));
+  const b = medianAmerican(at.map((q) => q[sideB]));
+  if (a == null && b == null) return null;
+  return { [sideA]: a, [sideB]: b, books: at.length };
+}
+
+export function parseOddsEvent(ev) {
   const homeSlug = resolveSlug(ev.home_team);
   const awaySlug = resolveSlug(ev.away_team);
   if (!homeSlug || !awaySlug) return null;
 
   const bookmakers = ev.bookmakers || [];
   const spreads = [], totals = [], homeMls = [], awayMls = [];
+  // Per-book quotes, kept so the price can be read at the consensus number.
+  const spreadQuotes = [], totalQuotes = [];
 
   for (const bm of bookmakers) {
     for (const mkt of bm.markets || []) {
       if (mkt.key === 'spreads' && mkt.outcomes?.length >= 2) {
         const homeOut = mkt.outcomes.find((o) => resolveSlug(o.name) === homeSlug) || mkt.outcomes[0];
-        if (homeOut?.point != null) spreads.push(homeOut.point);
+        const awayOut = mkt.outcomes.find((o) => o !== homeOut);
+        if (homeOut?.point != null) {
+          spreads.push(homeOut.point);
+          spreadQuotes.push({ point: homeOut.point, home: homeOut.price ?? null, away: awayOut?.price ?? null });
+        }
       }
       if (mkt.key === 'totals' && mkt.outcomes?.length >= 2) {
         const over = mkt.outcomes.find((o) => o.name === 'Over');
-        if (over?.point != null) totals.push(over.point);
+        const under = mkt.outcomes.find((o) => o.name === 'Under');
+        if (over?.point != null) {
+          totals.push(over.point);
+          totalQuotes.push({ point: over.point, over: over.price ?? null, under: under?.price ?? null });
+        }
       }
       if (mkt.key === 'h2h' && mkt.outcomes?.length >= 2) {
         // v8: capture BOTH home and away moneylines so the builder can
@@ -139,17 +172,16 @@ function parseOddsEvent(ev) {
     }
   }
 
-  const median = (arr) => {
-    if (arr.length === 0) return null;
-    const sorted = [...arr].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  };
+  const spread = snapHalf(medianOf(spreads));
+  const total = snapHalf(medianOf(totals));
 
   return {
     homeSlug, awaySlug, commenceTime: ev.commence_time,
-    spread: snapHalf(median(spreads)), total: snapHalf(median(totals)),
+    spread, total,
     moneyline: { home: medianAmerican(homeMls), away: medianAmerican(awayMls) },
+    // The price on each side at the consensus number (null when no book posts it).
+    spreadPrices: pricesAtLine(spreadQuotes, spread, 'home', 'away'),
+    totalPrices: pricesAtLine(totalQuotes, total, 'over', 'under'),
     booksCount: bookmakers.length,
   };
 }
@@ -200,6 +232,14 @@ export async function enrichGamesWithOdds(games) {
         mlHome = match.moneyline.home ?? null;
       }
     }
+    // Prices at the consensus number, only when that number is the one in use.
+    let spreadPrices = null;
+    if (match.spreadPrices && match.spread != null) {
+      spreadPrices = reversed
+        ? { home: match.spreadPrices.away, away: match.spreadPrices.home, books: match.spreadPrices.books }
+        : match.spreadPrices;
+    }
+    const totalPrices = match.totalPrices && match.total != null ? match.totalPrices : null;
     // Preserve any pre-existing structured shape; otherwise build one.
     const existingMl = game.market?.moneyline;
     const moneyline = (mlAway != null || mlHome != null)
@@ -226,7 +266,7 @@ export async function enrichGamesWithOdds(games) {
 
     return {
       ...game,
-      market: { ...game.market, pregameSpread: spread ?? game.market?.pregameSpread, pregameTotal: total ?? game.market?.pregameTotal, moneyline: moneyline ?? game.market?.moneyline, booksCount: match.booksCount || null },
+      market: { ...game.market, pregameSpread: spread ?? game.market?.pregameSpread, pregameTotal: total ?? game.market?.pregameTotal, moneyline: moneyline ?? game.market?.moneyline, booksCount: match.booksCount || null, spreadPrices, totalPrices },
       // `model.fairTotal` is intentionally NOT populated from the market
       // total. There is no fair-total model in the NBA pipeline today
       // (see docs/nba-home-picks-ui-categories-history-and-improvement-audit-v4.md);
