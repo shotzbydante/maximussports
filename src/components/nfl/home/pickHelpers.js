@@ -13,7 +13,8 @@ export const HELD_BACK = {
   injury_feed_down: 'No injury report',
   stale_price: 'Stale price',
   price_outlier: 'Price out of line',
-  outside_window: 'Opens 3 days out',
+  outside_window: 'Opens in its own week',
+  after_lock: 'Late find, card locked',
   price_guard: 'Extreme price',
   thin_market: 'Few books',
   data_gap: 'Thin data',
@@ -23,6 +24,16 @@ export const HELD_BACK = {
 export const THIN_VALUE = 'thin_value';
 /** Expected value below this is rounding, not value. Mirrors the engine's `evThresholds.thin`. */
 export const VALUE_FLOOR = 0.005;
+
+/**
+ * "Draft · locks Fri 9 AM PT" for a pick whose card has not locked yet, or
+ * null. The board opens Tuesday as a draft; cards lock Wednesday (Thursday
+ * games) and Friday (the rest) at 9 AM Pacific.
+ */
+export function draftLabel(p) {
+  if (!p || p.lock || p.card?.phase !== 'draft') return null;
+  return p.card.lockLabel ? `Draft \u00b7 locks ${p.card.lockLabel}` : 'Draft';
+}
 
 export const score = (p) => p?.conviction?.score ?? Math.round((p?.betScore?.total || 0) * 100);
 export const isRecommended = (p) => p?.pickRole === 'hero';

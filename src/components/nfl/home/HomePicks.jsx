@@ -23,7 +23,7 @@ import { Matchup } from './NflTeamTag';
 import { SectionHead, Rail, ScoreRing, ModelMarketBars } from './HomeParts';
 import { kickoffShort } from './format';
 import HomeEveryGame from './HomeEveryGame';
-import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans } from './pickHelpers';
+import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans, draftLabel } from './pickHelpers';
 import { useAuth } from '../../../context/AuthContext';
 import { GateStart } from '../../common/GatedContent';
 import { trackSignupCtaClicked } from '../../../analytics/onboarding';
@@ -291,6 +291,14 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
             {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} />)}
           </Rail>
         </>
+      )}
+
+      {recommended.some((p) => draftLabel(p)) && (
+        <p className={h.sectionNote}>
+          {week ? `${week} is a draft. ` : 'This board is a draft. '}
+          Picks can change until each game locks: Thursday games on Wednesday at 9 AM PT, every other game on Friday at 9 AM PT.
+          Only locked picks count in the record.
+        </p>
       )}
 
       {weekCount > 0 && weekCount < 3 && (

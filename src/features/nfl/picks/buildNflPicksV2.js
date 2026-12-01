@@ -42,6 +42,7 @@ import { UNIT_LABELS } from './v2/units.js';
 import { ENGINE_DEFAULTS } from './v2/engine.js';
 import { talentNote } from './v2/talent.js';
 import { windUnderRecord } from './v2/situations.js';
+import { cardPhase } from './v2/lockSchedule.js';
 
 // 2.2.0: the moneyline is judged on value (best price against the fair price), not the spread lean's side.
 // 2.3.0: an Over is not recommended outdoors in 10+ mph wind, or before there is a wind forecast.
@@ -59,8 +60,12 @@ export const NFL_DEFAULT_CONFIG = Object.freeze({
   maxPerTier: Object.freeze({ tier1: 3, tier2: 5, tier3: 6 }),
   /** One side bet and one total at most. */
   maxPerGame: 2,
-  /** Hours before kickoff inside which a pick can be recommended (and is locked). */
-  lockWindowHours: 72,
+  /**
+   * Hours before kickoff inside which a pick can be recommended. A full
+   * week since Dec 1, 2026: the board opens as a draft on Tuesday and
+   * locks on a schedule (v2/lockSchedule.js), not by hours to kickoff.
+   */
+  lockWindowHours: 192,
   modelWeight: ENGINE_DEFAULTS.modelWeight,
   guards: Object.freeze({
     /** Moneylines outside this band are graded but never promoted. */
@@ -83,7 +88,8 @@ const HOLD_REASONS = Object.freeze({
   injury_feed_down: 'The injury report could not be loaded, so quarterback status is unconfirmed. Tracked, not recommended.',
   stale_price: 'The best price on the board has not updated with the rest of the market. Tracked, not recommended.',
   price_outlier: 'This price is too far from the market to trust; it is more likely stale than a gift. Tracked, not recommended.',
-  outside_window: 'Kickoff is more than three days out. Picks are recommended and locked inside that window.',
+  outside_window: 'Kickoff is more than a week out. This game joins the board in its own week.',
+  after_lock: 'Found after this game\u2019s card locked. The locked card stands; this is tracked as a late find, not added.',
   price_guard: 'Price is outside the range the model promotes. Tracked, not recommended.',
   thin_value: 'The price beats the market’s fair price, but by less than the edge needed to recommend a bet. Tracked, not recommended.',
   thin_market: 'Too few books have posted this market to form a consensus. Tracked, not recommended.',
@@ -99,7 +105,8 @@ const HOLD_WHY = Object.freeze({
   injury_feed_down: 'Held back: the injury report did not load, so quarterback status is unconfirmed.',
   stale_price: 'Held back: the best price on the board has not moved with the rest of the market.',
   price_outlier: 'Held back: this price is too far from the market to trust.',
-  outside_window: 'Too early: picks are recommended and locked inside three days of kickoff.',
+  outside_window: 'Too early: this game joins the board in its own week.',
+  after_lock: 'Late find: the price showed up after this game\u2019s card locked, so it is tracked, not added.',
   price_guard: 'Tracked only: a price this long or this short is outside the range we promote.',
   thin_value: 'Thin value, not a recommended bet: the price beats the fair price, but by less than we need to recommend it.',
   thin_market: 'Tracked only: too few books have posted this market to call a fair price.',
@@ -115,7 +122,8 @@ const HOLD_SHORT = Object.freeze({
   injury_feed_down: 'Held, no injury report',
   stale_price: 'Held, stale price',
   price_outlier: 'Held, price out of line',
-  outside_window: 'Opens three days out',
+  outside_window: 'Opens in its own week',
+  after_lock: 'Late find, card locked',
   price_guard: 'Tracked, extreme price',
   thin_value: 'Thin value',
   thin_market: 'Tracked, few books',
@@ -648,10 +656,14 @@ export function buildNflPicksV2({
       else meta.heldByReason[p.lowSignalReason] = (meta.heldByReason[p.lowSignalReason] || 0) + 1;
     }
 
+    // Draft until the game's scheduled lock (Wed or Fri 9 AM PT), locked after.
+    const card = cardPhase(game.startTime, nowMs);
+    for (const p of Object.values(picks)) if (p) p.card = card;
     byGame.push({
       gameId: game.gameId,
       week: game.week ?? null,
       startTime: game.startTime,
+      card,
       awayTeam: teamShape(game.teams.away),
       homeTeam: teamShape(game.teams.home),
       network: game.broadcast?.network || null,

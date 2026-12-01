@@ -13,6 +13,8 @@
  *     old (this is what captures the closing line)
  *   - a game is inside the 72-hour lock window and the last build is an
  *     hour old (NFL_BUILD_INTERVAL_MIN overrides the hour)
+ *   - a card's scheduled lock time has passed since the last build
+ *     (Wednesday and Friday 9 AM PT; see v2/lockSchedule.js)
  *   - nothing is close, but six hours have passed
  *
  *   ?force=1   build regardless
@@ -21,17 +23,19 @@
  * locked since the last call (see api/_lib/nflPickAlerts.js).
  */
 
-import { fetchScoreboardPage } from '../../nfl/live/_normalize.js';
+import { fetchPicksWeekPage } from '../../_lib/nflSlate.js';
+import { locksDue } from '../../../src/features/nfl/picks/v2/lockSchedule.js';
 import { buildNflPicksBoard, canPersist } from '../../_lib/nflPicksBuilder.js';
 import { getJson, setJson } from '../../_globalCache.js';
 import { requireAdminOrCron } from '../../_lib/requireAuth.js';
-import { NFL_DEFAULT_CONFIG } from '../../../src/features/nfl/picks/buildNflPicksV2.js';
 import { sendNewPickAlerts } from '../../_lib/nflPickAlerts.js';
 
 const STATE_KEY = 'nfl:cron:build-picks:last';
 const CLOSING_WINDOW_MIN = 25;
 const CLOSING_INTERVAL_MIN = 8;
 const IDLE_INTERVAL_MIN = 360;
+/** How often the board is rebuilt inside three days of the next kickoff. */
+const ACTIVE_WINDOW_HOURS = 72;
 
 /** Never lets an alert problem fail the build call. */
 async function alerts() {
@@ -39,11 +43,13 @@ async function alerts() {
 }
 
 /** Exported for tests. */
-export function buildDecision({ kickoffs = [], lastAt = 0, now = Date.now(), intervalMin = 60, lockWindowHours = NFL_DEFAULT_CONFIG.lockWindowHours }) {
+export function buildDecision({ kickoffs = [], lastAt = 0, now = Date.now(), intervalMin = 60, lockWindowHours = ACTIVE_WINDOW_HOURS }) {
   const upcoming = kickoffs.filter((k) => Number.isFinite(k) && k > now);
   if (upcoming.length === 0) return { build: false, reason: 'no_upcoming_games' };
   const sinceMin = lastAt ? (now - lastAt) / 60_000 : Infinity;
   const nextMin = (Math.min(...upcoming) - now) / 60_000;
+  // A card's lock time passed since the last build: build now so it locks on time.
+  if (locksDue(upcoming, lastAt, now).length > 0) return { build: true, reason: 'scheduled_lock' };
   if (nextMin <= CLOSING_WINDOW_MIN && sinceMin >= CLOSING_INTERVAL_MIN) return { build: true, reason: 'closing_line' };
   if (nextMin <= lockWindowHours * 60 && sinceMin >= intervalMin) return { build: true, reason: 'lock_window' };
   if (sinceMin >= IDLE_INTERVAL_MIN) return { build: true, reason: 'idle_refresh' };
@@ -55,7 +61,7 @@ export default async function handler(req, res) {
   const t0 = Date.now();
   const force = req?.query?.force === '1';
   try {
-    const page = await fetchScoreboardPage();
+    const page = await fetchPicksWeekPage();
     if (!page.ok) {
       console.error('[cron/nfl/build-picks] ESPN scoreboard unavailable');
       return res.status(200).json({ ok: false, built: false, reason: 'espn_scoreboard_unavailable' });

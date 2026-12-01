@@ -196,6 +196,47 @@ export function applyLocks(board, rows = [], { maxPerTier = { tier1: 3, tier2: 5
   };
 }
 
+/**
+ * Freeze each locked card: once a game's card has locked (a lock row exists
+ * for the game and its scheduled lock time has passed), a recommended pick
+ * the engine finds later is demoted to tracking as a late find. Run on the
+ * engine's board before applyLocks, which lays the locked tickets back on.
+ *
+ * @param {object} board  output of buildNflPicksV2() (picks carry `card`)
+ * @param {Array}  rows   locked `picks` rows for the board's games
+ * @returns {object} a new board; the input is not mutated
+ */
+export function freezeLockedCards(board, rows = []) {
+  const lockedGames = new Set(rows.filter((r) => r?.locked_at).map((r) => String(r.game_id)));
+  const frozen = (p) => p?.pickRole === 'hero' && !p.lock && p.card?.phase === 'locked' && lockedGames.has(String(p.gameId));
+  if (!(board?.fullSlatePicks || []).some(frozen)) return board;
+
+  const swap = new Map();
+  for (const p of board.fullSlatePicks) if (frozen(p)) swap.set(p.id, demote(p, 'after_lock'));
+  const late = (p) => (p && swap.has(p.id) ? swap.get(p.id) : p);
+  const keep = (list = []) => list.filter((p) => !swap.has(p.id));
+  const all = board.fullSlatePicks.map(late);
+  const tiers = { tier1: keep(board.tiers?.tier1), tier2: keep(board.tiers?.tier2), tier3: keep(board.tiers?.tier3) };
+  const published = [...tiers.tier1, ...tiers.tier2, ...tiers.tier3];
+  const cats = board.categories || {};
+  const categories = { pickEms: keep(cats.pickEms), ats: keep(cats.ats), leans: keep(cats.leans), totals: keep(cats.totals) };
+  return {
+    ...board,
+    topPick: tiers.tier1[0] || tiers.tier2[0] || tiers.tier3[0] || null,
+    tiers,
+    fullSlatePicks: all,
+    heroPicks: published,
+    trackingPicks: all.filter((p) => p.pickRole !== 'hero'),
+    byGame: (board.byGame || []).map((g) => ({
+      ...g,
+      picks: g.picks ? { moneyline: late(g.picks.moneyline), runline: late(g.picks.runline), total: late(g.picks.total) } : g.picks,
+    })),
+    categories,
+    legacy: { categories },
+    meta: { ...board.meta, picksPublished: published.length, lateFinds: swap.size },
+  };
+}
+
 const fmtOdds = (v) => (isNum(v) ? (v > 0 ? `+${v}` : `${v}`) : '');
 const WIND_UNDER_PCT = Math.round((SITUATION_RECORDS.windUnder.won / (SITUATION_RECORDS.windUnder.won + SITUATION_RECORDS.windUnder.lost)) * 100);
 
@@ -233,11 +274,17 @@ function storedWhy(r) {
 const DEMOTE_WHY = {
   same_side: 'Same opinion as the recommended side bet on this game, so it is tracked, not doubled up.',
   no_price_edge: 'Tracked only: the board already carries its limit of recommended picks at this level.',
+  after_lock: 'Late find: the price showed up after this game\u2019s card locked, so it is tracked, not added.',
+};
+const DEMOTE_SHORT = {
+  same_side: 'Tracked, same side as the pick',
+  no_price_edge: 'Tracked, board is full',
+  after_lock: 'Late find, card locked',
 };
 
 function demote(p, reason) {
   const why = `${DEMOTE_WHY[reason] || 'Tracked, not recommended.'} ${p.why || ''}`.trim();
-  const whyShort = `${reason === 'same_side' ? 'Tracked, same side as the pick' : 'Tracked, board is full'}. ${p.whyShort || ''}`.trim();
+  const whyShort = `${DEMOTE_SHORT[reason] || 'Tracked'}. ${p.whyShort || ''}`.trim();
   return {
     ...p,
     why,

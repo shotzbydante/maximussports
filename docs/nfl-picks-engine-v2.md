@@ -243,3 +243,32 @@ fourteen splits tried that stood out, which is about what chance produces,
 and all of it is since 2018 (66-37; 16-17 before). It stays at zero weight
 under the usual rule: 60 results over four weeks at two standard errors
 before a shadow test.
+
+## The weekly card (December 1, 2026)
+
+Set by Dante. `src/features/nfl/picks/v2/lockSchedule.js`.
+
+- **Tuesday, after Monday night:** once every game of the current week is
+  final, the picks board moves to the next week (`fetchPicksWeekPage` in
+  `api/_lib/nflSlate.js`) instead of waiting for ESPN to roll over. The
+  board is a **draft**: picks show and can change, and nothing is locked or
+  counted. The engine now prices every game within a week of kickoff
+  (`lockWindowHours: 192`, was 72).
+- **Wednesday 9 AM PT:** Thursday games lock.
+- **Friday 9 AM PT:** every other game (Friday to Monday) locks.
+- A game locks at the later of those two times that falls before its
+  kickoff, within its Tuesday-to-Monday week. A Tuesday game locks on sight.
+- **At the lock** the card's recommended picks and the model's lean on
+  every other market are locked together. Leans used to lock 24 hours
+  before kickoff; recommended picks used to lock the moment they appeared.
+- **After the lock the card is frozen.** A recommended pick the engine
+  finds later (a Sunday-morning price, a game-day wind forecast) is shown
+  as a tracked "late find" (`after_lock`), not added. Each late find is
+  saved before kickoff and graded on its own ticket in the post-game
+  review (`late_find` ledger line), so the cost or saving of the freeze
+  is measured.
+- The build cron builds at each lock time (reason `scheduled_lock`), so a
+  card locks within ten minutes of 9 AM.
+
+Knock-on effects: pick alerts for a card go out at its lock; MAX HEAT 5
+reads locked rows, so it fills on Wednesday (Thursday's game) and Friday.

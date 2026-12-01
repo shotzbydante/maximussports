@@ -16,6 +16,7 @@ import { getNflConfig } from './nflConfig.js';
 import { getNflTalent } from './nflTalent.js';
 import { projectNflGame, priceNflGame } from '../../src/features/nfl/picks/nflModel.js';
 import { analyzeGame } from '../../src/features/nfl/picks/v2/engine.js';
+import { nextPicksWeek } from '../../src/features/nfl/picks/v2/lockSchedule.js';
 
 const cache = createCache(30_000);
 const CACHE_KEY = 'nfl:slate:v1';
@@ -120,6 +121,20 @@ export function attachEngine(games, { model, weather = {}, config, talent = null
 }
 
 /**
+ * The ESPN week the picks board shows. ESPN keeps last week's scoreboard
+ * up into Wednesday; once all of that week's games are final (after Monday
+ * night), the board moves to the next week so it can open as a draft on
+ * Tuesday. Falls back to ESPN's own page if the next week cannot be read.
+ */
+export async function fetchPicksWeekPage() {
+  const page = await fetchScoreboardPage();
+  const next = nextPicksWeek(page);
+  if (!next) return page;
+  const ahead = await fetchScoreboardPage({ week: next.week, seasonType: next.seasonType, year: page.seasonYear });
+  return ahead.ok && ahead.games.length > 0 ? { ...ahead, rolledFrom: { week: page.week, seasonType: page.seasonType } } : page;
+}
+
+/**
  * @returns {Promise<{ games, week, seasonType, seasonYear, byeTeams, ratings, engine }>}
  */
 export async function getNflSlate({ modelWaitMs = 6000 } = {}) {
@@ -128,7 +143,7 @@ export async function getNflSlate({ modelWaitMs = 6000 } = {}) {
 
   const slate = await coalesce(CACHE_KEY, async () => {
     const [page, ratings, injuries, config] = await Promise.all([
-      fetchScoreboardPage(),
+      fetchPicksWeekPage(),
       getNflRatings().catch(() => null),
       getNflInjuries().catch(() => null),
       getNflConfig(),

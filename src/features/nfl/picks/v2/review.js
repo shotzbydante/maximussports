@@ -265,6 +265,10 @@ export function gameContext(g, { now = new Date() } = {}) {
     wind: g.environment?.wind ?? null,
     talent: g.talent ? { leansTo: g.talent.leansTo || null, netHome: g.talent.netHome ?? null } : null,
     ats: (g.ats?.flags || []).filter((f) => f?.key && f.team).map((f) => ({ key: f.key, team: f.team })),
+    // Recommended picks found after the card locked: what freezing the card cost or saved.
+    late: Object.values(g.picks || {}).filter((p) => p?.lowSignalReason === 'after_lock').map((p) => ({
+      market: p.market?.type, side: p.selection?.side, line: p.market?.line ?? null, price: p.market?.priceAmerican ?? null,
+    })),
     spots: (g.situations || []).filter((t) => t?.key && t.team).map((t) => ({ key: t.key, team: t.team })),
     qbs: { home: qb(g.quarterbacks?.home), away: qb(g.quarterbacks?.away) },
     unitEdge: top ? { team: espn(top.gap > 0 ? top.offenseTeam : top.defenseTeam), gap: Math.abs(top.gap) } : null,
@@ -583,6 +587,15 @@ export function reviewSignals({ context, close, final }, params = REVIEW_PARAMS)
   for (const s of context.spots || []) pushSide(`spot_${s.key}`, s.team);
   if (context.unitEdge?.team) pushSide('unit_edge', context.unitEdge.team);
   for (const f of context.ats || []) pushSide(`ats_${f.key}`, f.team);
+  // Late finds are graded on their own ticket, not the closing line.
+  for (const t of context.late || []) {
+    const line = num(t.line);
+    let by = null;
+    if (t.market === 'runline' && isNum(line)) by = (t.side === 'home' ? final.home - final.away : final.away - final.home) + line;
+    else if (t.market === 'total' && isNum(line)) by = t.side === 'over' ? final.home + final.away - line : line - (final.home + final.away);
+    else if (t.market === 'moneyline') by = t.side === 'home' ? final.home - final.away : final.away - final.home;
+    if (isNum(by)) out.push({ ...base, signal: 'late_find', market: t.market, side: t.side, price: num(t.price), status: sideResult(by), by: r1(by) });
+  }
   return out;
 }
 
@@ -600,6 +613,7 @@ export const SIGNAL_LABELS = Object.freeze({
   ats_better: 'Team with the better ATS record (by 20+ points), against the closing spread',
   ats_cold: 'Team at 30% ATS or worse, against the closing spread',
   ats_recordOverAts: 'Record over ATS: winning team that has not covered, or against a losing team that has',
+  late_find: 'Recommended pick found after its card locked, on its own ticket',
   spot_bodyClock: 'West-coast team, early kickoff',
   spot_divisionRoadDog: 'Division road underdog',
   spot_offBye: 'Off a bye',
@@ -620,6 +634,7 @@ export const NEXT_STEP = Object.freeze({
   ats_better: 'The better ATS record covered 47.4% from 2011 to 2025 (422-468). A good ATS record is not a reason to back a team.',
   ats_cold: 'Teams at 30% ATS or worse covered 53.2% from 2011 to 2025 (276-243). If this season agrees, test a small weight toward them in a shadow configuration.',
   ats_recordOverAts: 'This went 82-54 from 2011 to 2025, all of it since 2018 (66-37). If this season agrees, test it as a guard on ratings leans in a shadow configuration.',
+  late_find: 'If late finds keep winning, consider letting a pick join a locked card when its edge is large; if not, the Friday freeze is paying for itself.',
   default: 'Run the change as a shadow configuration for four weeks before it touches a recommended pick.',
 });
 

@@ -182,11 +182,19 @@ describe('buildNflPicksV2', () => {
     expect(build([gift]).byGame[0].picks.moneyline).toMatchObject({ pickRole: 'tracking', lowSignalReason: 'price_outlier' });
   });
 
-  it('does not recommend a game more than three days out', () => {
-    const early = withEngine(game('g1', LV, KC, { hoursOut: 100, now: NOW.getTime(), market: { books: books({ betmgm: { spread: -3.5 } }) } }));
+  it('does not recommend a game more than a week out', () => {
+    const early = withEngine(game('g1', LV, KC, { hoursOut: 200, now: NOW.getTime(), market: { books: books({ betmgm: { spread: -3.5 } }) } }));
     const out = build([early]);
     expect(out.heroPicks).toHaveLength(0);
     expect(out.byGame[0].picks.runline.lowSignalReason).toBe('outside_window');
+  });
+
+  it('shows a game later in the week as a draft card with its lock time', () => {
+    const later = withEngine(game('g1', LV, KC, { hoursOut: 100, now: NOW.getTime(), market: { books: books({ betmgm: { spread: -3.5 } }) } }));
+    const out = build([later]);
+    expect(out.heroPicks.length).toBeGreaterThan(0);
+    expect(out.byGame[0].card).toMatchObject({ phase: 'draft', lockLabel: expect.stringMatching(/9 AM PT/) });
+    expect(out.heroPicks[0].card.phase).toBe('draft');
   });
 
   it('tracks but does not promote moneylines outside the price band', () => {
