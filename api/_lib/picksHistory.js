@@ -393,6 +393,26 @@ async function perRowInsert(sb, rows, runId, failures) {
  * Returns: { picks: [...deduped], runIds: Set<uuid>, totalRaw: number,
  *            droppedDuplicates: number }
  */
+export function picksOfRecord(rows = []) {
+  // A locked row is the ticket as first recommended. Where a game and
+  // market has one, it is the only row that counts for that market.
+  const lockByMarket = new Map();
+  for (const p of rows) {
+    if (!p?.locked_at) continue;
+    const key = `${p.game_id}|${p.market_type}`;
+    const cur = lockByMarket.get(key);
+    if (!cur || String(p.locked_at) < String(cur.locked_at)) lockByMarket.set(key, p);
+  }
+  // Everything else: one row per pick_key, the highest bet_score.
+  const bestByKey = new Map();
+  for (const p of rows) {
+    if (!p || lockByMarket.has(`${p.game_id}|${p.market_type}`)) continue;
+    const existing = bestByKey.get(p.pick_key);
+    if (!existing || Number(p.bet_score ?? 0) > Number(existing.bet_score ?? 0)) bestByKey.set(p.pick_key, p);
+  }
+  return [...lockByMarket.values(), ...bestByKey.values()];
+}
+
 export async function getPicksForSlate({ sport, slateDate }) {
   const sb = safeAdmin();
   if (!sb) return { picks: [], runIds: new Set(), totalRaw: 0, droppedDuplicates: 0 };
@@ -409,18 +429,9 @@ export async function getPicksForSlate({ sport, slateDate }) {
     }
     const rows = data || [];
 
-    // Dedupe by pick_key — keep the highest bet_score
-    const bestByKey = new Map();
     const runIds = new Set();
-    for (const p of rows) {
-      if (p.run_id) runIds.add(p.run_id);
-      const existing = bestByKey.get(p.pick_key);
-      const score = Number(p.bet_score ?? 0);
-      if (!existing || score > Number(existing.bet_score ?? 0)) {
-        bestByKey.set(p.pick_key, p);
-      }
-    }
-    const picks = Array.from(bestByKey.values());
+    for (const p of rows) if (p.run_id) runIds.add(p.run_id);
+    const picks = picksOfRecord(rows);
     return {
       picks,
       runIds,

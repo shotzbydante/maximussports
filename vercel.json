@@ -196,6 +196,7 @@
     {"path": "/api/cron/nba/settle-yesterday",                     "schedule": "30 8 * * *"},
     {"path": "/api/cron/nba/build-scorecard",                      "schedule": "45 8 * * *"},
     {"path": "/api/cron/nba/run-audit",                            "schedule": "0 9 * * *"},
+    {"path": "/api/cron/nba/close-lines",                          "schedule": "6-59/10 * * * *"},
     {"path": "/api/cron/nfl/settle-yesterday",                     "schedule": "30 9 * * *"},
     {"path": "/api/cron/nfl/build-scorecard",                      "schedule": "45 9 * * *"},
     {"path": "/api/cron/nfl/build-picks",                          "schedule": "*/10 * * * *"},

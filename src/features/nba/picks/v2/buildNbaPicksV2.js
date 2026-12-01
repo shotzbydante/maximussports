@@ -53,7 +53,7 @@ const COVERAGE_MAX_PICKS = 15;
 // labels + descriptions. Fixes the "Confidence: 33%" miscommunication
 // where users read modelConfidence (data/model quality) as hit
 // probability. No selection-logic change.
-export const NBA_MODEL_VERSION = 'nba-picks-v2.6.0';
+export const NBA_MODEL_VERSION = 'nba-picks-v2.7.0';
 
 /**
  * Playoff-aware conservative tuning (2026-04-24).
@@ -229,6 +229,14 @@ function toMatchup(game) {
         homeLine: isNum(game?.market?.pregameSpread) ? game.market.pregameSpread : null,
       },
       total: { points: isNum(game?.market?.pregameTotal) ? game.market.pregameTotal : null },
+      // Consensus price on each side at the posted number (v2.7.0). Stored
+      // with the pick so units and closing-line value can be measured;
+      // no pick is chosen on it.
+      prices: {
+        spread: game?.market?.spreadPrices || null,
+        total: game?.market?.totalPrices || null,
+        books: isNum(game?.market?.booksCount) ? game.market.booksCount : null,
+      },
     },
     venue: null,
     modelEdge: game?.model?.pregameEdge ?? null,
@@ -286,10 +294,33 @@ function convictionLabel(total) {
   return 'Lean';
 }
 
+/**
+ * The consensus price for a pick's side at its number. Moneylines carry
+ * their own; a spread or total reads the price the feed kept at the
+ * consensus line. Null when the feed had none.
+ */
+export function ticketPrice(matchup, info) {
+  if (isNum(info.priceAmerican)) return info.priceAmerican;
+  const px = matchup?.market?.prices;
+  if (info.marketType === 'spread') {
+    const v = px?.spread?.[info.side];
+    return isNum(v) ? v : null;
+  }
+  if (info.marketType === 'total') {
+    const v = px?.total?.[info.side];
+    return isNum(v) ? v : null;
+  }
+  return null;
+}
+
 function makePick(matchup, score, info, bs) {
   const team = info.side === 'away' ? matchup.awayTeam
              : info.side === 'home' ? matchup.homeTeam
              : null;
+  const storedPrice = ticketPrice(matchup, info);
+  const priceBooks = info.marketType === 'spread' ? matchup?.market?.prices?.spread?.books
+    : info.marketType === 'total' ? matchup?.market?.prices?.total?.books
+    : matchup?.market?.prices?.books;
 
   const label = info.marketType === 'total'
     ? `${info.side === 'over' ? 'Over' : 'Under'} ${info.lineValue}`
@@ -321,8 +352,11 @@ function makePick(matchup, score, info, bs) {
     market: {
       type: info.marketType === 'spread' ? 'runline' : info.marketType,   // UI uses 'runline' for spread styling
       line: info.lineValue ?? null,
-      priceAmerican: info.priceAmerican ?? null,
+      priceAmerican: storedPrice,
     },
+    // Where the stored price comes from: the middle price across books.
+    // Kept apart from `book` (a named sportsbook) so no page prints it as one.
+    priceSource: storedPrice != null ? (isNum(priceBooks) ? `Consensus (${priceBooks} books)` : 'Consensus') : null,
     selection: { side: info.side, team: team?.shortName || null, label },
     matchup: {
       awayTeam: matchup.awayTeam,
@@ -925,10 +959,19 @@ export function buildNbaPicksV2({
     return false;
   }
 
+  const HOLD_TIER3_TOTALS = config?.hero?.tier3Totals !== true;
+  let heldTier3Totals = 0;
   const heroIds = new Set();
   for (const p of assigned.published) {
     const score = p.betScore?.total ?? 0;
     if (score < HERO_FLOOR) continue;
+    // v2.7.0: a tier 3 total is a lean. Through Nov 30, 2026 tier 3 totals
+    // went 9-13 as recommended picks against 19-9 for totals in tiers 1
+    // and 2. Team picks in tier 3 are not affected.
+    if (HOLD_TIER3_TOTALS && p.tier === 'tier3' && p.market?.type === 'total') {
+      heldTier3Totals += 1;
+      continue;
+    }
     // v2.6.0: a ratings side the guard held back (gap too wide to trust, or
     // too thin to matter) is a lean whatever its score.
     if (p.modelSource === 'season_ratings_v1' && p.lowSignalReason) continue;
@@ -950,6 +993,11 @@ export function buildNbaPicksV2({
     // v13b: series-context — trailing team in blowout series cannot hero.
     if (p.seriesContextGate && p.seriesContextGate.supported === false) continue;
     heroIds.add(p.id);
+  }
+
+  if (heldTier3Totals > 0) {
+    meta.flags.push('tier3_totals_tracking');
+    meta.tier3TotalsHeld = heldTier3Totals;
   }
 
   // Diversification sanity check: if ≥ 2 cross-market hero candidates

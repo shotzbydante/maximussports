@@ -34,6 +34,7 @@ import { adjustFairTotal } from './nbaTotalsHistory.js';
 import { computeTeamForm } from '../../src/features/nba/picks/v2/teamForm.js';
 import { nbaPickSummary } from '../../src/features/nba/picks/pickSummary.js';
 import { getNbaSeasonRatings } from './nbaSeasonRatings.js';
+import { saveLineSnapshots, lockRecommended } from './nbaPicksStore.js';
 
 // v10: KV cache keys are namespaced by NBA_MODEL_VERSION. A model bump
 // (e.g., v2.0.0 → v2.1.0) automatically invalidates all prior cached
@@ -229,7 +230,14 @@ async function persistBoard(board) {
         `first="${r.failures?.[0]?.message || 'n/a'}"`
       );
     }
-    return { ok: !!r.ok, reason: r.reason || null, inserted: r.picksInserted ?? 0, attempted: r.picksAttempted ?? 0 };
+    // Mark the first recommendation on each market as the ticket of record.
+    let locked = 0;
+    if (r.runId && (r.picksInserted ?? 0) > 0) {
+      const l = await lockRecommended({ board, runId: r.runId });
+      locked = l.locked;
+      if (!l.ok) console.warn(`[nbaPicksBuilder] lock skipped: ${l.reason}`);
+    }
+    return { ok: !!r.ok, reason: r.reason || null, inserted: r.picksInserted ?? 0, attempted: r.picksAttempted ?? 0, locked };
   } catch (err) {
     console.error(`[nbaPicksBuilder] persist threw: ${err?.message}`);
     return { ok: false, reason: 'exception' };
@@ -304,6 +312,10 @@ export async function buildNbaPicksBoard(opts = {}) {
     } catch (err) {
       console.warn(`[nbaPicksBuilder] odds enrichment failed: ${err.message}`);
     }
+
+    // Keep the current line for every game still to tip off; the last one
+    // before tip-off is the closing line. Not waited on for the board.
+    const snapshots = saveLineSnapshots(enriched).catch(() => ({ ok: false, saved: 0 }));
 
     // ── Fair-total signal (v7 chain) ──
     // The odds enricher leaves `model.fairTotal === null`. Run the fall-
@@ -457,6 +469,7 @@ export async function buildNbaPicksBoard(opts = {}) {
       // save is waited on, capped, and taken at most once per window so a
       // busy night does not write a run on every rebuild.
       freshBoard._debug.persisted = await persistBoard(freshBoard);
+      freshBoard._debug.lineSnapshots = (await snapshots).saved;
 
       return { board: freshBoard, source: 'fresh', counts: getCounts(freshBoard) };
     }
