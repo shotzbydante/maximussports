@@ -677,6 +677,7 @@ export function buildNflPicksV2({
       quarterbacks: e.quarterbacks || null,
       units: e.units || null,
       talent: e.talent || null,
+      ats: e.ats || null,
       situations: e.situations || [],
       environment: e.env || null,
       coaches: e.coaches || null,

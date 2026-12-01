@@ -32,6 +32,7 @@ import { buildConsensus } from './market.js';
 import { gameSituations } from './situations.js';
 import { unitMismatches } from './units.js';
 import { talentMatchups } from './talent.js';
+import { atsMatchup } from './atsForm.js';
 import { homeWinProb } from './distribution.js';
 import { isGameIndoors, resolveGameVenue } from '../../../../sports/nfl/venues.js';
 
@@ -251,6 +252,10 @@ export function analyzeGame({ game, model, weather = null, config = ENGINE_DEFAU
     },
     // Roster talent by position group. Context only: no weight on any fair number.
     talent: talent ? talentMatchups({ home: homeAbbr, away: awayAbbr, talent }) : null,
+    // Records against the spread and what they flag. Context only: no weight.
+    ats: model?.atsTable
+      ? atsMatchup({ home: model.atsTable[h], away: model.atsTable[a], homeTeam: homeAbbr, awayTeam: awayAbbr })
+      : null,
     situations: situations.tags,
     flags,
     notes,

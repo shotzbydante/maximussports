@@ -220,3 +220,26 @@ Seven recommended picks graded: 3-4, -1.25 units, average closing-line value +2.
 - **The wind ramp stays as it is.** Fitted on outdoor games with 8+ mph wind, 2003 to 2025, the ramp's own shape wants a multiplier of 1.00 ± 0.39. Steeper or earlier ramps fit 2015 to 2025 better (1.4 to 1.6) and fit 2003 to 2014 worse than no ramp at all. Unders in 10 to 15 mph wind are 268-183 since 2015 and 267-273 before. The band now has its own ledger line (`wind_under_10_to_15`).
 - **The ratings are compressed.** Their margins have a spread of 5.2 points against the market's 6.3, so 84% of spread leans land on the underdog (96% when the spread is 10 or more). Those leans cover 50.0%. Scaling the margin by 1.15 lowers the error from 10.217 to 10.207 and cuts the share to 70%, with the weight against the close still inside its error (0.08 ± 0.08). Not changed here: it moves no recommended pick.
 - **Ratings totals far from the line** have their own ledger line (`ratings_total_4plus`): 147-119 at 4+ points from 2011 to 2025 (55.3%), 59-40 at 5+.
+
+## ATS records (December 1, 2026)
+
+Each team's record against the spread is now kept next to its actual
+record (`src/features/nfl/picks/v2/atsForm.js`), built from the same
+nflverse game file as the ratings. It rides on every game as `ats` and has
+**no weight on any fair number or pick**.
+
+Three flags are saved before kickoff and graded against the closing spread
+in the post-game review, as ledger lines:
+
+| Ledger line | Side it names | 2011 to 2025 |
+| --- | --- | --- |
+| `ats_better` | The team with the better ATS record, by 20+ points | 422-468 (47.4%) |
+| `ats_cold` | A team at 30% ATS or worse | 276-243 (53.2%) |
+| `ats_recordOverAts` | A winning team that has not covered (won 65%+, covered 40% or less), or the opponent of a losing team that has (won 35% or less, covered 60%+) | 82-54 (60.3%) |
+
+Teams need five games that season. A good ATS record has not been a reason
+to back a team; the market adjusts. The third line is the only one of
+fourteen splits tried that stood out, which is about what chance produces,
+and all of it is since 2018 (66-37; 16-17 before). It stays at zero weight
+under the usual rule: 60 results over four weeks at two standard errors
+before a shadow test.
