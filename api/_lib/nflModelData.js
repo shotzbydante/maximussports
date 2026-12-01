@@ -17,6 +17,7 @@
  */
 
 import { createCache, coalesce } from '../_cache.js';
+import { buildAtsTable } from '../../src/features/nfl/picks/v2/atsForm.js';
 import { getJson, setJson } from '../_globalCache.js';
 import {
   NFLVERSE_BASE, parseGames, parseTeamWeeks, parseQbWeeks, parseCoachGames,
@@ -144,6 +145,8 @@ export function buildModelFromRows({ games, teamWeeks, qbWeeks, coachGames = {},
     asOf,
     ratings, qbTable, qbIndex, unitGrades, unitSource: 'nflverse',
     schedule, nextDivisional, coachGames,
+    // Each team's record against the spread next to its actual record. Context only.
+    atsTable: buildAtsTable({ games, asOf }),
     lastPlayedWeek,
     // Weeks of finished games the files have not caught up with. Zero when
     // this week's Thursday game is already in.
