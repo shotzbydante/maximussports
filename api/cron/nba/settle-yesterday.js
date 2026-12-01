@@ -12,6 +12,8 @@ import { gradePicks } from '../../../src/features/mlb/picks/v2/settle.js';
 import { yesterdayET } from '../../_lib/dateWindows.js';
 import { buildFinalsIndex, resolveFinalForPick } from '../../_lib/finalsIndex.js';
 import { requireAdminOrCron } from '../../_lib/requireAuth.js';
+import { saveClosingValues } from '../../_lib/nbaPicksStore.js';
+import { unitsFor } from '../../../src/features/nfl/picks/v2/distribution.js';
 
 export default async function handler(req, res) {
   if (!(await requireAdminOrCron(req, res))) return;
@@ -71,7 +73,10 @@ export default async function handler(req, res) {
         );
       }
     }
-    const rows = gradePicks(picks, augmented, alreadyGraded);
+    // One unit staked per pick at the stored price; -110 where none was stored.
+    const priceById = new Map(picks.map((p) => [p.id, p.price_american == null ? null : Number(p.price_american)]));
+    const rows = gradePicks(picks, augmented, alreadyGraded)
+      .map((r) => ({ ...r, units: unitsFor(r.status, priceById.get(r.pick_id)) }));
     const matched = rows.filter(r => r.status !== 'pending').length;
     const unmatched = rows.filter(r => r.status === 'pending').length;
 
@@ -79,6 +84,11 @@ export default async function handler(req, res) {
     if (!writeOk) {
       console.error(`[cron/nba/settle-yesterday] ⚠ write failed: ${error?.kind} ${error?.message || ''}`);
     }
+
+    // Closing-line value: each pick of record against the last line before tip-off.
+    let clv = { saved: 0, due: 0 };
+    try { clv = await saveClosingValues(picks); }
+    catch (e) { console.warn(`[cron/nba/settle-yesterday] closing value skipped: ${e?.message}`); }
 
     console.log(
       `[cron/nba/settle-yesterday] slate=${slateDate} ` +
@@ -94,6 +104,7 @@ export default async function handler(req, res) {
       alreadyGraded: alreadyGraded.size,
       finalsSeen: index.map.size,
       matched, unmatched, graded: count,
+      closingValues: clv.saved, closingValuesDue: clv.due,
       durationMs: Date.now() - t0,
       error: error || null,
     });
