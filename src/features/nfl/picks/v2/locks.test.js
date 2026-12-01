@@ -31,6 +31,15 @@ const lockRow = (p, { lockedAt = '2026-11-21T15:00:00Z', tier = 'tier2', book = 
 });
 
 describe('applyLocks', () => {
+  it('carries where the locked number stands against the market now', () => {
+    const locked = pick('g1', 'runline', 'away', { role: 'hero', tier: 'tier2', ev: 0.03, line: 6.5 });
+    const b = board([pick('g1', 'total', 'over')]);
+    b.byGame[0].market = { spreadHome: -5.5, total: 44 };
+    expect(applyLocks(b, [lockRow(locked)]).heroPicks[0].lock.move).toEqual({ locked: '+6.5', now: '+5.5', gap: 1, unit: 'points' });
+    b.byGame[0].market = { spreadHome: -7, total: 44 };
+    expect(applyLocks(b, [lockRow(locked)]).heroPicks[0].lock.move).toBeNull();
+  });
+
   it('returns the board unchanged when nothing is locked', () => {
     const b = board([pick('g1', 'runline', 'home')]);
     expect(applyLocks(b, []).fullSlatePicks).toBe(b.fullSlatePicks);

@@ -134,6 +134,8 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   const gameCount = new Set((board?.fullSlatePicks || [...recommended, ...leans]).map((p) => p.gameId)).size;
   const signupHref = `/settings?next=${encodeURIComponent(insights)}`;
   const shown = full ? recommended : recommended.slice(0, HOME_MAX);
+  // Pro's value on a pick card: the upgrade for a free account, the fact alone before there is one. Never while the plan is still loading.
+  const proNudge = user ? (planTier === 'free' ? 'checkout' : null) : (authLoading ? null : 'note');
   const week = weekLabel || (board?.week ? `Week ${board.week}` : null);
   const title = week ? `Maximus’s picks for ${week}` : 'Maximus’s picks for the week';
 
@@ -160,6 +162,8 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           rank={i + 1}
           to={full ? undefined : insights}
           asOf={board?.generatedAt}
+          proNudge={proNudge}
+          userId={user?.id || null}
         >
           {full && <Reasons pick={p} />}
           {full && (

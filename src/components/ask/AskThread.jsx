@@ -80,6 +80,13 @@ const Message = memo(function Message({ message, now, last, busy, onAsk, onOpen,
 /** What stands where the box would be once today's questions are used. */
 function AtTheLimit({ t }) {
   const { usage, tier, guestPass, userId } = t;
+  // One event per limit reached, with the reader's tier, so the cap can be read as a funnel step.
+  const seen = useRef(false);
+  useEffect(() => {
+    if (seen.current) return;
+    seen.current = true;
+    track('ask_cap_shown', { sport: SPORT, tier: tier === 'guest' && guestPass ? 'guest_pass' : tier, cap: usage?.cap ?? null });
+  }, [tier, guestPass, usage?.cap]);
   if (tier === 'guest' && !guestPass) {
     return (
       <div className={a.limit} role="status">
@@ -100,7 +107,7 @@ function AtTheLimit({ t }) {
     return (
       <div className={a.limit} role="status">
         <p><b>That is today’s {usage.cap} questions.</b> They reset at midnight Eastern.</p>
-        <UpgradeCard card={{ reason: 'shop_prices' }} userId={userId} placement="ask_cap" />
+        <UpgradeCard card={{ reason: 'ask_cap' }} userId={userId} placement="ask_cap" />
       </div>
     );
   }

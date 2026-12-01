@@ -338,6 +338,11 @@ const PRO_COPY = {
     title: 'Pro shops every book for you',
     body: 'Maximus lines up every sportsbook’s spread, total and moneyline for a game and shows where the best number is.',
   },
+  // Shown when a free account runs out of questions for the day.
+  ask_cap: {
+    title: `Keep asking with Pro: ${PLAN_LIMITS.pro.askDailyMessages} questions a day`,
+    body: 'Pro also emails you each pick the moment it locks, before the line moves, and shows every sportsbook’s price side by side.',
+  },
 };
 
 /** The Pro offer. Shown by the server only when a free account asked for something Pro includes. */

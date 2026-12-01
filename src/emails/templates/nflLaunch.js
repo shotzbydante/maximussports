@@ -32,6 +32,13 @@ function kickoff(iso) {
 }
 
 /** Upcoming recommended picks from the board, with team logos. */
+/** "Thu 9:14 AM ET": when a pick locked. */
+function lockedStamp(iso) {
+  try {
+    return `${new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' })} ET`;
+  } catch { return ''; }
+}
+
 export function launchPicks(board, { max = 5, now = Date.now() } = {}) {
   return recommendedPicks(board)
     .filter((p) => !p.matchup?.startTime || Date.parse(p.matchup.startTime) > now)
@@ -43,6 +50,8 @@ export function launchPicks(board, { max = 5, now = Date.now() } = {}) {
       away: p.matchup?.awayTeam?.shortName || '',
       home: p.matchup?.homeTeam?.shortName || '',
       venue: p.matchup?.venue || '',
+      // Set only when the locked number is still better than the market (lineMove.js).
+      moveText: p.lock?.move ? `Locked ${lockedStamp(p.lock.lockedAt)} at ${p.lock.move.locked}. The market is ${p.lock.move.now} now.` : '',
     }));
 }
 
@@ -105,6 +114,7 @@ export function pickCard(p) {
           <p style="margin:10px 0 0;font-size:19px;font-weight:800;color:${NAVY};line-height:24px;letter-spacing:-0.01em;font-family:${F};"><span style="color:#16a34a;">&#10003;</span> ${esc(p.pick)} <span style="font-size:13px;font-weight:600;color:${BODY};">${esc(where)}</span></p>
           ${p.expectedValue ? `<p style="margin:6px 0 0;font-family:${F};"><span style="display:inline-block;font-size:10px;font-weight:700;color:#166534;background-color:#ecfdf3;border-radius:3px;padding:2px 7px;letter-spacing:0.04em;text-transform:uppercase;">${esc(p.expectedValue)} expected value at lock</span></p>` : ''}
           ${p.why ? `<p style="margin:8px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};"><span style="font-weight:700;color:${NAVY};">Why:</span> ${esc(p.why)}</p>` : ''}
+          ${p.moveText ? `<p style="margin:8px 0 0;font-size:12px;color:#1d4f91;line-height:18px;font-family:${F};">${esc(p.moveText)}</p>` : ''}
         </td>
       </tr>
     </table>
