@@ -14,6 +14,7 @@ import { getNflTeamBySlug } from '../../../sports/nfl/teams';
 import NflLogo from '../NflLogo';
 import { fmtLine, fmtOdds, kickoffShort, stampShort } from './format';
 import { ticketSummary } from './pickSummary';
+import { draftLabel } from './pickHelpers';
 import h from './home.module.css';
 import { trackPickOpen } from '../../../analytics/sportEvents';
 import { track } from '../../../analytics/index';
@@ -239,6 +240,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
           {lock?.lockedAt && (
             <span>Locked {lockStamp(lock.lockedAt)}{evMoved ? `, now ${evPct(lock.evNow)}` : ''}</span>
           )}
+          {!lock && draftLabel(pick) && <span>{draftLabel(pick)}. Can change until then.</span>}
         </span>
         {to && (
           <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nfl', surface: 'nfl_home', pick, rank })}>

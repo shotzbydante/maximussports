@@ -191,19 +191,33 @@ describe('which stored pick counts', () => {
 
 describe('picksToLock', () => {
   const now = Date.parse('2026-11-21T18:00:00Z');
-  const p = (gameId, type, { hoursOut = 20, lock = null } = {}) => ({
+  const p = (gameId, type, { hoursOut = 20, lock = null, phase = 'locked' } = {}) => ({
     id: `${gameId}-${type}`, gameId, market: { type }, lock,
+    card: { phase, lockAt: phase === 'locked' ? new Date(now - HOUR).toISOString() : new Date(now + 40 * HOUR).toISOString() },
     matchup: { startTime: new Date(now + hoursOut * HOUR).toISOString() },
   });
 
-  it('locks new recommended picks at once and model leans only inside a day of kickoff', () => {
+  it('locks a card at its scheduled time: its recommended picks and the lean on every other market', () => {
     const board = {
-      heroPicks: [p('g1', 'runline'), p('g2', 'total', { hoursOut: 60 })],
-      trackingPicks: [p('g1', 'total'), p('g1', 'moneyline'), p('g2', 'runline', { hoursOut: 60 })],
+      heroPicks: [p('g1', 'runline'), p('g2', 'total', { hoursOut: 60, phase: 'draft' })],
+      trackingPicks: [p('g1', 'total'), p('g1', 'moneyline'), p('g2', 'runline', { hoursOut: 60, phase: 'draft' })],
     };
     const { hero, tracking } = picksToLock(board, [], { now });
-    expect(hero.map((x) => x.id)).toEqual(['g1-runline', 'g2-total']);
+    expect(hero.map((x) => x.id)).toEqual(['g1-runline']);
     expect(tracking.map((x) => x.id)).toEqual(['g1-total', 'g1-moneyline']);
+  });
+  it('locks nothing on a draft card', () => {
+    const board = { heroPicks: [p('g2', 'total', { phase: 'draft' })], trackingPicks: [p('g2', 'runline', { phase: 'draft' })] };
+    expect(picksToLock(board, [], { now })).toEqual({ hero: [], tracking: [] });
+  });
+  it('locks a card whose time has passed even if the board was built a moment before it', () => {
+    const late = { ...p('g4', 'runline'), card: { phase: 'draft', lockAt: new Date(now - 60_000).toISOString() } };
+    expect(picksToLock({ heroPicks: [late], trackingPicks: [] }, [], { now }).hero.map((x) => x.id)).toEqual(['g4-runline']);
+  });
+  it('never adds a recommended pick to a card that has already locked', () => {
+    const board = { heroPicks: [p('g5', 'moneyline')], trackingPicks: [] };
+    const rows = [{ game_id: 'g5', market_type: 'runline', tier: 'tracking', locked_at: 'x' }];
+    expect(picksToLock(board, rows, { now }).hero).toEqual([]);
   });
   it('never locks the same market twice, or a lean on a market that has a recommended pick', () => {
     const board = {
@@ -213,11 +227,10 @@ describe('picksToLock', () => {
     const rows = [
       { game_id: 'g1', market_type: 'runline', tier: 'tier2', locked_at: 'x' },
       { game_id: 'g1', market_type: 'total', tier: 'tracking', locked_at: 'y' },
-      { game_id: 'g3', market_type: 'runline', tier: 'tier3', locked_at: 'z' },   // a recommended pick the board no longer shows
     ];
     const { hero, tracking } = picksToLock(board, rows, { now });
     expect(hero.map((x) => x.id)).toEqual(['g3-total']);
-    expect(tracking).toEqual([]);
+    expect(tracking.map((x) => x.id)).toEqual(['g3-runline']);
   });
   it('never locks a game that has kicked off', () => {
     const board = { heroPicks: [p('g1', 'runline', { hoursOut: -1 })], trackingPicks: [p('g1', 'total', { hoursOut: -1 })] };
@@ -238,6 +251,13 @@ describe('scheduled build decision', () => {
     expect(buildDecision({ kickoffs: [min(600)], lastAt: min(-30), now }).build).toBe(false);
     expect(buildDecision({ kickoffs: [min(6000)], lastAt: min(-200), now }).build).toBe(false);
     expect(buildDecision({ kickoffs: [min(6000)], lastAt: min(-361), now })).toMatchObject({ build: true, reason: 'idle_refresh' });
+  });
+  it('builds when a card\'s lock time passes', () => {
+    // Fri Nov 27, 2026 9:05 AM PT; Sunday kickoff; last build at 8:40 AM PT.
+    const fri = Date.parse('2026-11-27T17:05:00Z');
+    const sunday = Date.parse('2026-11-29T21:25:00Z');
+    expect(buildDecision({ kickoffs: [sunday], lastAt: fri - 25 * 60_000, now: fri })).toMatchObject({ build: true, reason: 'scheduled_lock' });
+    expect(buildDecision({ kickoffs: [sunday], lastAt: fri - 60_000, now: fri }).reason).not.toBe('scheduled_lock');
   });
   it('builds straight away the first time and never with nothing left to play', () => {
     expect(buildDecision({ kickoffs: [min(600)], lastAt: 0, now }).build).toBe(true);

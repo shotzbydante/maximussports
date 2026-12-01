@@ -10,8 +10,10 @@
  *      model data, kickoff weather) and prices every market
  *   2. lays stored locks over the board, so a pick published earlier shows
  *      the ticket it was published at
- *   3. in production, locks any newly recommended pick, locks the model's
- *      lean on each remaining market a day before kickoff, snapshots every
+ *   3. in production, locks each game's card at its scheduled time
+ *      (Wednesday 9 AM PT for Thursday games, Friday 9 AM PT for the rest;
+ *      v2/lockSchedule.js): its recommended picks and the model's lean on
+ *      every other market. Before then the card is a draft. Snapshots every
  *      game's consensus line (the last one before kickoff is the close) and
  *      saves what the engine believed about each game for the post-game review
  *
@@ -30,7 +32,7 @@ import { getJson, setJson } from '../_globalCache.js';
 import { getLatestGradedScorecard } from './picksHistory.js';
 import { getLockedPicks, lockPicks, saveLineSnapshots } from './nflPicksStore.js';
 import { saveGameContexts } from './nflReview.js';
-import { applyLocks } from '../../src/features/nfl/picks/v2/locks.js';
+import { applyLocks, freezeLockedCards } from '../../src/features/nfl/picks/v2/locks.js';
 import {
   buildNflPicksV2, NFL_DEFAULT_CONFIG, NFL_MODEL_VERSION,
 } from '../../src/features/nfl/picks/buildNflPicksV2.js';
@@ -40,7 +42,7 @@ const KV_LASTKNOWN = `nfl:picks:built:lastknown:${NFL_MODEL_VERSION}`;
 const LATEST_TTL_SEC = 15 * 60;
 const LASTKNOWN_TTL_SEC = 72 * 60 * 60;
 
-/** Hours before kickoff at which the model's lean on a market is locked for grading. */
+/** Kept for callers; leans now lock with the card at its scheduled time. */
 export const TRACKING_LOCK_HOURS = 24;
 const PERSIST_WAIT_MS = 9000;
 const SNAPSHOT_THROTTLE_MS = 4 * 60 * 1000;
@@ -71,21 +73,26 @@ function getCounts(board) {
  * Which picks on a board should be locked now. Exported for tests.
  * @returns {{ hero: Array, tracking: Array }}
  */
-export function picksToLock(board, lockedRows = [], { now = Date.now(), trackingLockHours = TRACKING_LOCK_HOURS } = {}) {
+export function picksToLock(board, lockedRows = [], { now = Date.now() } = {}) {
   const lockedHero = new Set();
   const lockedTracking = new Set();
+  const lockedGames = new Set();
   for (const r of lockedRows) {
     if (!r?.locked_at) continue;
     (r.tier === 'tracking' ? lockedTracking : lockedHero).add(`${r.game_id}|${r.market_type}`);
+    lockedGames.add(String(r.game_id));
   }
   const future = (p) => Date.parse(p?.matchup?.startTime || '') > now;
-  const hero = (board?.heroPicks || []).filter((p) => !p.lock && future(p) && !lockedHero.has(`${p.gameId}|${p.market.type}`));
+  // A card locks at its scheduled time; a draft card locks nothing.
+  const due = (p) => p?.card?.phase === 'locked' || (p?.card?.lockAt && Date.parse(p.card.lockAt) <= now);
+  // The card is the picks on it at the lock. A game whose card is already
+  // locked takes no new recommended pick (freezeLockedCards demotes them).
+  const hero = (board?.heroPicks || []).filter((p) => !p.lock && future(p) && due(p)
+    && !lockedGames.has(String(p.gameId)) && !lockedHero.has(`${p.gameId}|${p.market.type}`));
   const heroNow = new Set([...lockedHero, ...hero.map((p) => `${p.gameId}|${p.market.type}`)]);
-  const horizon = now + trackingLockHours * 3_600_000;
   const tracking = (board?.trackingPicks || []).filter((p) => {
     const k = `${p.gameId}|${p.market.type}`;
-    const kick = Date.parse(p?.matchup?.startTime || '');
-    return future(p) && kick <= horizon && !lockedTracking.has(k) && !heroNow.has(k);
+    return future(p) && due(p) && !lockedTracking.has(k) && !heroNow.has(k);
   });
   return { hero, tracking };
 }
@@ -162,7 +169,7 @@ export async function buildNflPicksBoard({ preferFresh = false, modelWaitMs = 25
     const gameIds = (built.byGame || []).map((g) => g.gameId);
     const locks = await getLockedPicks(gameIds);
     freshBoard = {
-      ...applyLocks(built, locks.rows, { maxPerTier: config?.maxPerTier, maxPerGame: config?.maxPerGame }),
+      ...applyLocks(freezeLockedCards(built, locks.rows), locks.rows, { maxPerTier: config?.maxPerTier, maxPerGame: config?.maxPerGame }),
       byeTeams: slate.byeTeams || [],
       engine: slate.engine || null,
       _debug: {
