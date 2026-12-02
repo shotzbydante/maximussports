@@ -21,6 +21,8 @@
  */
 
 import { resolveNflTeam, getNflTeamBySlug, NFL_TEAMS } from '../../../src/sports/nfl/teams.js';
+import { NFLVERSE_TO_ABBREV } from '../../../src/features/nfl/data/nflverse.js';
+import { fmtAts } from '../../../src/features/nfl/picks/v2/atsForm.js';
 import { openPickIds, rankPicks, isFresh, LIVE_FRESH_MS, TIERS } from './policy.js';
 import {
   pickCard, inPlayPickCard, gameCard, recordCard, lockedCard, chipsCard, pricesCard, teamCard, newsCard,
@@ -117,6 +119,11 @@ export const TOOL_DEFS = [
     input_schema: { type: 'object', properties: { team: { type: 'string' } } },
   },
   {
+    name: 'get_ats',
+    description: 'Every NFL team\'s record against the spread (ATS) this season next to its actual win-loss record: covers, cover rate, how many points a game it finishes better or worse than the line, and its last five results against the spread. Pass a team for that team and where it ranks, or nothing for the whole league sorted by cover rate. Also says what ATS records have and have not predicted. Use for any question about covering, ATS records, "who covers", "best team against the spread", or teams that win but do not cover.',
+    input_schema: { type: 'object', properties: { team: { type: 'string', description: 'Team name, nickname or abbreviation.' } } },
+  },
+  {
     name: 'get_max_heat',
     description: 'This week\'s MAX HEAT 5: the five featured NFL picks Maximus Sports posts each week, in order, each with its price, book, heat (Hottest, Hot or Warm), whether it is a recommended pick or a lean, its one-line reason, and how it stands if the game has started. Use for any question about MAX HEAT, MAX HEAT 5, "the five", "the heat picks", "the picks you posted" or how they are doing.',
     input_schema: { type: 'object', properties: {} },
@@ -194,6 +201,7 @@ export const TOOL_STATUS = {
   get_standings: 'Checking the standings',
   get_news: 'Scanning the wire',
   get_max_heat: 'Checking the heat',
+  get_ats: 'Reading the ATS ledger',
   ...NCAAM_TOOL_STATUS,
 };
 
@@ -408,6 +416,8 @@ async function getGame(input, ctx) {
     fact.quarterbacks = quarterbackLines(detail);
     fact.unit_mismatches = (detail.units?.mismatches || []).slice(0, 3).map(mismatchLine);
     fact.schedule_spots = (detail.situations || []).map((s) => s.note).filter(Boolean).slice(0, 3);
+    const ats = gameAtsLines(detail);
+    if (ats) fact.against_the_spread = { teams: ats, note: 'Context only: ATS records have not predicted covers. Never give one as the reason for a pick.' };
     if (!guest) {
       fact.roster_talent = (detail.talent?.matchups || []).filter((m) => m.size !== 'even').slice(0, 3).map((m) =>
         `${m.favours} has the edge where ${m.offenseTeam}'s ${m.offense} (${m.offenseGrade}) meets ${m.defenseTeam}'s ${m.defense} (${m.defenseGrade}). Context only, not tested against the line.`);
@@ -602,6 +612,72 @@ async function getStandings(input, ctx) {
     return { as_of: stamp(asOf), team: mine ? row(mine) : null, division: division.map(row) };
   }
   return { as_of: stamp(asOf), division_leaders: all.filter((t) => t.divisionRank === 1).map(row) };
+}
+
+// ── Against the spread ──────────────────────────────────────────────────────
+
+const ATS_RESEARCH = 'What the history says (2011 to 2025, against the closing spread): a team\'s ATS record has not predicted whether it covers next. Teams with the clearly better ATS record covered 47.4%. Winning teams that have not been covering, and losing teams that have, went 60.3% (82-54), but that was one of fourteen patterns tested and all of it came since 2018, so treat it as something to watch, not a bet. Maximus tracks these and gives them no weight in its picks.';
+
+const teamForCode = (code) => {
+  const abbrev = NFLVERSE_TO_ABBREV[code] || code;
+  return NFL_TEAMS.find((t) => t.abbrev === abbrev) || null;
+};
+const pctText = (v) => (typeof v === 'number' ? `${Math.round(v * 1000) / 10}%` : null);
+const signedPts = (v) => (typeof v !== 'number' ? null : v === 0 ? 'even with the line' : `${v > 0 ? '+' : ''}${v} points a game against the line`);
+
+/** One team's ATS row, worded the way it may be quoted. */
+export function atsRow(row) {
+  const team = teamForCode(row.team);
+  return {
+    team: team?.nickname || row.team,
+    record: fmtAts(row.su),
+    ats_record: fmtAts(row.ats),
+    cover_rate: pctText(row.atsPct),
+    win_rate: pctText(row.suPct),
+    vs_line: signedPts(row.avgCover),
+    last_5_ats: row.last5 || null,
+    note: row.gap >= 0.15 ? 'Covers more often than it wins.' : row.gap <= -0.15 ? 'Wins more often than it covers.' : undefined,
+  };
+}
+
+async function getAts(input, ctx) {
+  const data = await ctx.connector.ats();
+  if (!data) return { error: 'The ATS table is not available right now.' };
+  const rows = Object.values(data.table).filter((r) => r.games > 0)
+    .sort((a, b) => b.atsPct - a.atsPct || b.avgCover - a.avgCover);
+  const base = {
+    season: data.season,
+    through_week: data.throughWeek,
+    source: 'Closing spreads from nflverse. A sportsbook\'s own records can differ by a game where its line was half a point different.',
+    research: ATS_RESEARCH,
+    rule: `${QUOTE_RULE} An ATS record describes the past: never present it as a pick or a reason to bet on its own.`,
+  };
+  if (input?.team) {
+    const team = resolveTeamArg(input.team);
+    if (!team) return { error: `No NFL team matches "${input.team}".` };
+    const i = rows.findIndex((r) => teamForCode(r.team)?.slug === team.slug);
+    if (i < 0) return { ...base, none: `No ATS record on file for the ${team.nickname}.` };
+    return { ...base, team: atsRow(rows[i]), rank_by_cover_rate: `${i + 1} of ${rows.length}` };
+  }
+  const winningNotCovering = rows.filter((r) => r.suPct >= 0.65 && r.atsPct <= 0.4).map((r) => teamForCode(r.team)?.nickname || r.team);
+  const losingButCovering = rows.filter((r) => r.suPct <= 0.35 && r.atsPct >= 0.6).map((r) => teamForCode(r.team)?.nickname || r.team);
+  return {
+    ...base,
+    teams_best_to_worst: rows.map(atsRow),
+    winning_but_not_covering: winningNotCovering,
+    losing_but_covering: losingButCovering,
+  };
+}
+
+/** Both teams' ATS lines for one game (board byGame[].ats). */
+function gameAtsLines(detail) {
+  const ats = detail?.ats;
+  if (!ats?.home || !ats?.away) return null;
+  const line = (row, t) => `${t?.nickname || abbr(t)}: ${fmtAts(row.ats)} against the spread, ${fmtAts(row.su)} straight up, last five ${row.last5 || 'n/a'}`;
+  const known = (t) => (t?.slug && getNflTeamBySlug(t.slug)) || NFL_TEAMS.find((x) => x.abbrev === abbr(t)) || t;
+  const home = known(detail.homeTeam);
+  const away = known(detail.awayTeam);
+  return [line(ats.away, away), line(ats.home, home)];
 }
 
 async function getNews(input, ctx) {
@@ -808,6 +884,7 @@ const EXECUTORS = {
   get_standings: getStandings,
   get_news: getNews,
   get_max_heat: getMaxHeat,
+  get_ats: getAts,
   ...NCAAM_EXECUTORS,
   show_picks: showPicks,
   show_games: showGames,

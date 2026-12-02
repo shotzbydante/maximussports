@@ -33,6 +33,27 @@ export function pageContext(pathname = '/') {
   return { kind: 'home', teams: [], key: 'home' };
 }
 
+/**
+ * The angle a visitor arrived with, from the link: an ad about records
+ * against the spread (utm_campaign containing "ats") or ?topic=ats. The
+ * starter questions then match the ad instead of the generic week.
+ * @returns {'ats'|null}
+ */
+export function angleFor(search = '') {
+  const q = new URLSearchParams(String(search || ''));
+  const topic = (q.get('topic') || '').toLowerCase();
+  const campaign = (q.get('utm_campaign') || '').toLowerCase();
+  if (topic === 'ats' || /(^|[_-])ats([_-]|$)/.test(campaign)) return 'ats';
+  return null;
+}
+
+export const ATS_STARTERS = [
+  'Which teams cover the spread most this season?',
+  'Which teams win but don’t cover?',
+  'Do ATS records predict anything?',
+  'What are your best bets this week?',
+];
+
 /** A college basketball page. `league: 'ncaam'` rides along so the answer is about the right sport. */
 function collegeContext(path) {
   const base = { league: 'ncaam', teams: [] };
@@ -105,7 +126,7 @@ const COLLEGE_STARTERS = {
  * @param {{ kind: string, teams: string[] }} ctx
  * @param {{ followed?: string, shopPrices?: boolean }} [who] first followed team; whether price shopping is included
  */
-export function starters(ctx, { followed = null, shopPrices = false } = {}) {
+export function starters(ctx, { followed = null, shopPrices = false, angle = null } = {}) {
   if (ctx.league === 'ncaam') {
     const name = school(ctx.teams[0]);
     if (ctx.kind === 'team' && name) return [`How good is ${name} this season?`, `Does ${name} play today?`, `What is the line on the ${name} game?`, 'Show me the Top 25'];
@@ -131,6 +152,7 @@ export function starters(ctx, { followed = null, shopPrices = false } = {}) {
   if (ctx.kind === 'heat') {
     return ['Walk me through the MAX HEAT 5', 'How are the MAX HEAT 5 doing?', 'Which MAX HEAT pick do you like most?', 'What is your record this season?'];
   }
+  if (angle === 'ats' && ctx.kind === 'home') return ATS_STARTERS;
   const mine = nick(followed);
   return [
     'What are your best bets this week?',
@@ -174,6 +196,14 @@ export function ideas(ctx, { followed = null, shopPrices = false } = {}) {
       items: [
         { emoji: '🛒', title: 'I’ll shop every book for the best number.', sub: 'Spread, total and moneyline side by side, best price marked.', question: game ? `Which book has the best price on ${game}?` : 'Which book has the best price on your strongest call?', pro: !shopPrices },
         { emoji: '⚖️', title: 'Is the line fair?', sub: 'The market’s number against my projection, and which side it favours.', question: game ? `Is the line fair in ${game}?` : 'Which line this week is furthest from your projection?' },
+      ],
+    },
+    {
+      title: 'Against the spread',
+      items: [
+        { emoji: '📈', title: 'Who covers, and who doesn’t.', sub: 'Every team’s record against the spread this season, next to its real record.', question: team ? `What is the ${team} record against the spread?` : 'Which teams cover the spread most this season?' },
+        { emoji: '🎭', title: 'Teams that win but don’t cover.', sub: 'And the losing teams that keep covering. The gap is where the market has priced them.', question: 'Which teams win but don’t cover?' },
+        { emoji: '🧪', title: 'Do ATS records predict anything?', sub: 'What 15 seasons of closing lines say, plainly.', question: 'Do ATS records predict anything?' },
       ],
     },
     {

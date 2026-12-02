@@ -27,7 +27,7 @@ import AskIdeas from './AskIdeas';
 import AskTopCall from './AskTopCall';
 import { useTopCall } from './useTopCall';
 import { parseAnswer } from './answerFormat';
-import { ideas, pageContext, starters } from './askContext';
+import { angleFor, ideas, pageContext, starters } from './askContext';
 import a from './ask.module.css';
 
 const SPORT = 'nfl';
@@ -115,6 +115,7 @@ function AtTheLimit({ t }) {
 }
 
 const EMAIL_PROMPT_KEY = 'mx_ask_email_prompt_closed';
+const ANGLE_KEY = 'mx_ask_angle';
 const emailPromptClosed = () => { try { return window.sessionStorage.getItem(EMAIL_PROMPT_KEY) === '1'; } catch { return false; } };
 
 /**
@@ -247,9 +248,17 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const onOpen = useCallback((card) => track('ask_card_opened', { sport: SPORT, card_type: card.type, game_id: card.gameId }), []);
   const onClear = async () => { setConfirmClear(false); await clear(); };
 
+  // The ad a visitor came from sets the opening questions for this tab (an ATS ad opens on ATS questions).
+  const [angle] = useState(() => {
+    const fromLink = angleFor(typeof window === 'undefined' ? '' : window.location.search);
+    try {
+      if (fromLink) sessionStorage.setItem(ANGLE_KEY, fromLink);
+      return fromLink || sessionStorage.getItem(ANGLE_KEY) || null;
+    } catch { return fromLink; }
+  });
   const prompts = useMemo(
-    () => starters(ctx, { followed: pinnedTeams?.[0], shopPrices: !!usage?.shopPrices }),
-    [ctx, pinnedTeams, usage?.shopPrices],
+    () => starters(ctx, { followed: pinnedTeams?.[0], shopPrices: !!usage?.shopPrices, angle }),
+    [ctx, pinnedTeams, usage?.shopPrices, angle],
   );
   const ideaSections = useMemo(
     () => ideas(ctx, { followed: pinnedTeams?.[0], shopPrices: !!usage?.shopPrices }),

@@ -105,3 +105,16 @@ describe('callJsonHandler and getConnector', () => {
     expect(() => getConnector('nba')).toThrow(/No Ask Maximus connector/);
   });
 });
+
+describe('ats', () => {
+  it('reads the ATS table for the slate\'s week, and nothing without one', async () => {
+    const { createNflConnector } = await import('./connector.js');
+    const seen = [];
+    const getModel = async (args) => { seen.push(args); return { asOf: { season: 2026 }, lastPlayedWeek: 12, atsTable: { KC: { team: 'KC', games: 11 } } }; };
+    const c = createNflConnector({ getSlate: async () => ({ games: [], week: 13, seasonType: 2, seasonYear: 2026 }), getModel });
+    expect(await c.ats()).toMatchObject({ season: 2026, throughWeek: 12, table: { KC: { games: 11 } } });
+    expect(seen[0]).toEqual({ seasonYear: 2026, seasonType: 2, week: 13 });
+    const none = createNflConnector({ getSlate: async () => ({ games: [] }), getModel });
+    expect(await none.ats()).toBeNull();
+  });
+});
