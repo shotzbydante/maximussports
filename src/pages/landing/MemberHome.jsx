@@ -181,11 +181,14 @@ function SportCard({ ws, status }) {
   const links = completed ? OFFSEASON_LINKS : (QUICK_LINKS[ws.id] || []);
   const bracketPath = ws.id === WorkspaceId.CBB ? '/bracketology' : `${ws.routeBase}/bracketology`;
   return (
-    <article className={styles.sportCard} style={{ '--accent': ws.theme?.accent }}>
+    <article className={styles.sportCard} style={{ '--accent': ws.theme?.accent, '--accent-rgb': ws.theme?.accentRgb }}>
       <Link to={ws.routeBase} className={styles.sportMain} aria-label={`Open ${ws.label}`}>
         <span className={styles.sportTop}>
-          <span className={styles.sportLogo}><WorkspaceLogo workspace={ws} size={28} /></span>
-          <span className={styles.sportName}>{ws.shortLabel}</span>
+          <span className={styles.sportLogo}><WorkspaceLogo workspace={ws} size={26} /></span>
+          <span className={styles.sportId}>
+            <span className={styles.sportName}>{ws.shortLabel}</span>
+            <span className={styles.sportLabel}>{ws.label}</span>
+          </span>
           {status ? (
             <span className={`${styles.status} ${styles[`status_${status.tone}`]}`}>
               {status.tone === 'live' && <span className={styles.liveDot} aria-hidden />}
@@ -195,7 +198,6 @@ function SportCard({ ws, status }) {
             <span className={`${styles.status} ${styles.statusLoading}`} aria-hidden />
           )}
         </span>
-        <span className={styles.sportLabel}>{ws.label}</span>
         <span className={styles.sportLine}>{status ? status.line : ' '}</span>
         {completed && ws.nextSeason && (
           <SeasonCountdown nextSeason={ws.nextSeason} variant="inline" className={styles.sportCountdown} />
@@ -242,7 +244,10 @@ function TopPlayRow({ ws, pick }) {
       <span className={styles.playPick}>{pick.selection?.label || pick.pick?.label}</span>
       {conviction != null && (
         <span className={styles.playScore} title="Conviction, 0 to 100">
-          {conviction}
+          <span className={styles.playScoreNum}>{conviction}</span>
+          <span className={styles.playMeter} aria-hidden="true">
+            <span style={{ width: `${Math.max(4, Math.min(100, conviction))}%` }} />
+          </span>
         </span>
       )}
     </Link>
@@ -322,6 +327,14 @@ export default function MemberHome() {
   const newsColumns = sports.filter((ws) => news[ws.id]?.length > 0);
   const firstName = (profile?.displayName || '').trim().split(/\s+/)[0];
   const liveTotal = Object.values(status).reduce((a, s) => a + (s?.live || 0), 0);
+  const statusReady = sports.every((ws) => status[ws.id]);
+  const gamesTotal = Object.values(status).reduce((a, s) => a + (s?.count || 0), 0);
+  const inSeason = sports.filter((ws) => ws.seasonState === SeasonState.ACTIVE).length;
+  const heroStats = [
+    ['Live now', statusReady ? liveTotal : null, liveTotal > 0],
+    ['Games on the slate', statusReady ? gamesTotal : null, false],
+    ['Sports in season', inSeason, false],
+  ];
 
   return (
     <>
@@ -342,29 +355,44 @@ export default function MemberHome() {
       </Helmet>
 
       <div className={styles.page}>
-        <header className={styles.header}>
+        <header className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <span className={styles.date}>
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </span>
+            <h1 className={styles.title}>
+              {greeting()}{firstName ? <>, <span className={styles.titleName}>{firstName}</span></> : ''}
+            </h1>
+            <p className={styles.subtitle}>
+              {liveTotal > 0
+                ? `${plural(liveTotal, 'game')} live right now across your sports.`
+                : 'Here is what is on across your sports.'}
+            </p>
+            <dl className={styles.heroStats}>
+              {heroStats.map(([label, value, live]) => (
+                <div key={label} className={live ? styles.heroStatLive : undefined}>
+                  <dd>{value == null ? '–' : value}</dd>
+                  <dt>{label}</dt>
+                </div>
+              ))}
+            </dl>
+          </div>
           <img
             src={mascotFor('football').render}
             alt=""
             aria-hidden="true"
-            className={styles.headerMascot}
+            className={styles.heroMascot}
             width={487}
             height={900}
             decoding="async"
           />
-          <span className={styles.date}>
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          </span>
-          <h1 className={styles.title}>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
-          <p className={styles.subtitle}>
-            {liveTotal > 0
-              ? `${plural(liveTotal, 'game')} live right now across your sports.`
-              : 'Here is what is on across your sports.'}
-          </p>
         </header>
 
         <section aria-label="Sports">
-          <div className={styles.sportGrid}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Your sports</h2>
+          </div>
+          <div className={styles.sportGrid} style={{ '--cols': Math.min(4, Math.max(1, ordered.length)) }}>
             {ordered.map((ws) => <SportCard key={ws.id} ws={ws} status={status[ws.id]} />)}
           </div>
         </section>
@@ -372,7 +400,7 @@ export default function MemberHome() {
         {(topPlays === null || topPlays.length > 0 || pinned.length > 0) && (
           <div className={`${styles.split} ${pinned.length === 0 ? styles.splitSingle : ''}`}>
             {(topPlays === null || topPlays.length > 0) && (
-              <section className={styles.panel} aria-label="Top plays">
+              <section className={`${styles.panel} ${styles.panelDark}`} aria-label="Top plays">
                 <div className={styles.panelHead}>
                   <h2 className={styles.panelTitle}>Top plays</h2>
                   <span className={styles.panelSub}>The model’s highest-conviction pick in each sport</span>
@@ -410,14 +438,14 @@ export default function MemberHome() {
 
         {newsColumns.length > 0 && (
           <section aria-label="Headlines">
-            <div className={styles.panelHead}>
-              <h2 className={styles.panelTitle}>Headlines</h2>
+            <div className={styles.sectionHead}>
+              <h2 className={styles.sectionTitle}>Headlines</h2>
             </div>
             <div className={styles.newsGrid}>
               {newsColumns.map((ws) => (
                 <div key={ws.id} className={styles.panel}>
                   <div className={styles.newsHead}>
-                    <span className={styles.newsSport}><WorkspaceLogo workspace={ws} size={16} /> {ws.shortLabel}</span>
+                    <span className={styles.newsSport}><WorkspaceLogo workspace={ws} size={20} /> {ws.shortLabel}</span>
                     <Link to={`${ws.routeBase}/news`} className={styles.panelLink}>All news</Link>
                   </div>
                   <ul className={styles.newsList}>
