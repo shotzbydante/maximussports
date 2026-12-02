@@ -143,3 +143,34 @@ describe('Ask Maximus: college basketball', () => {
     expect(text).toMatch(/is about college basketball/);
   });
 });
+
+describe('get_cbb_ats', () => {
+  const row = (slug, name, w, l, p, pct) => ({ slug, name, atsWins: w, atsLosses: l, atsPushes: p, games: w + l + p, coverPct: pct, recordLabel: `${w}-${l}${p ? `-${p}` : ''}` });
+  const leaders = { atsLeaders: {
+    best: [row('houston-cougars', 'Houston Cougars', 8, 0, 0, 100), row('duke-blue-devils', 'Duke Blue Devils', 5, 1, 1, 83)],
+    worst: [row('washington-huskies', 'Washington Huskies', 1, 5, 0, 17)],
+  }, atsMeta: { status: 'PARTIAL', generatedAt: '2026-12-02T06:01:04.678Z' } };
+
+  it('lists the best and worst covering teams by school, with what they cover and the caveat', async () => {
+    const { createNcaamConnector, NCAAM_EXECUTORS } = await import('./ncaam.js');
+    const ncaam = createNcaamConnector({ getAts: async () => leaders });
+    const out = await NCAAM_EXECUTORS.get_cbb_ats({}, { ncaam });
+    expect(out.best_covering).toEqual([
+      { team: 'Houston', ats_record: '8-0', cover_rate: '100%', games: 8 },
+      { team: 'Duke', ats_record: '5-1-1', cover_rate: '83%', games: 7 },
+    ]);
+    expect(out.worst_covering[0]).toMatchObject({ team: 'Washington', ats_record: '1-5' });
+    expect(out.covers).toMatch(/Top 25/);
+    expect(out.research).toMatch(/no weight/);
+    expect(out.partial).toMatch(/incomplete/);
+  });
+
+  it('finds one school, says when it is not in the lists, and says when there is no data', async () => {
+    const { createNcaamConnector, NCAAM_EXECUTORS } = await import('./ncaam.js');
+    const ncaam = createNcaamConnector({ getAts: async () => leaders });
+    expect(await NCAAM_EXECUTORS.get_cbb_ats({ team: 'Duke' }, { ncaam })).toMatchObject({ team: { team: 'Duke', ats_record: '5-1-1' }, where: 'No. 2 of the best-covering 2.' });
+    expect((await NCAAM_EXECUTORS.get_cbb_ats({ team: 'Kansas' }, { ncaam })).none).toMatch(/not among/);
+    const empty = createNcaamConnector({ getAts: async () => null });
+    expect((await NCAAM_EXECUTORS.get_cbb_ats({}, { ncaam: empty })).error).toMatch(/not available/);
+  });
+});

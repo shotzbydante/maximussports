@@ -119,7 +119,8 @@ describe('the ATS angle', () => {
 
   it('opens the chat page on ATS questions, and leaves team and game pages alone', () => {
     const home = pageContext('/ask');
-    expect(starters(home, { angle: 'ats' })[0]).toBe('Which teams cover the spread most this season?');
+    expect(starters(home, { angle: 'ats' })).toContain('Which college basketball teams cover the most?');
+    expect(starters(pageContext('/ncaam'), { angle: 'ats' })[0]).toBe('Which college basketball teams cover the spread most?');
     expect(starters(home)[0]).toBe('What are your best bets this week?');
     expect(starters(pageContext('/nfl/teams/chiefs'), { angle: 'ats' })[0]).toBe('How do the Chiefs look this week?');
   });
