@@ -50,8 +50,8 @@ export function angleFor(search = '') {
 export const ATS_STARTERS = [
   'Which teams cover the spread most this season?',
   'Which teams win but don’t cover?',
+  'Which college basketball teams cover the most?',
   'Do ATS records predict anything?',
-  'What are your best bets this week?',
 ];
 
 /** A college basketball page. `league: 'ncaam'` rides along so the answer is about the right sport. */
@@ -129,6 +129,7 @@ const COLLEGE_STARTERS = {
 export function starters(ctx, { followed = null, shopPrices = false, angle = null } = {}) {
   if (ctx.league === 'ncaam') {
     const name = school(ctx.teams[0]);
+    if (angle === 'ats' && ctx.kind === 'home') return ['Which college basketball teams cover the spread most?', 'Which college teams cover the least?', 'Which NFL teams cover the most this season?', 'What are your best college basketball bets today?'];
     if (ctx.kind === 'team' && name) return [`How good is ${name} this season?`, `Does ${name} play today?`, `What is the line on the ${name} game?`, 'Show me the Top 25'];
     return COLLEGE_STARTERS[ctx.kind] || [
       'What are your best college basketball bets today?',
@@ -250,6 +251,7 @@ function collegeIdeas(ctx) {
         { emoji: '📐', title: 'Is the line fair?', sub: 'The spread and total against what my ratings project, and which side that favours.', question: game ? `Is the line fair in ${game}?` : 'Which college line today is furthest from your ratings?' },
         { emoji: '🚨', title: 'Upset watch.', sub: 'Ranked teams laying a short number, and where the ratings like the underdog.', question: 'Which ranked team is on upset watch today?' },
         { emoji: '🏅', title: 'How good is a team, really?', sub: 'My rating for any team with its national rank on offense and defense.', question: name ? `How good is ${name} this season?` : 'Who are the top teams in your ratings?' },
+        { emoji: '📈', title: 'Who covers, and who doesn’t.', sub: 'The best and worst records against the spread among ranked and featured teams.', question: name ? `What is ${name}’s record against the spread?` : 'Which college basketball teams cover the spread most?' },
       ],
     },
     {
