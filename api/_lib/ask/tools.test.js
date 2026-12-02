@@ -348,3 +348,45 @@ describe('leans already in play', () => {
     expect(ctx.cards[0].recommended).toBe(false);
   });
 });
+
+describe('get_ats', () => {
+  it('lists the league best to worst by cover rate, with nicknames and the research caveat', async () => {
+    const { connector } = fakeConnector();
+    const out = await runTool('get_ats', {}, newCtx(connector, GUEST()));
+    expect(out.teams_best_to_worst.map((t) => t.team)).toEqual(['Rams', 'Raiders', 'Chiefs', 'Commanders']);
+    expect(out.teams_best_to_worst[0]).toMatchObject({ record: '8-3', ats_record: '8-3', cover_rate: '72.7%', vs_line: '+4.1 points a game against the line', last_5_ats: 'WWWLW' });
+    expect(out.teams_best_to_worst[1].note).toBe('Covers more often than it wins.');
+    expect(out.teams_best_to_worst[2].note).toBe('Wins more often than it covers.');
+    expect(out.research).toMatch(/has not predicted/);
+    expect(out.rule).toMatch(/never present it as a pick/);
+    expect(out.through_week).toBe(12);
+  });
+
+  it('answers for one team with its rank', async () => {
+    const { connector } = fakeConnector();
+    const out = await runTool('get_ats', { team: 'Raiders' }, newCtx(connector, FREE()));
+    expect(out.team).toMatchObject({ team: 'Raiders', ats_record: '7-4', record: '4-7' });
+    expect(out.rank_by_cover_rate).toBe('2 of 4');
+    expect((await runTool('get_ats', { team: 'Nope FC' }, newCtx(connector, FREE()))).error).toMatch(/No NFL team/);
+  });
+
+  it('says so when the table is not available', async () => {
+    const { connector } = fakeConnector({ ats: async () => null });
+    expect((await runTool('get_ats', {}, newCtx(connector, GUEST()))).error).toMatch(/not available/);
+  });
+});
+
+describe('get_game against the spread', () => {
+  it('adds both teams\' ATS lines for every visitor, marked as context', async () => {
+    const { connector, board } = fakeConnector();
+    const g = board.byGame.find((x) => x.homeTeam?.slug === 'lions');
+    const row = (su, ats, last5) => ({ su: { w: su[0], l: su[1], t: 0 }, ats: { w: ats[0], l: ats[1], p: 0 }, last5 });
+    g.ats = { home: row([8, 3], [5, 5], 'WLWLW'), away: row([4, 7], [7, 4], 'WWLWW'), flags: [] };
+    const out = await runTool('get_game', { team: 'Lions' }, newCtx(connector, GUEST()));
+    expect(out.against_the_spread.teams).toEqual([
+      'Bears: 7-4 against the spread, 4-7 straight up, last five WWLWW',
+      'Lions: 5-5 against the spread, 8-3 straight up, last five WLWLW',
+    ]);
+    expect(out.against_the_spread.note).toMatch(/Context only/);
+  });
+});

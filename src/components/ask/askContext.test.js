@@ -105,3 +105,27 @@ describe('pagePayload', () => {
     }
   });
 });
+
+describe('the ATS angle', () => {
+  it('reads an ATS campaign or topic from the link, and nothing else', async () => {
+    const { angleFor } = await import('./askContext.js');
+    expect(angleFor('?utm_source=instagram&utm_campaign=week12_ats_carousel')).toBe('ats');
+    expect(angleFor('?topic=ats')).toBe('ats');
+    expect(angleFor('?utm_campaign=ats')).toBe('ats');
+    expect(angleFor('?utm_campaign=vegas_raiders_carousel')).toBeNull();
+    expect(angleFor('?utm_campaign=stats_reel')).toBeNull();
+    expect(angleFor('')).toBeNull();
+  });
+
+  it('opens the chat page on ATS questions, and leaves team and game pages alone', () => {
+    const home = pageContext('/ask');
+    expect(starters(home, { angle: 'ats' })[0]).toBe('Which teams cover the spread most this season?');
+    expect(starters(home)[0]).toBe('What are your best bets this week?');
+    expect(starters(pageContext('/nfl/teams/chiefs'), { angle: 'ats' })[0]).toBe('How do the Chiefs look this week?');
+  });
+
+  it('lists ATS questions on the ideas page', () => {
+    const titles = ideas(pageContext('/ask')).map((s) => s.title);
+    expect(titles).toContain('Against the spread');
+  });
+});

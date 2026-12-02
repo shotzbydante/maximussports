@@ -37,6 +37,7 @@ import seasonModelHandler from '../../nfl/season-model.js';
 import { loadNflHeadlines } from '../../nfl/news/headlines.js';
 import { getNflTeamBySlug } from '../../../src/sports/nfl/teams.js';
 import { getMaxHeat } from '../maxHeat.js';
+import { getNflModelData } from '../nflModelData.js';
 import { createNcaamConnector } from './ncaam.js';
 
 /** A stored board newer than this is used as is, without building. */
@@ -95,6 +96,7 @@ export function createNflConnector(deps = {}) {
     getSeason: () => callJsonHandler(seasonModelHandler),
     getHeadlines: loadNflHeadlines,
     getMaxHeat: getMaxHeat,
+    getModel: getNflModelData,
     now: () => Date.now(),
     ...deps,
   };
@@ -166,6 +168,19 @@ export function createNflConnector(deps = {}) {
       if (!data?.teams?.length) return null;
       return { teams: data.teams, week: data.week ?? null, asOf: ms(data.generatedAt) };
     }),
+
+    /** Every team's record against the spread next to its actual record (atsForm.js), from the engine's week model. */
+    ats() {
+      return once('ats', async () => {
+      // Same week the picks board reads (the slate's), so the table is through last week's games.
+      const { slate } = await this.games().catch(() => ({ slate: null }));
+      if (!slate?.week) return null;
+      const model = await d.getModel({ seasonYear: slate.seasonYear, seasonType: slate.seasonType, week: slate.week }).catch(() => null);
+      const table = model?.atsTable;
+      if (!table || !Object.keys(table).length) return null;
+      return { table, season: model.asOf?.season ?? null, throughWeek: model.lastPlayedWeek ?? null, asOf: d.now() };
+      });
+    },
 
     /** This week's MAX HEAT 5 (api/_lib/maxHeat.js), or an unpublished card. */
     maxHeat: () => once('maxHeat', async () => d.getMaxHeat().catch(() => null)),

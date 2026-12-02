@@ -144,6 +144,22 @@ export function fakeConnector(overrides = {}) {
       asOf: asOfMs,
     }),
   };
+  // Records against the spread (atsForm.buildAtsTable rows), through Week 12.
+  const atsRow = (team, su, ats, avgCover, last5) => {
+    const g = su[0] + su[1];
+    return { team, games: g, su: { w: su[0], l: su[1], t: 0 }, ats: { w: ats[0], l: ats[1], p: ats[2] || 0 },
+      suPct: Math.round((su[0] / g) * 1000) / 1000, atsPct: Math.round(((ats[0] + (ats[2] || 0) / 2) / g) * 1000) / 1000,
+      gap: Math.round((((ats[0] + (ats[2] || 0) / 2) - su[0]) / g) * 1000) / 1000, avgCover, avgLine: 0, last5 };
+  };
+  base.ats = async () => ({
+    season: 2026, throughWeek: 12, asOf: asOfMs,
+    table: {
+      KC: atsRow('KC', [9, 2], [5, 6], -1.2, 'LLWLW'),
+      LV: atsRow('LV', [4, 7], [7, 4], 2.3, 'WWLWW'),
+      LA: atsRow('LA', [8, 3], [8, 3], 4.1, 'WWWLW'),
+      WAS: atsRow('WAS', [3, 8], [2, 9], -5.5, 'LLLLW'),
+    },
+  });
   base.season = async () => ({
     week: 12, asOf: asOfMs,
     teams: [
