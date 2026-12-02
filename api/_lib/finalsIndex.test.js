@@ -136,3 +136,33 @@ describe('resolveFinalForPick — repeat playoff matchup integration', () => {
     expect(r5.rejectedReason).toBe('cross_date_slug_pair');
   });
 });
+
+describe('resolveFinalForPick — same teams, different game (BKN/OKC, Dec 2026)', () => {
+  const okcAtBkn = mkFinal({
+    gameId: '401910063', away: 'okc', home: 'bkn',
+    awayScore: 109, homeScore: 101,
+    startTime: '2026-12-01T00:30:00Z', // Nov 30 ET
+  });
+
+  it('rejects a pick on a different ESPN game id even when the slate date matches', () => {
+    const idx = buildFinalsIndex([okcAtBkn]);
+    const pick = {
+      game_id: '401910082', away_team_slug: 'bkn', home_team_slug: 'okc',
+      slate_date: '2026-11-30', start_time: '2026-12-03T01:00:00Z',
+    };
+    const r = resolveFinalForPick(pick, idx, { slateDate: '2026-11-30' });
+    expect(r.final).toBeNull();
+    expect(r.rejectedReason).toBe('game_id_mismatch');
+  });
+
+  it('rejects a legacy-id pick whose own tip-off is on another day', () => {
+    const idx = buildFinalsIndex([okcAtBkn]);
+    const pick = {
+      game_id: 'legacy', away_team_slug: 'bkn', home_team_slug: 'okc',
+      slate_date: '2026-11-30', start_time: '2026-12-03T01:00:00Z',
+    };
+    const r = resolveFinalForPick(pick, idx, { slateDate: '2026-11-30' });
+    expect(r.final).toBeNull();
+    expect(r.rejectedReason).toBe('start_time_mismatch');
+  });
+});

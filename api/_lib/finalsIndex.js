@@ -68,6 +68,21 @@ export function resolveFinalForPick(pick, index, opts = {}) {
   const candidate = index.bySlugPair.get(pair);
   if (!candidate) return { final: null, via: null };
 
+  // 2b) A pick that carries a real ESPN game id (all digits) is about THAT
+  // game. If the slug-pair candidate is a different ESPN game, it is a
+  // different meeting of the same two teams: never grade against it.
+  // (Dec 2, 2026: BKN@OKC 401910082, tipping Dec 2, was graded on Nov 30
+  // against OKC@BKN 401910063 because both sat on the Nov 30 slate.)
+  if (/^\d+$/.test(String(pick.game_id || '')) && candidate.gameId
+      && String(candidate.gameId) !== String(pick.game_id)) {
+    return {
+      final: null,
+      via: null,
+      rejectedReason: 'game_id_mismatch',
+      detail: { pickGameId: String(pick.game_id), finalGameId: String(candidate.gameId), pair },
+    };
+  }
+
   // 3) Cross-date safety. The candidate must belong to the same ET day as
   // the pick's slate_date. Otherwise repeat playoff matchups can silently
   // cross-grade (HOU/LAL Game 5 → Game 6 final, or vice versa).
@@ -79,6 +94,19 @@ export function resolveFinalForPick(pick, index, opts = {}) {
       via: null,
       rejectedReason: 'cross_date_slug_pair',
       detail: { pickSlateDate: slateDate, finalDate, pair },
+    };
+  }
+
+  // 4) The pick's own tip-off must be on the final's ET day too. A board can
+  // carry a game that tips days after its slate_date; matching on slate_date
+  // alone let that game be graded with an earlier meeting's score.
+  const pickStartDay = pick.start_time ? etDayFromISO(pick.start_time) : null;
+  if (pickStartDay && finalDate && pickStartDay !== finalDate) {
+    return {
+      final: null,
+      via: null,
+      rejectedReason: 'start_time_mismatch',
+      detail: { pickStartDay, finalDate, pair },
     };
   }
 
