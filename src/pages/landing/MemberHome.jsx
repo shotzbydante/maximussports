@@ -392,7 +392,7 @@ export default function MemberHome() {
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle}>Your sports</h2>
           </div>
-          <div className={styles.sportGrid}>
+          <div className={styles.sportGrid} style={{ '--cols': Math.min(4, Math.max(1, ordered.length)) }}>
             {ordered.map((ws) => <SportCard key={ws.id} ws={ws} status={status[ws.id]} />)}
           </div>
         </section>

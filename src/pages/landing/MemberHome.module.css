@@ -12,7 +12,10 @@
   --mh-blue: #2f8bff;
   --mh-sky: #9cc8ff;
   --mh-warm: linear-gradient(92deg, #ffc35c, #ff7a33);
-  max-width: 1180px;
+  /* Containment drops the page's intrinsic width, so the width is stated. */
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1280px;
   margin: 0 auto;
   padding: var(--space-lg, 20px) 4px 56px;
   display: flex;
@@ -115,9 +118,25 @@
 
 /* ── Sport cards ───────────────────────────────────────────────────────── */
 .sportGrid {
+  --cols: 4;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+/* Every sport on one row when there is room, so no card is left alone on a second row. */
+@container (min-width: 560px) { .sportGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1000px) {
+  .sportGrid { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+  /* Four across, the status pill takes its own line so it is never cut off. */
+  .sportTop { flex-wrap: wrap; row-gap: 12px; }
+  .sportTop::after { content: ''; flex-basis: 100%; order: 2; }
+  .sportTop .status { order: 3; margin-left: 0; }
+  .sportTop { row-gap: 10px; }
+}
+@container (min-width: 1000px) and (max-width: 1120px) {
+  .sportMain { padding: 18px 16px 16px; }
+  .sportLinks { padding: 10px 10px 12px; gap: 4px; }
+  .sportLinks a { font-size: 0.75rem; }
 }
 .sportCard {
   --accent: var(--color-primary);
@@ -166,7 +185,7 @@
   box-shadow: 0 6px 14px rgba(var(--accent-rgb), 0.16);
 }
 .sportLogo img { width: 26px; height: 26px; object-fit: contain; }
-.sportId { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sportId { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 0; }
 .sportName { font-family: var(--font-display); font-size: 1.375rem; font-weight: 800; line-height: 1; letter-spacing: -0.01em; }
 .sportLabel { font-size: 0.75rem; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sportLine { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; color: var(--color-text); min-height: 2.8em; }
