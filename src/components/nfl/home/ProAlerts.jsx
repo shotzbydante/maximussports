@@ -1,6 +1,7 @@
 /**
  * ProAlerts — the Pro offer on the NFL picks page, for a signed-in free
- * account: an email the moment a pick is locked.
+ * account. It leads with an email the moment a pick is locked, then lists
+ * the rest of what Pro adds, so the price is read against all of it.
  *
  * The case for it is the line. A pick is locked at one book's number, and
  * the market often moves off it within hours. When a pick on the board has
@@ -57,11 +58,17 @@ export default function ProAlerts({ isPro, userId, recommended, byGame }) {
             : 'A pick is locked at one book’s line and price, and lines move. '}
           Pro emails you each pick as it is locked, with the price and the book.
         </p>
+        <ul className={h.proList}>
+          <li><b>Pick alerts</b> by email, the moment a pick locks</li>
+          <li><b>150 questions a day</b> for Ask Maximus, up from 10</li>
+          <li><b>Follow every team</b> you want, not just three</li>
+        </ul>
         {error && <p className={h.proError} role="alert">{error}</p>}
       </div>
       <button type="button" className={h.proBtn} onClick={upgrade} disabled={busy}>
-        {busy ? 'Opening checkout…' : `Get pick alerts, ${PRO_PRICE_TEXT}`}
+        {busy ? 'Opening checkout…' : `Go Pro, ${PRO_PRICE_TEXT}`}
       </button>
+      <p className={h.proFine}>Cancel any time in Settings.</p>
     </aside>
   );
 }
