@@ -26,8 +26,9 @@ import {
 } from '../utils/embeddedBrowser';
 import {
   RESEND_COOLDOWN_SECONDS, nextFromSearch, callbackPath, cleanCode, isCompleteCode,
-  requestSignupEmail, verifySignupCode, codeErrorMessage,
+  requestSignupEmail, verifySignupCode, codeErrorMessage, DEFAULT_AFTER_SIGNUP,
 } from '../features/account/signupFlow';
+import { grantGuestPass } from '../features/account/guestPass';
 import EmbeddedBrowserModal from '../components/auth/EmbeddedBrowserModal';
 import MaximusAvatar from '../components/profile/MaximusAvatar';
 import AvatarStudio, { PlayerCard } from '../components/profile/AvatarStudio';
@@ -3130,6 +3131,15 @@ function UnauthenticatedPanel() {
     window.location.replace(callbackPath(nextPath));
   };
 
+  // Inside Instagram or Facebook the email lives in another app. Rather than
+  // hold someone on the code screen, open the page they came for now (a guest
+  // pass, as the one-field form does); the bar on that page takes the code later.
+  const handleContinueWithoutCode = () => {
+    track('signup_code_skipped', { embedded: isEmbeddedBrowser() });
+    grantGuestPass(email.trim().toLowerCase());
+    window.location.assign(nextPath || DEFAULT_AFTER_SIGNUP);
+  };
+
   const handleOpenExternal = () => {
     track('signup_open_browser_clicked', { embedded_source: getEmbeddedSource(), platform: getPlatform() });
     openInExternalBrowser();
@@ -3219,6 +3229,15 @@ function UnauthenticatedPanel() {
           </form>
           {codeError && <p id="signup-code-error" role="alert" className={styles.codeError}>{codeError}</p>}
           {error && <div className={styles.errorMsg}>{error}</div>}
+
+          {isEmbeddedBrowser() && (
+            <div className={styles.skipCode}>
+              <button type="button" className={styles.btnSkipCode} onClick={handleContinueWithoutCode} disabled={codeLoading}>
+                {wantsNfl ? 'Open the picks now' : 'Continue now'}
+              </button>
+              <p className={styles.skipCodeNote}>No code yet? Carry on and confirm later. The page opens on this phone, and you can enter the code there.</p>
+            </div>
+          )}
 
           {/* What you get */}
           <div className={styles.emailSentFeaturesCard}>

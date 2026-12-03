@@ -92,6 +92,25 @@
   line-height: 1.2;
 }
 
+.badgeUpgrade {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  text-decoration: none;
+  flex-shrink: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.badgeUpgrade:hover { background: #15803d; }
+.badgeUpgrade:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 .badgePro {
   display: inline-flex;
   align-items: center;
@@ -504,3 +523,7 @@
     display: none !important;
   }
 }
+
+/* Go Pro sits just left of the profile chip, which otherwise takes the free space itself. */
+.topnav > .badgeUpgrade { margin-left: auto; margin-right: 8px; }
+.topnav > .badgeUpgrade + * { margin-left: 0; }
