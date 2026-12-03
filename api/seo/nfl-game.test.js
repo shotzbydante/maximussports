@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { week } from './_fixtures/nflWeek.js';
-import { renderNflGame, renderNoGame, findGame, parseGameSlug, gameSlug, gamePath, gameFacts, impliedChance } from './nfl-game.js';
+import { renderNflGame, renderNoGame, findGame, parseGameSlug, gameSlug, gamePath, gameFacts, impliedChance, eventJsonLd } from './nfl-game.js';
 import { renderNflPicks } from './nfl-picks.js';
 
 const root = path.resolve(__dirname, '../..');
@@ -83,6 +83,17 @@ describe('game page', () => {
     expect(html).toContain(`href="/ask?q=${encodeURIComponent('Break down Seahawks at 49ers')}"`);
     expect(html).toContain('href="/nfl/raiders-vs-browns-prediction"');
     expect(html).not.toContain('<script src');
+  });
+
+  it('gives Google a complete SportsEvent, and none without a stadium', () => {
+    const { game } = findGame(week, 'seahawks-vs-49ers-prediction');
+    const f = gameFacts(game);
+    const ev = eventJsonLd(game, f, { url: 'https://maximussports.ai/x', description: 'd' });
+    expect(ev.location).toMatchObject({ '@type': 'Place', name: 'Levi\'s Stadium' });
+    expect(ev.location.address.addressCountry).toBe('US');
+    for (const k of ['startDate', 'endDate', 'eventStatus', 'eventAttendanceMode', 'image', 'organizer', 'performer', 'description']) expect(ev[k], k).toBeTruthy();
+    expect(Date.parse(ev.endDate)).toBeGreaterThan(Date.parse(ev.startDate));
+    expect(eventJsonLd(game, { ...f, venue: [] }, { url: 'u', description: 'd' })).toBeNull();
   });
 
   it('keeps a members’ call off the page', () => {

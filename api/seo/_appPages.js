@@ -132,17 +132,9 @@ function gamesJsonLd(week, path) {
   return {
     '@type': 'ItemList',
     name: `${week.label || 'This week'}: NFL games`,
+    // Links to the game pages, which carry the full SportsEvent with its stadium.
     itemListElement: games.map((g, i) => ({
-      '@type': 'ListItem', position: i + 1,
-      item: {
-        '@type': 'SportsEvent',
-        name: `${g.teams.away.name} at ${g.teams.home.name}`,
-        url: `${ORIGIN}${gamePath(g)}`,
-        startDate: g.startTime,
-        sport: 'American football',
-        homeTeam: { '@type': 'SportsTeam', name: g.teams.home.name, url: `${ORIGIN}/nfl/teams/${g.teams.home.slug}` },
-        awayTeam: { '@type': 'SportsTeam', name: g.teams.away.name, url: `${ORIGIN}/nfl/teams/${g.teams.away.slug}` },
-      },
+      '@type': 'ListItem', position: i + 1, url: `${ORIGIN}${gamePath(g)}`, name: `${g.teams.away.name} at ${g.teams.home.name}`,
     })),
     url: `${ORIGIN}${path}`,
   };
@@ -276,12 +268,6 @@ function nflGamePage(match, { nflWeek }) {
 <p>${game ? link(gamePath(game), `${away.nickname} vs ${home.nickname} prediction, odds and pick`) : link('/nfl/games', 'This week’s NFL games')} · ${link(`/nfl/teams/${away.slug}`, away.name)} · ${link(`/nfl/teams/${home.slug}`, home.name)}</p>
 ${navFor('nfl')}`,
     jsonLd: [
-      {
-        '@type': 'SportsEvent', name: `${away.name} at ${home.name}`, url: `${ORIGIN}${match.path}`, sport: 'American football',
-        ...(game?.startTime ? { startDate: game.startTime } : {}),
-        homeTeam: { '@type': 'SportsTeam', name: home.name, url: `${ORIGIN}/nfl/teams/${home.slug}` },
-        awayTeam: { '@type': 'SportsTeam', name: away.name, url: `${ORIGIN}/nfl/teams/${away.slug}` },
-      },
       crumbs([['NFL', '/nfl'], ['Games', '/nfl/games'], [`${away.nickname} at ${home.nickname}`, match.path]]),
     ],
   };

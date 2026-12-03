@@ -262,6 +262,35 @@ function othersHtml(week, game) {
   return `<section class="section"><h2>More ${esc(week.label || 'NFL')} games</h2><p>Lines, matchups and the call for every game on the schedule.</p><div class="games">${others.map(link).join('')}</div></section>`;
 }
 
+const teamNode = (t) => ({ '@type': 'SportsTeam', name: t.name, url: `${ORIGIN}/nfl/teams/${t.slug}`, ...(t.logo ? { logo: t.logo } : {}) });
+
+/**
+ * The game as a schema.org SportsEvent, with everything Google's event
+ * rich result asks for. Without a stadium there is no valid event, so the
+ * page carries none rather than an invalid one.
+ */
+export function eventJsonLd(game, f, { url, description }) {
+  if (!f.venue.length) return null;
+  const start = Date.parse(game.startTime);
+  return {
+    '@type': 'SportsEvent', '@id': `${url}#event`, name: `${f.away.name} at ${f.home.name}`, url, sport: 'American football',
+    description,
+    startDate: game.startTime,
+    // An NFL game runs about three and a quarter hours.
+    ...(Number.isFinite(start) ? { endDate: new Date(start + 3.25 * 3600 * 1000).toISOString() } : {}),
+    eventStatus: game.status === 'postponed' ? 'https://schema.org/EventPostponed' : 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    image: [f.home.logo, f.away.logo, `${ORIGIN}/og.png`].filter(Boolean),
+    location: {
+      '@type': 'Place', name: f.venue[0],
+      address: { '@type': 'PostalAddress', addressLocality: game.venue?.city || '', addressRegion: game.venue?.state || '', addressCountry: 'US' },
+    },
+    organizer: { '@type': 'SportsOrganization', name: 'National Football League', alternateName: 'NFL', url: 'https://www.nfl.com' },
+    performer: [teamNode(f.away), teamNode(f.home)],
+    homeTeam: teamNode(f.home), awayTeam: teamNode(f.away), competitor: [teamNode(f.away), teamNode(f.home)],
+  };
+}
+
 /** The whole page for one game. Pure: everything comes from `week`. */
 export function renderNflGame(week, game) {
   const weekLabel = week.label || 'this week';
@@ -305,15 +334,8 @@ ${questions.map((x) => `<h3>${esc(x.q)}</h3><p>${esc(x.a)}</p>`).join('\n')}</se
 ${othersHtml(week, game)}
 `;
   const url = `${ORIGIN}${path}`;
-  const teamNode = (t) => ({ '@type': 'SportsTeam', name: t.name, url: `${ORIGIN}/nfl/teams/${t.slug}`, ...(t.logo ? { logo: t.logo } : {}) });
   const jsonLd = [
-    {
-      '@type': 'SportsEvent', '@id': `${url}#event`, name: `${f.away.name} at ${f.home.name}`, url, sport: 'American football',
-      startDate: game.startTime, eventStatus: 'https://schema.org/EventScheduled',
-      description,
-      homeTeam: teamNode(f.home), awayTeam: teamNode(f.away), competitor: [teamNode(f.away), teamNode(f.home)],
-      ...(f.venue.length ? { location: { '@type': 'Place', name: f.venue[0], address: { '@type': 'PostalAddress', addressLocality: game.venue?.city || '', addressRegion: game.venue?.state || '', addressCountry: 'US' } } } : {}),
-    },
+    eventJsonLd(game, f, { url, description }),
     {
       '@type': 'BreadcrumbList',
       itemListElement: [

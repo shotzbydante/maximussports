@@ -101,13 +101,10 @@ ${d.games.map((g) => `<tr><td>${g.href ? `<a href="${g.href}">${esc(g.matchup)}<
     name: `NFL games ${d.week}`,
     url: `${ORIGIN}/nfl-picks`,
     isPartOf: { '@type': 'WebSite', name: SITE.name, url: ORIGIN },
-    itemListElement: d.games.map((g, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      item: {
-        '@type': 'SportsEvent', name: g.matchup, startDate: g.startTime, sport: 'American football', ...(g.href ? { url: `${ORIGIN}${g.href}` } : {}),
-        homeTeam: { '@type': 'SportsTeam', name: g.home }, awayTeam: { '@type': 'SportsTeam', name: g.away },
-      },
+    // A list of links to the game pages, which carry the full SportsEvent.
+    // An event listed here without its stadium is an invalid rich result.
+    itemListElement: d.games.filter((g) => g.href).map((g, i) => ({
+      '@type': 'ListItem', position: i + 1, url: `${ORIGIN}${g.href}`, name: g.matchup,
     })),
   };
   return page({ title, description, path: '/nfl-picks', body, jsonLd });
