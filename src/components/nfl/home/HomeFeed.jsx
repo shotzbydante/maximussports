@@ -1,5 +1,6 @@
 /**
- * HomeFeed — videos in a rail and the day's headlines in one tight list.
+ * HomeFeed — videos in a rail and the day's headlines in one tight list
+ * (four on a phone, the rest a tap away on the news page).
  */
 
 import { useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ export function HomeHeadlines({ max = 6 }) {
       {headlines === null ? (
         <div className={h.skeleton} aria-busy="true" />
       ) : (
-        <div className={`${h.card} ${h.cardFlush}`}>
+        <div className={`${h.card} ${h.cardFlush} ${h.storiesCap}`}>
           {headlines.slice(0, max).map((x, i) => (
             <a
               key={x.id || x.link}

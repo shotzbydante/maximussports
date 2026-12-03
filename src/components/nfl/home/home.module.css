@@ -713,6 +713,31 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
 .empty b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
 .fine { margin: 0; font-size: 0.75rem; color: var(--ink-3); }
 
+/* The record as one quiet line under the picks title. */
+.recordInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin-top: -4px;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.recordInline b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.recordInline:hover b { color: var(--color-primary, #1668e3); }
+.noteLead { color: var(--ink); font-weight: 600; }
+
+/* Phone-only trims: the detail stays a tap away, and wide screens keep it all in view. */
+@media (max-width: 768px) {
+  .phoneHide { display: none; }
+  .brHeadline { font-size: clamp(1.25rem, 5.6vw, 1.5rem); line-height: 1.15; }
+  .brDek { font-size: 0.875rem; }
+  .brMascot { display: none; }
+  .storiesCap > :nth-child(n + 5) { display: none; }
+}
+@media (min-width: 769px) { .phoneOnly { display: none; } }
+
 @media (min-width: 769px) { .page { --bleed: var(--space-md, 14px); } }
 
 /* ── Wider screens: rails become grids ──────────────────────────────── */

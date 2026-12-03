@@ -33,7 +33,7 @@ import ProAlerts from './ProAlerts';
 import EmailCapture from '../../common/EmailCapture';
 import AskChips from '../../ask/AskChips';
 import { getNflTeamBySlug } from '../../../sports/nfl/teams';
-import { pickQuestions, boardQuestions, homePickQuestions } from '../../ask/askPrompts';
+import { pickQuestions, boardQuestions } from '../../ask/askPrompts';
 import h from './home.module.css';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 
@@ -59,8 +59,8 @@ function Reasons({ pick }) {
   );
 }
 
-/** A lean, shown on the home page only when nothing is recommended. */
-function LeanTile({ pick, to, onClick }) {
+/** A lean, shown on the home page only when nothing is recommended. `compact` drops the probability bars. */
+function LeanTile({ pick, to, onClick, compact = false }) {
   const m = pick.matchup || {};
   const team = pickedTeam(pick);
   return (
@@ -85,7 +85,7 @@ function LeanTile({ pick, to, onClick }) {
           <span>{kickoffShort(m.startTime)}</span>
         </div>
       </div>
-      <ModelMarketBars model={pick.modelProb} market={pick.impliedProb} />
+      {!compact && <ModelMarketBars model={pick.modelProb} market={pick.impliedProb} />}
       {whyShortOf(pick) && <p className={h.pickWhy}>{sentence(whyShortOf(pick))}</p>}
     </Link>
   );
@@ -268,6 +268,15 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   ].filter(Boolean).join(': ');
   const inPlayFirst = liveCount > 0;
 
+  // The record sits right under the title as one quiet line, so the picks themselves lead.
+  const record = (season || recent) ? (
+    <Link to={insights} className={h.recordInline}>
+      {season && <span><b>{season}</b> season</span>}
+      {picked && <span><b>{picked}</b> recommended</span>}
+      {recent && <span><b>{recent}</b> last 9 days</span>}
+    </Link>
+  ) : null;
+
   return (
     <section className={h.section} aria-label={title}>
       <SectionHead
@@ -277,27 +286,30 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
         to={insights}
         moreLabel="All picks and results"
       />
+      {record}
 
-      {/* One pick to come and picks already played: side by side on a wide screen. */}
-      <div className={shown.length === 1 && inPlay.length > 0 ? h.picksPair : h.picksStack}>
-        {inPlayFirst && <HomeInPlay picks={inPlay} />}
+      {/* Nothing recommended but leans to show: one short line in place of the empty box, then the leans. */}
+      {showLeans ? (
+        <p className={h.sectionNote}>
+          <b className={h.noteLead}>No bet clears the bar yet.</b>{' '}
+          These are the ratings’ strongest leans, tracked and graded but not recommended.
+        </p>
+      ) : (
+        <div className={shown.length === 1 && inPlay.length > 0 ? h.picksPair : h.picksStack}>
+          {inPlayFirst && <HomeInPlay picks={inPlay} />}
 
-        {board === undefined
-          ? <div className={h.skeleton} aria-busy="true" />
-          : (cards || (inPlay.length > 0 ? null : nothingYet))}
+          {board === undefined
+            ? <div className={h.skeleton} aria-busy="true" />
+            : (cards || (inPlay.length > 0 ? null : nothingYet))}
 
-        {!inPlayFirst && <HomeInPlay picks={inPlay} />}
-      </div>
+          {!inPlayFirst && <HomeInPlay picks={inPlay} />}
+        </div>
+      )}
 
       {showLeans && (
-        <>
-          <p className={h.sectionNote}>
-            These are the ratings’ strongest leans in the meantime. They are tracked and graded, not recommended.
-          </p>
-          <Rail label="Leans" cap={6}>
-            {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} />)}
-          </Rail>
-        </>
+        <Rail label="Leans" cap={6}>
+          {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} compact />)}
+        </Rail>
       )}
 
       {recommended.some((p) => draftLabel(p)) && (
@@ -315,21 +327,11 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
         </p>
       )}
 
-      {board && (total > 0 || inPlay.length > 0) && (
-        <div className={h.askRow}><AskChips items={homePickQuestions({ started: inPlay.length > 0 })} source="home_picks" /></div>
-      )}
-
-      {(season || recent) ? (
-        <Link to={insights} className={h.recordLine}>
-          {recent && <span><b>{recent}</b> last 9 days</span>}
-          {picked && <span><b>{picked}</b> recommended</span>}
-          {season && <span><b>{season}</b> season</span>}
-        </Link>
-      ) : card !== null && recommended.length > 0 && inPlay.length === 0 ? (
+      {!record && card !== null && recommended.length > 0 && inPlay.length === 0 && (
         <p className={h.fine}>
           No results yet. Each pick is locked at its line, price and book, then graded against the final score and the closing line.
         </p>
-      ) : null}
+      )}
     </section>
   );
 }
