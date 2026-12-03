@@ -8,32 +8,11 @@
  * Sent by api/_lib/emailJourney.js (cron: /api/cron/email/journey).
  */
 import { EmailShell } from '../EmailShell.js';
-import { COLOR, FONT, SITE, esc, tagged, button, mascotFor } from '../kit.js';
-import { followPrompt, followPromptText, proBand, proBandText, nflLogo, FOLLOW_SUGGESTIONS } from '../blocks.js';
+import { COLOR, FONT, SITE, esc, tagged, button } from '../kit.js';
+import { followPrompt, followPromptText, proBand, proBandText, nflLogo, FOLLOW_SUGGESTIONS, row, para as p, fine, inkHero as hero } from '../blocks.js';
 import { NFL_TEAMS } from '../../sports/nfl/teams.js';
 
 const BY_SLUG = new Map(NFL_TEAMS.map((t) => [t.slug, t]));
-const row = (inner, pad = '0 24px 12px') => `
-<tr><td style="padding:${pad};font-family:${FONT};" class="section-td">${inner}</td></tr>`;
-const p = (text, { color = COLOR.ink2, size = 15 } = {}) => row(`<p style="margin:0;font-size:${size}px;line-height:${size + 7}px;color:${color};font-family:${FONT};">${text}</p>`);
-const fine = (text) => row(`<p style="margin:0;font-size:12px;line-height:18px;color:${COLOR.ink3};font-family:${FONT};">${text}</p>`, '6px 24px 8px');
-
-function hero({ kicker, title, dek, sport = 'nfl' }) {
-  return `
-<tr>
-  <td bgcolor="${COLOR.ink}" style="background-color:${COLOR.ink};padding:22px 24px 24px;" class="hero-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
-      <td valign="top" style="font-family:${FONT};">
-        <p style="margin:0;font-size:13px;font-weight:600;color:${COLOR.onInkMeta};font-family:${FONT};">${esc(kicker)}</p>
-        <h1 class="hero-h1" style="margin:8px 0 0;font-size:26px;line-height:30px;font-weight:800;letter-spacing:-0.025em;color:#ffffff;font-family:${FONT};">${esc(title)}</h1>
-        ${dek ? `<p style="margin:10px 0 0;font-size:15px;line-height:22px;color:${COLOR.onInkDim};font-family:${FONT};">${esc(dek)}</p>` : ''}
-      </td>
-      <td valign="top" align="right" width="68" style="width:68px;"><img src="${mascotFor(sport)}" alt="" width="58" style="display:block;width:58px;height:auto;border:0;margin-left:10px;" /></td>
-    </tr></table>
-  </td>
-</tr>`;
-}
-
 /* ── Confirm reminder ────────────────────────────────────────────────────── */
 
 export const confirmReminder = {

@@ -61,6 +61,13 @@ describe('current config (November 2026)', () => {
     expect(getSeasonGate('mlb_picks')?.reason).toBe('mlb_season_completed');
   });
 
+  it('sends a resumed email type while the rest of the sport stays paused', () => {
+    const some = ws({ cbb: { shortLabel: 'NCAAM', seasonState: 'active', emails: { paused: true, resumed: ['ncaam_team_digest'] } } });
+    expect(getSeasonGate('ncaam_team_digest', some)).toBeNull();
+    expect(getSeasonGate('ncaam_picks', some)).toMatchObject({ reason: 'ncaam_emails_paused' });
+    expect(getSeasonGate('ncaam_team_digest')).toBeNull();
+  });
+
   it('keeps NCAAM emails paused until they are switched back on', () => {
     expect(getSeasonGate('ncaam_briefing')?.reason).toBe('ncaam_emails_paused');
   });

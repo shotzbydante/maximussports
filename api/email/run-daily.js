@@ -39,7 +39,7 @@ import { getAtsLeadersPipeline } from '../home/atsPipeline.js';
 import { getJson } from '../_globalCache.js';
 import { getSubject as getDailySubject, renderHTML as renderDailyHTML, renderText as renderDailyText } from '../../src/emails/templates/dailyBriefing.js';
 import { isTournamentWeek, isPreTournament } from '../../src/emails/tournamentWindow.js';
-import { getSubject as getPinnedSubject, renderHTML as renderPinnedHTML, renderText as renderPinnedText } from '../../src/emails/templates/pinnedTeamsAlerts.js';
+import { getSubject as getPinnedSubject, renderHTML as renderPinnedHTML, renderText as renderPinnedText, hasTeamDigestContent } from '../../src/emails/templates/pinnedTeamsAlerts.js';
 import { getSubject as getOddsSubject, renderHTML as renderOddsHTML, renderText as renderOddsText } from '../../src/emails/templates/oddsIntel.js';
 import { getSubject as getNewsSubject, renderHTML as renderNewsHTML, renderText as renderNewsText } from '../../src/emails/templates/breakingNews.js';
 import { getSubject as getDigestSubject, renderHTML as renderDigestHTML, renderText as renderDigestText } from '../../src/emails/templates/teamDigest.js';
@@ -730,6 +730,7 @@ export default async function handler(req, res) {
       } else {
         emailData = {
           displayName,
+          isPro: profile?.plan_tier === 'pro' && ['active', 'trialing'].includes(profile?.subscription_status),
           scoresToday,
           rankingsTop25,
           atsLeaders,
@@ -780,6 +781,8 @@ export default async function handler(req, res) {
             text    = renderDailyText(emailData);
             break;
           case 'pinned':
+            // Sent only on a day one of the reader's college teams plays.
+            if (!hasTeamDigestContent(emailData)) { skipCounts.no_content++; continue; }
             subject = getPinnedSubject(emailData);
             html    = renderPinnedHTML(emailData);
             text    = renderPinnedText(emailData);

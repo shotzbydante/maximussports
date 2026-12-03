@@ -151,6 +151,8 @@ export function isSportSeasonCompleted(sport, workspaces = WORKSPACES) {
  *     no slate, no picks and no daily narrative to send.
  *   - `<sport>_emails_paused` — the season is live but the workspace has
  *     `emails.paused` set (sends are held until someone turns them back on).
+ *     An email type listed in `emails.resumed` is sent anyway, so a sport's
+ *     emails can come back one at a time.
  *
  * @returns {{ reason: string, message: string } | null} null when the run should proceed
  */
@@ -167,7 +169,7 @@ export function getSeasonGate(type, workspaces = WORKSPACES) {
       message: `${label} season is complete. ${label} email sends are suspended until next season.`,
     };
   }
-  if (ws.emails?.paused) {
+  if (ws.emails?.paused && !(ws.emails.resumed || []).includes(type)) {
     return {
       reason: `${config.sport}_emails_paused`,
       message: `${label} email sends are paused in the workspace config (emails.paused).`,

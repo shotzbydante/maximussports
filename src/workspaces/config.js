@@ -67,7 +67,7 @@ export const SeasonState = /** @type {const} */ ({
  * @property {Object} [championship]   - result of the most recently completed season
  * @property {Object} [recap]          - recap copy + facts for that season
  * @property {Object} [nextSeason]     - first game of the next season (countdown target)
- * @property {{ paused?: boolean }} [emails] - hold this sport's own emails while in season
+ * @property {{ paused?: boolean, resumed?: string[] }} [emails] - hold this sport's own emails while in season; `resumed` lists email types sent anyway
  */
 
 /** @type {Record<WorkspaceIdType, WorkspaceConfig>} */
@@ -135,12 +135,13 @@ export const WORKSPACES = {
     // + `recap`, add `nextSeason`) once that game is final.
     seasonState: SeasonState.ACTIVE,
     /**
-     * NCAAM emails (briefing, team digest, picks) were suspended for the
-     * 2026 offseason and have not been sent this season. They stay paused
-     * until someone has checked a test send against this season's data;
-     * remove this flag to resume the daily sends.
+     * NCAAM emails were suspended for the 2026 offseason. They come back one
+     * at a time: the team digest (rebuilt, and sent only on a day a followed
+     * team plays) is on; the briefing and picks stay paused until each has
+     * been rebuilt and checked against this season's data. Add a type to
+     * `resumed` to turn it on, or drop `paused` to turn them all on.
      */
-    emails: { paused: true },
+    emails: { paused: true, resumed: ['ncaam_team_digest'] },
     /** Most recently completed season — drives the Home champion card */
     championship: {
       year: 2026,

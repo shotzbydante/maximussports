@@ -10,6 +10,7 @@
  * This replaced the old ESPN numeric-ID CDN which served stale logos.
  */
 
+import { EMAIL_NAMES } from '../kit.js';
 import {
   MlbEmailShell, mlbHeroBlock, mlbDividerRow,
   normalizeSpacing, stripInlineEmoji, mlbTeamLogoImg,
@@ -18,7 +19,7 @@ import {
 import { mlbPicksSubject } from '../helpers/subjectGenerator.js';
 
 const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const RED = '#c41e3a';
+const RED = '#1668e3';
 const NAVY = '#0f2440';
 const BODY = '#1f2937';
 const MUTED = '#9ca3af';
@@ -400,7 +401,7 @@ ${mlbDividerRow()}
 
 ${renderPartnerModule()}`;
 
-  return MlbEmailShell({
+  return MlbEmailShell({ campaign: 'mlb_picks', unsubscribeUrl: data.unsubscribeUrl || '', emailName: EMAIL_NAMES.mlb_picks,
     content,
     previewText: totalPicks > 0
       ? `\u{1F9E0}\u26BE ${totalPicks} Maximus Model picks across ${parts.length} categories`

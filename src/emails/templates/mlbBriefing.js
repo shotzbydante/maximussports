@@ -6,6 +6,7 @@
  * Content: MLB-only from /api/mlb/* endpoints.
  */
 
+import { EMAIL_NAMES } from '../kit.js';
 import {
   MlbEmailShell, mlbHeroBlock, mlbSectionHeader, mlbBulletSection,
   mlbDividerRow, cleanNarrativeText, narrativeToBullets,
@@ -96,7 +97,7 @@ ${mlbSectionHeader('\u{1F525}', 'AROUND THE LEAGUE')}
         <td style="font-size:14px;font-weight:600;line-height:20px;color:#111827;font-family:${FONT};">
           ${g.awayTeam || 'Away'} <span style="color:#9ca3af;font-weight:400;">@</span> ${g.homeTeam || 'Home'}
         </td>
-        <td align="right" style="font-size:14px;font-weight:700;line-height:20px;color:#c41e3a;font-family:${FONT};white-space:nowrap;">
+        <td align="right" style="font-size:14px;font-weight:700;line-height:20px;color:#1668e3;font-family:${FONT};white-space:nowrap;">
           ${score}
         </td>
       </tr>
@@ -112,13 +113,13 @@ ${mlbSectionHeader('\u{1F525}', 'AROUND THE LEAGUE')}
            style="border:1px solid #e5e7eb;border-radius:8px;border-collapse:collapse;overflow:hidden;">
       <tr>
         <td style="padding:10px 14px;background-color:#f9fafb;border-bottom:1px solid #e5e7eb;">
-          <span style="font-size:11px;font-weight:700;line-height:14px;color:#c41e3a;letter-spacing:0.06em;text-transform:uppercase;font-family:${FONT};">FINAL SCORES</span>
+          <span style="font-size:11px;font-weight:700;line-height:14px;color:#1668e3;letter-spacing:0.06em;text-transform:uppercase;font-family:${FONT};">FINAL SCORES</span>
         </td>
       </tr>
       ${scoreCards}
     </table>
     <div style="margin-top:10px;">
-      <a href="https://maximussports.ai/mlb" style="font-size:13px;line-height:18px;color:#c41e3a;text-decoration:none;font-weight:600;font-family:${FONT};">Full scoreboard &rarr;</a>
+      <a href="https://maximussports.ai/mlb" style="font-size:13px;line-height:18px;color:#1668e3;text-decoration:none;font-weight:600;font-family:${FONT};">Full scoreboard &rarr;</a>
     </div>
   </td>
 </tr>`;
@@ -163,7 +164,7 @@ ${mlbSectionHeader('\u{26A1}', 'DIAMOND DISPATCH')}
 <tr>
   <td style="padding:0 28px 16px;" class="section-td">
     ${linksHtml}
-    <p style="margin:4px 0 0;"><a href="https://maximussports.ai/mlb/news" style="font-size:13px;line-height:18px;color:#c41e3a;text-decoration:none;font-weight:600;font-family:${FONT};">All MLB news &rarr;</a></p>
+    <p style="margin:4px 0 0;"><a href="https://maximussports.ai/mlb/news" style="font-size:13px;line-height:18px;color:#1668e3;text-decoration:none;font-weight:600;font-family:${FONT};">All MLB news &rarr;</a></p>
   </td>
 </tr>`;
   }
@@ -191,7 +192,7 @@ ${pennantRace}
 ${sleepersSection}
 ${diamondDispatch}`;
 
-  return MlbEmailShell({
+  return MlbEmailShell({ campaign: 'mlb_briefing', unsubscribeUrl: data.unsubscribeUrl || '', emailName: EMAIL_NAMES.mlb_briefing,
     content,
     previewText: headlines.length > 0
       ? `\u26BE ${stripInlineEmoji(headlines[0].title || 'Today\u2019s MLB Daily Briefing.')}`
