@@ -281,3 +281,25 @@ Sources on the MAX HEAT 5 page: `max_heat_top` (under the logo), `max_heat_pick`
 Sources across the NFL section: `game_page` (top of a game page, questions change with `game_status`), `game_matchup` (under the roster comparison), `picks_top` (top of the picks board), `pick_card` (on each recommended pick, with `market` and `rank`), `home_picks`, `home_brief` and `home_games` (NFL home), `team_page` (with `team`), `record_page`. The questions live in `src/components/ask/askPrompts.js`.
 
 The sign-up wall (`GatedContent`) offers chat as a second way forward on NFL pages: `ask_opened` with `source: signup_wall`. Its heading, button and question come from `src/components/common/wallCopy.js`. To judge the wall, compare `signup_wall_viewed` with `email_capture_submitted` where `placement = gate_wall`.
+
+## Following teams (Dec 2026)
+
+Every follow goes through `useFollowTeam`, so these carry the same properties on every surface.
+
+| Event | When | Properties |
+|---|---|---|
+| `team_pin_added` | A follow was saved | `sport`, `team_slug`, `surface`, `plan_tier`, `team_count_after`, `after_sign_in` |
+| `team_pin_removed` | An unfollow was saved | `sport`, `team_slug`, `surface`, `plan_tier`, `team_count_after` |
+| `team_pin_attempt_blocked` | The free limit stopped a follow, in the browser or on the server | `sport`, `team_slug`, `surface`, `reason`, `team_count` |
+| `team_follow_guest_tap` | A signed-out visitor tapped Follow and was sent to sign-up | `sport`, `team_slug`, `surface` |
+| `team_follow_guest_tap_converted` | Sign-up finished with tapped teams preselected | `teams_tapped`, `teams_kept` |
+| `team_picker_opened` | A sport's team picker opened | `sport`, `surface` |
+| `ask_follow_shown` | Ask Maximus put a Follow button under an answer | `sport`, `team_slug`, `signed_in`, `first_team` |
+
+`surface` values: `nfl_home`, `nfl_team_detail`, `nfl_teams`, `nfl_game`, `nba_home`, `nba_team_detail`, `nba_teams`, `team_intel` (college team page), `settings`, `onboarding`, `ask`.
+
+A follow made from chat is `team_pin_added` with `surface = ask`. The server event `ask_answered` carries `follow_offered` (`nfl:chiefs` or null) and `follows` (how many teams the account follows).
+
+Person properties: `favorite_teams`, `favorite_nfl_teams`, `favorite_nba_teams`, `favorite_mlb_teams`, `favorite_ncaam_teams`, `team_count` and one count per sport.
+
+`user_teams.team_slug` stores NBA teams as `nba:<code>` because NBA codes collide with MLB's. See `src/utils/followSlugs.js`.

@@ -316,6 +316,7 @@ function scoreText(c) {
 /** One card as one line of plain text. */
 export function cardLine(card) {
   if (!card) return '';
+  if (card.type === 'follow') return `The page offered a Follow button for the ${card.name}.`;
   if (card.type === 'pick') {
     const price = [fmtOdds(card.price), card.book ? `at ${card.book}` : ''].filter(Boolean).join(' ');
     const state = card.standing

@@ -6,7 +6,7 @@
  * as stored; the only thing worked out on the client is how old it is.
  */
 
-import { memo, useState } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import NflLogo from '../nfl/NflLogo';
 import { fmtLine, fmtOdds, kickoffShort, stampShort } from '../nfl/home/format';
@@ -14,6 +14,7 @@ import { startProCheckout, PRO_PRICE_TEXT } from '../../features/account/upgrade
 import { PLAN_LIMITS } from '../../lib/entitlements';
 import { track } from '../../analytics/index';
 import AskEmailGate from './AskEmailGate';
+import useFollowTeam from '../../hooks/useFollowTeam';
 import a from './ask.module.css';
 
 const MARKET = { runline: 'Spread', moneyline: 'Moneyline', total: 'Over/under' };
@@ -372,6 +373,53 @@ const UpgradeCard = memo(function UpgradeCard({ card, userId, placement = 'ask_p
   );
 });
 
+/**
+ * Follow a team from chat. The server sends this under an answer about one
+ * team the visitor does not follow. A signed-out tap goes to sign-up with the
+ * team kept; a free account at its limit is shown the way to Pro.
+ */
+const FollowCard = memo(function FollowCard({ card, last }) {
+  const { isFollowing, follow, busy, notice, signedIn } = useFollowTeam(card.sport, 'ask');
+  const on = isFollowing(card.slug);
+  const team = card.sport === 'ncaam' ? card.name : `the ${card.name}`;
+  useEffect(() => {
+    if (last) track('ask_follow_shown', { sport: card.sport, team_slug: card.slug, signed_in: signedIn, first_team: card.first === true });
+    // Once per card, when it is first the newest answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id]);
+  // An old offer would ask again; a team they went on to follow keeps its confirmation.
+  if (!last && !on) return null;
+  if (on) {
+    return (
+      <article className={`${a.card} ${a.follow}`}>
+        <p className={a.proText}>
+          <b>Following {team}</b>
+          <span>They are on your home page now. <Link to="/">See your teams</Link></span>
+        </p>
+      </article>
+    );
+  }
+  return (
+    <article className={`${a.card} ${a.follow}`}>
+      <p className={a.proText}>
+        <b>Follow {team}</b>
+        <span>
+          {card.first ? 'Pick your team and Maximus keeps it on your home page: ' : 'Keep them on your home page: '}
+          next game, the line and the pick, without asking.{signedIn ? '' : ' Free with an account.'}
+        </span>
+      </p>
+      {notice && (
+        <p className={a.gateError} role="status">
+          {notice.message}{notice.kind === 'limit' && <> <Link to="/settings">Upgrade to Pro</Link></>}
+        </p>
+      )}
+      <button type="button" className={a.followBtn} onClick={() => follow(card.slug)} disabled={busy}>
+        {busy ? 'Saving…' : `Follow ${team}`}
+      </button>
+    </article>
+  );
+});
+
 /** Follow-up suggestions. Tapping one sends it as an ordinary message. */
 export function Chips({ items = [], onAsk, disabled, source = 'followup' }) {
   if (!items.length) return null;
@@ -406,6 +454,7 @@ export default function AskCards({ cards = [], now, onAsk, onOpen, disabled, las
             if (card.type === 'news') return <NewsCard key={card.id} card={card} />;
             // The offers belong to the newest answer only: an old one would ask again for what was already given.
             if (card.type === 'locked') return last ? <LockedCard key={card.id} card={card} guestPass={guestPass} /> : null;
+            if (card.type === 'follow') return <FollowCard key={card.id} card={card} last={last} />;
             if (card.type === 'upgrade') return last ? <UpgradeCard key={card.id} card={card} userId={userId} /> : null;
             return null;
           })}
