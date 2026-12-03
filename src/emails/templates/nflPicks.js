@@ -154,21 +154,27 @@ function teamRow(t) {
 
 export function renderHTML(data = {}) {
   const c = nflPicksContent(data);
-  const { displayName, userId } = data;
+  const { userId } = data;
   const wk = c.week ? `NFL Week ${c.week}` : 'NFL';
 
+  // A light hero: Gmail's dark mode flips a dark panel to a light one and
+  // leaves it stranded in a dark email, so the hero is drawn light and turns
+  // dark with the rest of the page.
+  const dek = c.picks.length > 0
+    ? `${plural(c.games, 'game')} left this week. Each pick is locked at the price shown and graded in public.`
+    : `${plural(c.games, 'game')} left this week, and no sportsbook is paying more than the fair price on any of them. So we pass. New picks post in the app as lines move.`;
   const hero = `
 <tr>
-  <td bgcolor="${NAVY}" style="background-color:${NAVY};padding:24px 24px 22px;" class="hero-td">
+  <td style="padding:22px 24px 18px;border-bottom:1px solid ${COLOR.hair};" class="hero-td">
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
       <tr>
         <td valign="middle" style="font-family:${F};">
-          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:${COLOR.onInkMeta};letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">${wk} &middot; Maximus&rsquo;s picks</p>
-          <h1 class="hero-h1" style="margin:0;font-size:28px;font-weight:800;color:#ffffff;line-height:1.15;letter-spacing:-0.02em;font-family:${F};">${esc(headline(c))}</h1>
-          <p style="margin:10px 0 0;font-size:14px;color:${COLOR.onInkDim};line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, here` : 'Here'} is the board for the ${plural(c.games, 'game')} still to play. Every pick is locked at the price shown and graded in public.</p>
+          <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:${COLOR.blue};font-family:${F};">${wk} picks</p>
+          <h1 class="hero-h1" style="margin:0;font-size:27px;font-weight:800;color:${TEXT};line-height:1.15;letter-spacing:-0.02em;font-family:${F};">${esc(headline(c))}</h1>
+          <p style="margin:8px 0 0;font-size:15px;color:${BODY};line-height:22px;font-family:${F};">${esc(dek)}</p>
         </td>
-        <td width="92" valign="middle" align="right" style="width:92px;padding-left:10px;">
-          <img src="${SITE}/mascot.png" alt="" width="84" height="84" style="display:block;width:84px;height:84px;border:0;" />
+        <td width="76" valign="middle" align="right" style="width:76px;padding-left:10px;">
+          <img src="${SITE}/mascot.png" alt="" width="68" height="68" style="display:block;width:68px;height:68px;border:0;" />
         </td>
       </tr>
     </table>
@@ -177,12 +183,7 @@ export function renderHTML(data = {}) {
 
   const picksBlock = c.picks.length > 0
     ? `${sectionTitle('Recommended', c.picks.length === 1 ? 'The pick' : 'The picks')}${c.picks.map(pickCard).join('')}`
-    : `
-<tr>
-  <td style="padding:20px 24px 4px;" class="section-td">
-    <p style="margin:0;font-size:14px;color:${BODY};line-height:21px;font-family:${F};"><span style="font-weight:700;color:${TEXT};">Nothing is recommended right now.</span> A pick needs a sportsbook paying more than the fair price, and none does for the games left. Passing is part of the model. New picks post in the app as lines move.</p>
-  </td>
-</tr>`;
+    : '';
 
   // Readers who are not Pro: what the alert is, shown with this email's own picks.
   const moved = c.picks.filter((p) => p.moveText).length;
@@ -216,7 +217,7 @@ export function renderHTML(data = {}) {
     ? `${sectionTitle('Leans, not recommended bets', 'The rest of the board')}
 <tr>
   <td style="padding:0 24px 12px;" class="section-td">
-    <p style="margin:0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">A lean is the side the ratings prefer where no price beats fair. It is saved and graded like a pick, and never recommended.</p>
+    <p style="margin:0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">A lean is the side our ratings prefer when no price beats fair. It is graded like a pick and never recommended.</p>
   </td>
 </tr>${c.leans.map(leanCard).join('')}`
     : '';
@@ -224,7 +225,7 @@ export function renderHTML(data = {}) {
   const close = `
 <tr>
   <td style="padding:18px 24px 6px;" class="section-td">
-    <p style="margin:0;font-size:13px;color:${BODY};line-height:20px;font-family:${F};">See every game four ways on <a href="${PICKS_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the full board</a>, and every past pick, price and result on <a href="${RECORD_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the public record</a>.</p>
+    <p style="margin:0;font-size:13px;color:${BODY};line-height:20px;font-family:${F};">Every game is on <a href="${PICKS_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the full board</a>, and every past pick is on <a href="${RECORD_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the public record</a>.</p>
     <p style="margin:12px 0 0;font-size:11px;color:${DIM};line-height:17px;font-family:${F};">21+. For entertainment only. Lines move: check the price before you bet. Gambling problem? Call 1-800-GAMBLER.</p>
   </td>
 </tr>`;

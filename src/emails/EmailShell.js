@@ -106,18 +106,14 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
              class="email-container"
              style="max-width:560px;width:100%;background-color:${BG_BODY};border-radius:8px;border:1px solid ${BORDER};border-collapse:collapse;">
 
-        <!-- HEADER: clean brand bar -->
+        <!-- HEADER: the logo on a white plate. The plate is also painted as a
+             background image, which Gmail's dark mode leaves alone, so the navy
+             logo keeps a light surface under it in every inbox. -->
         <tr>
-          <td style="padding:18px 24px 16px;border-bottom:2px solid ${BRAND};" class="shell-header-td">
-            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
-              <tr>
-                <td valign="middle">
-                  <a href="${homeUrl}" style="text-decoration:none;"><img src="https://maximussports.ai/brand/logo-navy.png" alt="MAXIMUS SPORTS" width="124" height="60" class="shell-wordmark" style="display:block;width:124px;height:auto;border:0;outline:none;font-size:16px;font-weight:800;color:${BRAND};letter-spacing:0.06em;font-family:'DM Sans',Arial,Helvetica,sans-serif;" /></a>
-                </td>
-                <td align="right" valign="middle">
-                  <a href="${homeUrl}" style="font-size:12px;color:${TEXT_MUTED};text-decoration:none;font-family:'DM Sans',Arial,Helvetica,sans-serif;">maximussports.ai</a>
-                </td>
-              </tr>
+          <td bgcolor="#ffffff" style="padding:18px 24px 16px;border-bottom:2px solid ${BRAND};background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);" class="shell-header-td">
+            <a href="${homeUrl}" style="text-decoration:none;"><img src="https://maximussports.ai/brand/logo-navy.png" alt="MAXIMUS SPORTS" width="124" height="60" class="shell-wordmark" style="display:block;width:124px;height:auto;border:0;outline:none;font-size:16px;font-weight:800;color:${BRAND};letter-spacing:0.06em;font-family:'DM Sans',Arial,Helvetica,sans-serif;" /></a>
+          </td>
+        </tr>
             </table>
           </td>
         </tr>
@@ -165,7 +161,6 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
             <p style="margin:0;font-size:11px;color:${TEXT_MUTED};text-align:center;font-family:'DM Sans',Arial,Helvetica,sans-serif;">
               &copy; ${year} Maximus Sports
             </p>
-            <img src="https://maximussports.ai/brand/watermark-navy.png" alt="" width="96" height="45" style="display:block;width:96px;height:auto;margin:12px auto 0;border:0;outline:none;" />
           </td>
         </tr>
 
