@@ -29,6 +29,7 @@
 
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { sendEmailThrottled } from '../_lib/sendEmail.js';
+import { splitFollows, buildFollowedNflTeams, teamsForReader } from '../_lib/emailTeams.js';
 import { unsubscribeUrl as buildUnsubscribeUrl, unsubscribeHeaders } from '../_lib/unsubscribe.js';
 import { getUserDisplayName } from '../_lib/personalization.js';
 import { DEFAULT_EMAIL_PREFS, resolvePreferences } from '../_lib/emailDefaults.js';
@@ -640,6 +641,24 @@ export default async function handler(req, res) {
     const userIds = toSend.map(u => u.id);
     const userTeamsMap = await fetchUserTeamsBatch(sb, userIds);
 
+    // ── 8b. Followed-team cards for the emails that show them: built once
+    // for every NFL team any recipient follows. A signed-in account sees
+    // every call on the site, so the cards are built at the free tier.
+    let followedNflTeams = new Map();
+    if (tplType === 'globalBriefing' || tplType === 'nflPicks') {
+      const followed = userIds.flatMap((id) => splitFollows(getPinnedTeamSlugs(userTeamsMap[id] || [])).nfl);
+      if (followed.length > 0) {
+        try {
+          const { getConnector } = await import('../_lib/ask/connector.js');
+          const { limitsFor, TIERS } = await import('../_lib/ask/policy.js');
+          followedNflTeams = await buildFollowedNflTeams(followed, { connector: getConnector('nfl'), limits: limitsFor(TIERS.FREE) });
+        } catch (err) {
+          console.warn(`[run-daily] followed-team cards unavailable: ${err.message}`);
+        }
+      }
+      console.log(`[run-daily] followed-team cards: ${followedNflTeams.size} built for ${new Set(followed).size} followed NFL teams`);
+    }
+
     // ── 9. Send emails (throttled to respect Resend rate limits)
     let sent = 0;
     let failed = 0;
@@ -738,6 +757,9 @@ export default async function handler(req, res) {
       // One-tap unsubscribe for this account and this email, in the footer and the mail headers.
       const unsubUrl = buildUnsubscribeUrl(userId, prefKey);
       emailData.unsubscribeUrl = unsubUrl;
+      if (tplType === 'globalBriefing' || tplType === 'nflPicks') {
+        Object.assign(emailData, teamsForReader(pinnedSlugs, followedNflTeams));
+      }
 
       let subject, html, text;
       try {

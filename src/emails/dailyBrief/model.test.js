@@ -30,8 +30,8 @@ describe('the Daily Brief, Monday 23 November 2026', () => {
 
   it('puts the NBA second', () => {
     const html = renderHTML({ dailyBrief: brief });
-    expect(html.indexOf('>NFL<')).toBeGreaterThan(-1);
-    expect(html.indexOf('>NBA<')).toBeGreaterThan(html.indexOf('>NFL<'));
+    expect(html.indexOf('Tonight in the NFL')).toBeGreaterThan(-1);
+    expect(html.indexOf('>NBA<')).toBeGreaterThan(html.indexOf('Tonight in the NFL'));
     expect(brief.nba.tonight.pickCount).toBe(5);
   });
 

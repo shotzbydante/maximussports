@@ -8,12 +8,13 @@
  */
 
 import { EmailShell } from '../EmailShell.js';
+import { COLOR, FONT as KIT_FONT } from '../kit.js';
 import { launchPicks, pickCard, sectionTitle } from './nflLaunch.js';
 
-const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const NAVY = '#0f2440';
-const BODY = '#4b5563';
-const DIM = '#8a94a6';
+const F = KIT_FONT;
+const NAVY = COLOR.ink;
+const BODY = COLOR.ink2;
+const DIM = COLOR.ink3;
 const SITE = 'https://maximussports.ai';
 const UTM = 'utm_source=email&utm_medium=email&utm_campaign=nfl_pick_alert';
 const PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
@@ -45,9 +46,9 @@ export function renderHTML({ picks = [], displayName, userId, now, unsubscribeUr
   const hero = `
 <tr>
   <td bgcolor="${NAVY}" style="background-color:${NAVY};padding:22px 24px 20px;" class="hero-td">
-    <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:#7fb2e5;letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">Pick alert &middot; Pro</p>
+    <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:${COLOR.onInkMeta};letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">Pick alert &middot; Pro</p>
     <h1 class="hero-h1" style="margin:0;font-size:26px;font-weight:800;color:#ffffff;line-height:1.15;letter-spacing:-0.02em;font-family:${F};">${many ? `${list.length} picks just locked.` : 'A pick just locked.'}</h1>
-    <p style="margin:10px 0 0;font-size:14px;color:#d6e2f0;line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, this` : 'This'} is the price Maximus took. Lines move, so check it is still there before you bet.</p>
+    <p style="margin:10px 0 0;font-size:14px;color:${COLOR.onInkDim};line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, this` : 'This'} is the price Maximus took. Lines move, so check it is still there before you bet.</p>
   </td>
 </tr>`;
   const close = `

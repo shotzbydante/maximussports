@@ -143,6 +143,17 @@ export default async function handler(req, res) {
 
       emailData = buildEmailData(type, assembled, { displayName, pinnedTeams, pinnedSlugs });
 
+      // Followed-team cards, as the scheduled run builds them.
+      if (type === 'global_briefing' || type === 'nfl_picks') {
+        try {
+          const { splitFollows, buildFollowedNflTeams, teamsForReader } = await import('../_lib/emailTeams.js');
+          const { getConnector } = await import('../_lib/ask/connector.js');
+          const { limitsFor, TIERS } = await import('../_lib/ask/policy.js');
+          const cards = await buildFollowedNflTeams(splitFollows(pinnedSlugs).nfl, { connector: getConnector('nfl'), limits: limitsFor(TIERS.FREE) });
+          Object.assign(emailData, teamsForReader(pinnedSlugs, cards));
+        } catch (e) { console.warn(`[send-test] followed-team cards failed: ${e.message}`); }
+      }
+
       // Parity digest
       const digest = emailPayloadDigest(type, emailData);
       console.log(`[send-test] ${DEBUG_MARKER} payload digest:`, JSON.stringify(digest));

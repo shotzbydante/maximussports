@@ -9,14 +9,15 @@
  */
 
 import { EmailShell } from '../EmailShell.js';
+import { COLOR, FONT as KIT_FONT, RADIUS } from '../kit.js';
 
-const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const NAVY = '#0f2440';
-const TEXT = '#1a1a2e';
-const BODY = '#4b5563';
-const DIM = '#8a94a6';
-const BORDER = '#e8ecf0';
-const BLUE = '#1668e3';
+const F = KIT_FONT;
+const NAVY = COLOR.ink;
+const TEXT = COLOR.ink;
+const BODY = COLOR.ink2;
+const DIM = COLOR.ink3;
+const BORDER = COLOR.hair;
+const BLUE = COLOR.blue;
 const GREEN = '#16a34a';
 const SITE = 'https://maximussports.ai';
 
@@ -44,7 +45,7 @@ function benefitRow([title, text]) {
   return `
 <tr>
   <td style="padding:0 24px 10px;" class="section-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid ${GREEN};border-radius:8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid ${GREEN};border-radius:${RADIUS.card}px;">
       <tr>
         <td width="34" valign="top" style="padding:14px 0 13px 16px;font-size:16px;line-height:20px;color:${GREEN};font-weight:800;font-family:${F};">&#10003;</td>
         <td valign="top" style="padding:14px 16px 13px 4px;font-family:${F};" class="card-td">
@@ -65,9 +66,9 @@ export function renderHTML({ displayName = '', recoveryUrl, userId = '', placeme
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
       <tr>
         <td valign="middle">
-          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:#7fb2e5;letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">Maximus Pro</p>
+          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:${COLOR.onInkMeta};letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">Maximus Pro</p>
           <h1 class="hero-h1" style="margin:0;font-size:26px;font-weight:800;color:#ffffff;line-height:1.15;letter-spacing:-0.02em;font-family:${F};">Your checkout is still open.</h1>
-          <p style="margin:10px 0 0;font-size:14px;color:#d6e2f0;line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, you` : 'You'} started going Pro and stopped at the payment page. Nothing was charged. Pick up where you left off whenever you like.</p>
+          <p style="margin:10px 0 0;font-size:14px;color:${COLOR.onInkDim};line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, you` : 'You'} started going Pro and stopped at the payment page. Nothing was charged. Pick up where you left off whenever you like.</p>
         </td>
         <td width="92" valign="middle" align="right" style="padding-left:10px;">
           <img src="${SITE}/mascot.png" width="84" alt="Maximus" style="display:block;width:84px;height:auto;border:0;" />
