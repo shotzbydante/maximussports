@@ -7,10 +7,11 @@
  * moved since it was locked, the card says so with that pick's own numbers.
  * Pro accounts see one line confirming alerts are on.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { startProCheckout, PRO_PRICE_TEXT } from '../../../features/account/upgrade';
 import { movedSinceLock } from './pickHelpers';
+import { track } from '../../../analytics/index';
 import h from './home.module.css';
 
 function lockDay(iso) {
@@ -20,6 +21,14 @@ function lockDay(iso) {
 export default function ProAlerts({ isPro, userId, recommended, byGame }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // One event per visit for a free account, so the card's clicks can be read against its views.
+  const seen = useRef(false);
+  const hasMove = !isPro && !!movedSinceLock(recommended, byGame);
+  useEffect(() => {
+    if (isPro || seen.current) return;
+    seen.current = true;
+    track('pro_nudge_shown', { sport: 'nfl', surface: 'nfl_picks_alerts', mode: 'checkout', moved: hasMove });
+  }, [isPro, hasMove]);
 
   if (isPro) {
     return (

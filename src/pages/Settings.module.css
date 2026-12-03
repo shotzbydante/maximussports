@@ -3809,3 +3809,33 @@
   color: #b91c1c;
   text-align: center;
 }
+
+/* Code screen inside an in-app browser: carry on now, confirm later. */
+.skipCode {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border, rgba(11, 27, 51, 0.12));
+  text-align: center;
+}
+.btnSkipCode {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-primary);
+  background: transparent;
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btnSkipCode:hover:not(:disabled) { background: rgba(22, 104, 227, 0.06); }
+.btnSkipCode:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.btnSkipCode:disabled { opacity: 0.5; cursor: not-allowed; }
+.skipCodeNote {
+  margin: var(--space-xs) 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary, #4b5563);
+}

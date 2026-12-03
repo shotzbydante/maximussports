@@ -6,6 +6,7 @@ import { useUserProfile } from '../../hooks/useUserProfile';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
 import { WorkspaceId } from '../../workspaces/config';
 import { isAdminUser } from '../../config/admin';
+import { track } from '../../analytics/index';
 import HeaderProfileChip from '../profile/HeaderProfileChip';
 import WorkspaceLogo from './WorkspaceLogo';
 import styles from './TopNav.module.css';
@@ -98,7 +99,7 @@ const CheckIcon = () => (
 /**
  * PlanBadge — shows PRO / FREE / ··· depending on plan state.
  */
-function PlanBadge({ tier, isLoading, isSyncing }) {
+function PlanBadge({ tier, isLoading, isSyncing, signedIn = false }) {
   const [loadingExpired, setLoadingExpired] = useState(false);
   const timerRef = useRef(null);
 
@@ -120,6 +121,8 @@ function PlanBadge({ tier, isLoading, isSyncing }) {
     return <span className={styles.badgeSyncing} aria-label="Loading plan">···</span>;
   }
   const resolved = tier ?? 'free';
+  // A signed-in free account gets the Go Pro link beside the profile chip instead (it shows on phones; this cluster does not).
+  if (signedIn && tier === 'free') return null;
   return (
     <span
       className={resolved === 'pro' ? styles.badgePro : styles.badgeFree}
@@ -205,7 +208,7 @@ export default function TopNav() {
         </Link>
         <div className={styles.brandTaglineCluster}>
           <span className={styles.brandTagline}>Maximum Sports. Maximum Intelligence.</span>
-          <PlanBadge tier={planTier} isLoading={isLoading} isSyncing={isSyncing} />
+          <PlanBadge tier={planTier} isLoading={isLoading} isSyncing={isSyncing} signedIn={!!user} />
           {showWorkspaceSwitcher && hasSportContext && (
             <span className={styles.workspaceBadge} aria-label={`Workspace: ${workspace.shortLabel}`}>
               <WorkspaceLogo workspace={workspace} size={14} /> {workspace.shortLabel}
@@ -237,6 +240,16 @@ export default function TopNav() {
           </span>
         ))}
       </nav>
+      {/* A signed-in free account: the way to Pro, on every page of every sport and at every width. */}
+      {user && planTier === 'free' && !isSyncing && (
+        <Link
+          to="/settings?openBilling=1"
+          className={styles.badgeUpgrade}
+          onClick={() => track('upgrade_entry_clicked', { placement: 'header' })}
+        >
+          Go Pro
+        </Link>
+      )}
       {isGuest
         ? <HeaderProfileChip isGuest />
         : profile && <HeaderProfileChip profile={profile} />
