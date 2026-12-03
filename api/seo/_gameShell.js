@@ -206,7 +206,8 @@ const FOOT = [['/', 'Home'], ['/nfl-picks', 'NFL picks this week'], ['/nfl/insig
  */
 export function gameShell({ title, description, path, body, jsonLd = [], index = true }) {
   const url = `${ORIGIN}${path}`;
-  const graph = jsonLd.length ? { '@context': 'https://schema.org', '@graph': jsonLd } : null;
+  const nodes = jsonLd.filter(Boolean);
+  const graph = nodes.length ? { '@context': 'https://schema.org', '@graph': nodes } : null;
   return `<!doctype html>
 <html lang="en">
 <head>
