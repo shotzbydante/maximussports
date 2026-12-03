@@ -1,0 +1,94 @@
+/* The followed-team card. Self-contained: it sits on the NFL home page and on
+   the signed-in home page, which name their colours differently. */
+.card {
+  --ft-ink: var(--color-text, #0b1b33);
+  --ft-ink-2: var(--color-text-secondary, #3b4d68);
+  --ft-ink-3: var(--color-text-muted, #5d6f8a);
+  --ft-hair: rgba(11, 27, 51, 0.1);
+  --ft-hair-soft: rgba(11, 27, 51, 0.06);
+  --ft-wash: rgba(11, 27, 51, 0.04);
+  --ft-up: #0f7a4f;
+  --ft-up-soft: rgba(15, 122, 79, 0.1);
+  --ft-down: #c0392b;
+  --ft-down-soft: rgba(192, 57, 43, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ft-hair);
+  border-radius: 16px;
+  background: var(--color-bg-elevated, #fff);
+  color: var(--ft-ink);
+  font-variant-numeric: tabular-nums;
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.team { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.team:focus-visible, .link:focus-visible, .story:focus-visible, .remove:focus-visible {
+  outline: 2px solid var(--color-primary, #1668e3);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.teamText { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.name { font-weight: 800; font-size: 1rem; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team:hover .name { text-decoration: underline; }
+.sub { font-size: 0.75rem; line-height: 1.4; font-weight: 400; color: var(--ft-ink-3); }
+.remove {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px;
+  border: 0; border-radius: 50%;
+  background: var(--ft-wash); color: var(--ft-ink-2);
+  cursor: pointer;
+}
+.remove:hover { background: rgba(11, 27, 51, 0.1); color: var(--ft-ink); }
+
+.game {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  margin: 0; font-size: 0.875rem; line-height: 1.45; color: var(--ft-ink-2);
+}
+.game b { color: var(--ft-ink); font-weight: 700; }
+.game .live { color: var(--ft-down); }
+.opp { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ft-ink); vertical-align: -0.15em; }
+.link { flex-shrink: 0; font-size: 0.8125rem; font-weight: 600; color: var(--color-primary, #1668e3); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+
+.pick { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--ft-up-soft); }
+.pickKind { font-size: 0.75rem; font-weight: 700; color: var(--ft-up); }
+.pickCall { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 0.8125rem; color: var(--ft-ink-2); }
+.pickCall b { font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.015em; color: var(--ft-ink); }
+.pickWhy {
+  font-size: 0.8125rem; line-height: 1.45; color: var(--ft-ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.locked { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ft-wash); font-size: 0.8125rem; color: var(--ft-ink-2); }
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 12px; border-top: 1px solid var(--ft-hair-soft); }
+.stat, .block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.block { padding-top: 12px; border-top: 1px solid var(--ft-hair-soft); }
+.label { font-size: 0.75rem; font-weight: 600; color: var(--ft-ink-3); }
+.statMain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9375rem; }
+.statMain b { font-weight: 800; }
+.form { display: inline-flex; gap: 3px; }
+.form i {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 5px;
+  font-style: normal; font-size: 0.6875rem; font-weight: 700;
+  background: var(--ft-wash); color: var(--ft-ink-2);
+}
+.form .formW { background: var(--ft-up-soft); color: var(--ft-up); }
+.form .formL { background: var(--ft-down-soft); color: var(--ft-down); }
+
+.edges { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.edges li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.8125rem; line-height: 1.4; color: var(--ft-ink-2); }
+.edges b { flex-shrink: 0; font-size: 0.75rem; font-weight: 700; }
+.edgeUp b { color: var(--ft-up); }
+.edgeDown b { color: var(--ft-down); }
+
+.story { font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--ft-ink); text-decoration: none; }
+.story + .story { margin-top: 4px; }
+.story:hover { text-decoration: underline; }
+
+@media (max-width: 380px) {
+  .stats { grid-template-columns: minmax(0, 1fr); }
+}

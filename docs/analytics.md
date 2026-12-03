@@ -296,10 +296,12 @@ Every follow goes through `useFollowTeam`, so these carry the same properties on
 | `team_picker_opened` | A sport's team picker opened | `sport`, `surface` |
 | `ask_follow_shown` | Ask Maximus put a Follow button under an answer | `sport`, `team_slug`, `signed_in`, `first_team` |
 
-`surface` values: `nfl_home`, `nfl_team_detail`, `nfl_teams`, `nfl_game`, `nba_home`, `nba_team_detail`, `nba_teams`, `team_intel` (college team page), `settings`, `onboarding`, `ask`.
+`surface` values: `member_home` (signed-in home page), `nfl_home`, `nfl_team_detail`, `nfl_teams`, `nfl_game`, `nba_home`, `nba_team_detail`, `nba_teams`, `team_intel` (college team page), `settings`, `onboarding`, `ask`.
 
 A follow made from chat is `team_pin_added` with `surface = ask`. The server event `ask_answered` carries `follow_offered` (`nfl:chiefs` or null) and `follows` (how many teams the account follows).
 
 Person properties: `favorite_teams`, `favorite_nfl_teams`, `favorite_nba_teams`, `favorite_mlb_teams`, `favorite_ncaam_teams`, `team_count` and one count per sport.
+
+The followed-team card (`FollowedTeamCard`, data from `GET /api/nfl/team/hub`) reports headline taps as `outbound_click` with `destination = team_news` and `surface` of the page it is on.
 
 `user_teams.team_slug` stores NBA teams as `nba:<code>` because NBA codes collide with MLB's. See `src/utils/followSlugs.js`.

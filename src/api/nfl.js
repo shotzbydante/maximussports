@@ -133,3 +133,25 @@ export function fetchNflTeamTalent(team) {
 export function fetchNflGameTalent({ away, home }) {
   return getJson(`/api/nfl/talent?away=${encodeURIComponent(away)}&home=${encodeURIComponent(home)}`, TALENT_EMPTY);
 }
+
+const HUB_EMPTY = { teams: [], week: null, asOf: null };
+
+/**
+ * The followed-team cards for these NFL teams: record against the spread, this
+ * week's game and Maximus's call, injuries, unit mismatches and headlines.
+ * The session token decides which calls come back, so this is never cached.
+ */
+export async function fetchNflTeamHub(slugs, token = null) {
+  const teams = [...new Set(slugs || [])].filter(Boolean);
+  if (teams.length === 0) return HUB_EMPTY;
+  try {
+    const res = await fetch(`/api/nfl/team/hub?teams=${encodeURIComponent(teams.join(','))}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) return HUB_EMPTY;
+    const d = await res.json();
+    return { teams: d.teams ?? [], week: d.week ?? null, asOf: d.asOf ?? null };
+  } catch {
+    return HUB_EMPTY;
+  }
+}
