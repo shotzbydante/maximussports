@@ -58,7 +58,7 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
   const subhead = isWelcome
     ? 'Your account is ready. Here is what is inside.'
     : otp ? 'Tap the button, or type the code on the sign-up page.' : 'One tap and your account is ready.';
-  const actionUrl = isWelcome ? `${SITE}/nfl` : url;
+  const actionUrl = isWelcome ? `${SITE}/nfl?utm_source=email&amp;utm_medium=email&amp;utm_campaign=welcome&amp;utm_content=hero_button` : url;
   const actionLabel = isWelcome ? 'See this week&rsquo;s NFL picks' : 'Confirm email';
 
   const content = `
@@ -187,7 +187,8 @@ ${BENEFITS.map((b, i) => benefitRow(b, i === BENEFITS.length - 1)).join('')}
   return EmailShell({
     content,
     previewText,
-    ctaUrl: isWelcome ? SITE : confirmUrl,
+    campaign: isWelcome ? 'welcome' : 'confirm_signup',
+    ctaUrl: isWelcome ? `${SITE}/?utm_source=email&utm_medium=email&utm_campaign=welcome&utm_content=footer_button` : confirmUrl,
     ctaLabel: isWelcome ? 'Open Maximus Sports &rarr;' : 'Confirm email &rarr;',
   });
 }

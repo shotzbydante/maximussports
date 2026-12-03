@@ -29,6 +29,7 @@
 
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { sendEmailThrottled } from '../_lib/sendEmail.js';
+import { unsubscribeUrl as buildUnsubscribeUrl, unsubscribeHeaders } from '../_lib/unsubscribe.js';
 import { getUserDisplayName } from '../_lib/personalization.js';
 import { DEFAULT_EMAIL_PREFS, resolvePreferences } from '../_lib/emailDefaults.js';
 import { dedupeNewsItems } from '../_lib/newsDedupe.js';
@@ -734,6 +735,10 @@ export default async function handler(req, res) {
         console.log(`[run-daily] payload digest (first user):`, JSON.stringify(emailPayloadDigest(type, emailData)));
       }
 
+      // One-tap unsubscribe for this account and this email, in the footer and the mail headers.
+      const unsubUrl = buildUnsubscribeUrl(userId, prefKey);
+      emailData.unsubscribeUrl = unsubUrl;
+
       let subject, html, text;
       try {
         const tpl = TYPE_TO_TEMPLATE[type];
@@ -912,7 +917,7 @@ export default async function handler(req, res) {
         }
 
         console.log(`[run-daily] Sending ${i + 1}/${total} to=${email}`);
-        await sendEmailThrottled({ to: email, subject, html, text });
+        await sendEmailThrottled({ to: email, subject, html, text, headers: unsubscribeHeaders(unsubUrl) });
         if (!ownerTest) await logEmailSend(sb, { userId, email, type, dateKey });
         sent++;
         console.log(`[run-daily] SENT ${i + 1}/${total} type=${type} to=${email}`);

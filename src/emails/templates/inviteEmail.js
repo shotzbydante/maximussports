@@ -205,6 +205,7 @@ ${socialProofBlock}`;
   return EmailShell({
     content,
     previewText: headline,
+    campaign: 'invite',
     ctaUrl: inviteLink,
     ctaLabel: 'Join Maximus Sports &rarr;',
   });

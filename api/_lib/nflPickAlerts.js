@@ -19,6 +19,7 @@ import { getSupabaseAdmin } from './supabaseAdmin.js';
 import { sendEmailThrottled } from './sendEmail.js';
 import { effectivePlanTier } from './entitlements.js';
 import { resolvePreferences } from './emailDefaults.js';
+import { unsubscribeUrl, unsubscribeHeaders } from './unsubscribe.js';
 import { renderHTML, renderText, getSubject, alertPicks } from '../../src/emails/templates/nflPickAlert.js';
 
 /** A pick locked longer ago than this is old news, not an alert. */
@@ -74,8 +75,9 @@ export async function sendNewPickAlerts({ now = new Date(), send = sendEmailThro
       const { data } = await sb.auth.admin.getUserById(profile.id);
       const email = data?.user?.email;
       if (!email) { failed += 1; continue; }
-      const args = { picks, displayName: profile.display_name || '', userId: profile.id, now: now.getTime() };
-      await send({ to: email, subject: getSubject(args), html: renderHTML(args), text: renderText(args) });
+      const unsub = unsubscribeUrl(profile.id, 'nfl_pick_alerts');
+      const args = { picks, displayName: profile.display_name || '', userId: profile.id, now: now.getTime(), unsubscribeUrl: unsub };
+      await send({ to: email, subject: getSubject(args), html: renderHTML(args), text: renderText(args), headers: unsubscribeHeaders(unsub) });
       sent += 1;
       await sb.from('email_send_log').insert({
         digest_type: ALERT_TYPE, user_id: profile.id, email, sent_at: new Date().toISOString(),

@@ -220,7 +220,10 @@ export function renderHTML(data = {}) {
       ? `${c.picks.map((p) => p.pick).join(', ')}. Price, book and reason inside.`
       : `No bet clears the bar yet. ${plural(c.leans.length, 'lean')} on the games left.`,
     userId,
-    ctaUrl: PICKS_URL,
+    campaign: 'nfl_picks',
+    unsubscribeUrl: data.unsubscribeUrl || '',
+    emailName: 'NFL Picks',
+    ctaUrl: `${PICKS_URL}&utm_content=footer_button`,
     ctaLabel: 'Open the NFL board &rarr;',
   });
 }
@@ -251,6 +254,6 @@ export function renderText(data = {}) {
     for (const p of c.leans) out.push(`- ${p.pick}, ${p.matchup}, ${kickoff(p.kickoff)}${p.why ? `. ${p.why}` : ''}`);
     out.push('');
   }
-  out.push(`The full board: ${PICKS_URL}`, `The public record: ${RECORD_URL}`, '', '21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', 'Manage your emails: https://maximussports.ai/settings');
+  out.push(`The full board: ${PICKS_URL}`, `The public record: ${RECORD_URL}`, '', '21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', data.unsubscribeUrl ? `Unsubscribe from NFL Picks: ${data.unsubscribeUrl}` : 'Manage your emails: https://maximussports.ai/settings');
   return out.join('\n');
 }
