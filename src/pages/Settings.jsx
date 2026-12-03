@@ -36,7 +36,8 @@ import { DEFAULT_AVATAR, normalizeAvatar, toAvatarConfig } from '../brand/avatar
 import { VerifiedBadge } from '../components/profile/ProfileAvatar';
 import EmailChoices from '../components/settings/EmailChoices';
 import { SIGNUP_PREFS, toggleOption } from '../features/account/emailOptions';
-import { FOLLOW_SPORTS, teamBySlug, sportOfSlug, splitBySport } from '../utils/teamSports';
+import { FOLLOW_SPORTS, teamBySlug, sportOfSlug, splitBySport, storedSlug } from '../utils/teamSports';
+import { getPendingFollows, clearPendingFollows } from '../utils/pendingFollow';
 import {
   trackOnboardingStarted, trackStepViewed, trackStepSubmitted, trackStepFailed, trackStepSkipped,
   trackSportTabSelected, trackTeamToggled, trackTeamLimitHit, trackEmailChoiceToggled,
@@ -334,7 +335,8 @@ function TeamMark({ team, size = 26 }) {
 function StepTeams({ onNext, initialSelected = [] }) {
   const [query, setQuery]       = useState('');
   const [selected, setSelected] = useState(initialSelected);
-  const [sportTab, setSportTab] = useState(FOLLOW_SPORTS[0].id); // football first
+  // Football first, unless they arrived by tapping Follow on another sport's team.
+  const [sportTab, setSportTab] = useState(() => sportOfSlug(initialSelected[0]) || FOLLOW_SPORTS[0].id);
   const usedSearch = useRef(false);
   const [error, setError]       = useState('');
 
@@ -500,7 +502,7 @@ function StepProfile({ onNext, defaultName = '', userId, primarySport }) {
   });
   // Start the avatar in the sport of the team they picked first.
   const [avatar, setAvatar] = useState({
-    sport: { nfl: 'football', ncaam: 'basketball', mlb: 'baseball' }[primarySport] || DEFAULT_AVATAR.mascotType,
+    sport: { nfl: 'football', nba: 'basketball', ncaam: 'basketball', mlb: 'baseball' }[primarySport] || DEFAULT_AVATAR.mascotType,
     skin: DEFAULT_AVATAR.robotColor,
     uniform: DEFAULT_AVATAR.uniformColor,
     number: '',
@@ -729,14 +731,21 @@ function OnboardingWizard({ user, onSaved, onExit, returnTo }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
+  // Teams tapped before signing up arrive already picked.
+  const [pendingPicks] = useState(() => getPendingFollows()
+    .map((p) => storedSlug(p.sport, p.slug))
+    .filter((slug, i, all) => teamBySlug(slug) && all.indexOf(slug) === i)
+    .slice(0, 3));
+
   const handleTeams = (slugs) => {
     setTeamSlugs(slugs);
     // Write to the unified local store, each team under its own sport
     slugs.forEach(slug => {
       try {
-        const sport = sportOfSlug(slug);
-        if (sport === 'ncaam') addPinnedTeam(slug); // legacy-compatible helper, routes to ncaam
-        else if (sport) addPinnedForSport(sport, slug);
+        const team = teamBySlug(slug);
+        if (!team) return;
+        if (team.sport === 'ncaam') addPinnedTeam(team.local); // legacy-compatible helper, routes to ncaam
+        else addPinnedForSport(team.sport, team.local);
       } catch { /* ignore */ }
     });
     setStep(2); // → Preferences
@@ -808,6 +817,10 @@ function OnboardingWizard({ user, onSaved, onExit, returnTo }) {
       setOnboardingPersonProps({ teamSlugs: validatedSlugs, prefs: savedPrefs, avatar: allData.avatarValue });
       // Home reads this to stop showing the first-visit welcome.
       try { localStorage.setItem('mx_onboarding_completed', 'true'); } catch { /* ignore */ }
+      if (pendingPicks.length > 0) {
+        track('team_follow_guest_tap_converted', { teams_kept: pendingPicks.filter((slug) => validatedSlugs.includes(slug)).length, teams_tapped: pendingPicks.length });
+      }
+      clearPendingFollows();
 
       // Saved. The finish screen is next; the page behind it changes only
       // when the person leaves that screen (onExit).
@@ -824,7 +837,7 @@ function OnboardingWizard({ user, onSaved, onExit, returnTo }) {
     } finally {
       setSaving(false);
     }
-  }, [user, profileData, teamSlugs, onSaved]);
+  }, [user, profileData, teamSlugs, onSaved, pendingPicks]);
 
   if (step === 4) {
     return (
@@ -839,7 +852,7 @@ function OnboardingWizard({ user, onSaved, onExit, returnTo }) {
       {step >= 1 && step <= 3 && <ProgressBar step={step} />}
       {wizardError && <div className={styles.wizardError}>{wizardError}</div>}
       {step === 0 && <StepPassword onNext={() => setStep(1)} onSkip={() => { trackStepSkipped('password'); setStep(1); }} />}
-      {step === 1 && <StepTeams onNext={handleTeams} />}
+      {step === 1 && <StepTeams onNext={handleTeams} initialSelected={pendingPicks} />}
       {step === 2 && <StepPreferences teamSlugs={teamSlugs} onNext={(prefs, prefsInitial) => { setProfileData(prev => ({ ...prev, prefs, prefsInitial })); setStep(3); }} loading={false} />}
       {step === 3 && <StepProfile onNext={(d) => { setProfileData(prev => ({ ...prev, ...d })); handleProfileComplete({ ...profileData, ...d }); }} defaultName={defaultName} userId={user.id} primarySport={sportOfSlug(teamSlugs[0])} />}
       {step === 3 && saving && <p className={styles.savingStatus} role="status">Saving your profile…</p>}
@@ -2359,6 +2372,7 @@ function PremiumProfile({ user, profile, onProfileUpdate, onSignOut, signingOut 
         v2.ncaam = bySport.ncaam;
         v2.mlb = bySport.mlb;
         v2.nfl = bySport.nfl;
+        v2.nba = bySport.nba;
         localStorage.setItem(UNIFIED_KEY, JSON.stringify(v2));
         window.dispatchEvent(new CustomEvent('maximus-pins-updated'));
       } catch { /* quota */ }
@@ -2431,9 +2445,9 @@ function PremiumProfile({ user, profile, onProfileUpdate, onSignOut, signingOut 
       }
       const remainingSlugs = remaining.map(t => t.team_slug);
       // Mirror to localStorage
-      const removedSport = sportOfSlug(slug);
-      if (removedSport === 'ncaam' || !removedSport) removePinnedTeam(slug);
-      else { try { removePinnedForSport(removedSport, slug); } catch { /* ignore */ } }
+      const removed = teamBySlug(slug);
+      if (!removed || removed.sport === 'ncaam') removePinnedTeam(slug);
+      else { try { removePinnedForSport(removed.sport, removed.local); } catch { /* ignore */ } }
       notifyPinnedChanged(remainingSlugs, 'settings');
       // Canonical tracking fires via serverUnpinTeam → useTeamPin → teamPinTracking
     } catch (err) {
@@ -2466,9 +2480,9 @@ function PremiumProfile({ user, profile, onProfileUpdate, onSignOut, signingOut 
     setShowTeamPicker(false);
     // Mirror to localStorage
     try {
-      const addedSport = sportOfSlug(slug);
-      if (addedSport === 'ncaam' || !addedSport) addPinnedTeam(slug);
-      else addPinnedForSport(addedSport, slug);
+      const added = teamBySlug(slug);
+      if (!added || added.sport === 'ncaam') addPinnedTeam(slug);
+      else addPinnedForSport(added.sport, added.local);
     } catch { /* ignore */ }
     // Canonical tracking fires via serverPinTeam → useTeamPin → teamPinTracking
   }

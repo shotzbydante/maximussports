@@ -10,13 +10,17 @@
 
 import { useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { trackTeamPinAdded, trackTeamPinRemoved, trackTeamPinBlocked } from '../analytics/teamPinTracking';
+import { trackTeamPinAdded, trackTeamPinRemoved, trackTeamPinBlocked, resolvePinSport } from '../analytics/teamPinTracking';
+import { storedSlug } from '../utils/followSlugs';
 
 export function useTeamPin() {
   const { session } = useAuth();
   const [isPinning, setIsPinning] = useState(false);
 
-  const callPin = useCallback(async (action, slug, { surface = 'unknown', planTier, allSlugs } = {}) => {
+  const callPin = useCallback(async (action, slug, { surface = 'unknown', sport: saidSport, planTier, allSlugs } = {}) => {
+    // The sport decides the key the server stores: an NBA 'bos' is not MLB's.
+    const sport = resolvePinSport(slug, { sport: saidSport, surface });
+    const key = storedSlug(sport, slug);
     if (!session?.access_token) {
       return { ok: false, error: 'Not signed in', reason: 'auth_required' };
     }
@@ -29,7 +33,7 @@ export function useTeamPin() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ action, slug }),
+        body: JSON.stringify({ action, slug: key }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -37,6 +41,7 @@ export function useTeamPin() {
       if (res.ok && data.ok) {
         if (action === 'add') {
           trackTeamPinAdded(slug, {
+            sport,
             surface,
             planTier,
             teamCountAfter: data.teamCount,
@@ -45,6 +50,7 @@ export function useTeamPin() {
           });
         } else {
           trackTeamPinRemoved(slug, {
+            sport,
             surface,
             planTier,
             teamCountAfter: data.teamCount,
@@ -57,6 +63,7 @@ export function useTeamPin() {
       // Blocked by limit
       if (data.reason) {
         trackTeamPinBlocked(slug, {
+          sport,
           surface,
           reason: data.reason,
           planTier: planTier || 'free',

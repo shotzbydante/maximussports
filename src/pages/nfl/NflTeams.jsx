@@ -4,6 +4,7 @@
  * A second view ranks all 32 by power rating.
  */
 
+import FollowButton from '../../components/follow/FollowButton';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
@@ -32,6 +33,7 @@ function TeamCell({ team, to, rank }) {
         <span className={s.nameFull}>{team.name}</span>
         <span className={s.nameShort}>{team.nickname || team.name}</span>
       </Link>
+      <FollowButton icon sport="nfl" slug={team.slug} name={team.name} surface="nfl_teams" />
     </span>
   );
 }

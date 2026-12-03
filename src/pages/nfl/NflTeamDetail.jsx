@@ -5,8 +5,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { Link, useParams } from 'react-router-dom';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
 import SEOHead from '../../components/seo/SEOHead';
 import NflGameCard from '../../components/nfl/NflGameCard';
@@ -14,10 +13,7 @@ import NflIntelFeed from '../../components/nfl/NflIntelFeed';
 import { TalentSnapshot, WeekTalent, RosterTalent } from '../../components/nfl/NflTalent';
 import useNflTeamTalent from '../../hooks/useNflTeamTalent';
 import t from '../../components/nfl/talent.module.css';
-import usePinnedTeams, { getAllPinnedSlugs } from '../../hooks/usePinnedTeams';
-import { useTeamPin } from '../../hooks/useTeamPin';
-import { usePlan } from '../../hooks/usePlan';
-import { notifyPinnedChanged } from '../../utils/pinnedSync';
+import FollowButton from '../../components/follow/FollowButton';
 import { getNflTeamBySlug } from '../../sports/nfl/teams';
 import NflLogo from '../../components/nfl/NflLogo';
 import { buildNflTeamIntelSummary } from '../../data/nfl/teamIntelSummary';
@@ -30,7 +26,6 @@ import { trackFilterChange } from '../../analytics/sportEvents';
 import AskChips from '../../components/ask/AskChips';
 import { teamQuestions } from '../../components/ask/askPrompts';
 
-const FREE_PIN_LIMIT = 3;
 
 function fmtOdds(v) { return v == null ? '—' : v > 0 ? `+${v}` : `${v}`; }
 function fmtSigned(v) { return v == null ? '—' : v > 0 ? `+${v}` : `${v}`; }
@@ -212,11 +207,6 @@ export default function NflTeamDetail() {
 
 function TeamDetail({ team }) {
   const { buildPath } = useWorkspace();
-  const { user } = useAuth();
-  const { isPro } = usePlan();
-  const navigate = useNavigate();
-  const { isPinned, addTeam, removeTeam } = usePinnedTeams({ sport: 'nfl' });
-  const { pinTeam, unpinTeam, isPinning } = useTeamPin();
 
   const [board, setBoard] = useState(null);
   const [odds, setOdds] = useState(null);
@@ -225,7 +215,6 @@ function TeamDetail({ team }) {
   const [onBye, setOnBye] = useState(false);
   const [schedule, setSchedule] = useState(null);
   const [injuries, setInjuries] = useState(null);
-  const [pinError, setPinError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -248,29 +237,6 @@ function TeamDetail({ team }) {
   );
 
   const talent = useNflTeamTalent(team.slug, game);
-  const pinned = isPinned(team.slug);
-
-  const togglePin = async () => {
-    if (!user) { navigate(`/settings?next=${encodeURIComponent(buildPath(`/teams/${team.slug}`))}`); return; }
-    setPinError(null);
-    if (pinned) {
-      removeTeam(team.slug);
-      await unpinTeam(team.slug, { surface: 'nfl_team_detail' });
-    } else {
-      if (!isPro && getAllPinnedSlugs().length >= FREE_PIN_LIMIT) {
-        setPinError(`Free plans can follow ${FREE_PIN_LIMIT} teams across all sports.`);
-        return;
-      }
-      addTeam(team.slug);
-      const result = await pinTeam(team.slug, { surface: 'nfl_team_detail', allSlugs: getAllPinnedSlugs() });
-      if (!result.ok) {
-        removeTeam(team.slug);
-        setPinError(result.error || 'Could not follow this team.');
-        return;
-      }
-    }
-    notifyPinnedChanged(getAllPinnedSlugs(), 'home');
-  };
 
   const b = board || {};
   const m = model || {};
@@ -298,23 +264,9 @@ function TeamDetail({ team }) {
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            className={`${s.btn} ${pinned ? '' : s.btnPrimary}`}
-            onClick={togglePin}
-            disabled={isPinning}
-            aria-pressed={pinned}
-          >
-            {pinned ? 'Following' : 'Follow team'}
-          </button>
+          <FollowButton sport="nfl" slug={team.slug} name={team.name} surface="nfl_team_detail" />
         </div>
         <div className={s.askRow}><AskChips items={teamQuestions(team)} source="team_page" detail={{ team: team.slug }} /></div>
-        {pinError && (
-          <div className={s.notice}>
-            <span>{pinError}</span>
-            <Link to="/settings">Upgrade to Pro</Link>
-          </div>
-        )}
       </header>
 
       {board === null ? (

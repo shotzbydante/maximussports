@@ -4,6 +4,7 @@
  * ratings behind every grade.
  */
 
+import FollowButton from '../../components/follow/FollowButton';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
@@ -65,6 +66,10 @@ export default function NflGameMatchup() {
                 <span className={s.metaDot}><Link to={buildPath(`/teams/${home.slug}`)}>{home.name}</Link></span>
               </div>
             </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <FollowButton compact sport="nfl" slug={away.slug} name={away.name} label={away.nickname} surface="nfl_game" />
+            <FollowButton compact sport="nfl" slug={home.slug} name={home.name} label={home.nickname} surface="nfl_game" />
           </div>
         </div>
         {/* In the header so a signed-out visitor sees it above the sign-up wall. */}

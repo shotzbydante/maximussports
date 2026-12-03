@@ -5,16 +5,10 @@
  * then the server-validated /api/teams/pin call, reverting if the server
  * rejects. Uses the unified usePinnedTeams({ sport: 'nfl' }) store.
  */
-import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { getSupabase } from '../../lib/supabaseClient';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import useFollowTeam, { FREE_FOLLOW_LIMIT as FREE_PIN_LIMIT } from '../../hooks/useFollowTeam';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
-import usePinnedTeams, { getAllPinnedSlugs } from '../../hooks/usePinnedTeams';
-import { notifyPinnedChanged } from '../../utils/pinnedSync';
-import { usePlan } from '../../hooks/usePlan';
-import { useTeamPin } from '../../hooks/useTeamPin';
-import { refreshTeamPersonPropertiesFromBackend } from '../../analytics/teamPinTracking';
 import { getNflTeamBySlug } from '../../sports/nfl/teams';
 import { fetchNflChampionshipOdds, fetchNflTeamBoard, fetchNflGames } from '../../api/nfl';
 import NflTeamPickerModal from './NflTeamPickerModal';
@@ -25,7 +19,6 @@ import s from './nfl.module.css';
 import h from './home/home.module.css';
 import { trackTeamPickerOpened } from '../../analytics/sportEvents';
 
-const FREE_PIN_LIMIT = 3;
 const SUGGESTED = ['chiefs', 'eagles', 'bills', 'lions', '49ers'];
 
 function fmtOdds(v) { return v == null ? '—' : v > 0 ? `+${v}` : `${v}`; }
@@ -98,16 +91,13 @@ function PinnedCard({ slug, board, odds, nextLine, onRemove, buildPath }) {
 }
 
 export default function NflPinnedTeamSection() {
-  const { user } = useAuth();
   const { buildPath } = useWorkspace();
-  const navigate = useNavigate();
-  const { pinnedTeams: pinned, addTeam, removeTeam } = usePinnedTeams({ sport: 'nfl' });
-  const { isPro } = usePlan();
-  const { pinTeam, unpinTeam } = useTeamPin();
+  const {
+    followed: pinned, follow, unfollow, notice, isPro, totalFollowed: totalPinned, atLimit,
+  } = useFollowTeam('nfl', 'nfl_home');
   const [odds, setOdds] = useState({});
   const [boardMap, setBoardMap] = useState({});
   const [slate, setSlate] = useState({ games: [], byeTeams: [] });
-  const [limitHit, setLimitHit] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -121,45 +111,11 @@ export default function NflPinnedTeamSection() {
     return () => { cancelled = true; };
   }, []);
 
-  // The free cap counts every sport together; the server re-validates.
-  // Re-read on every render: `pinned` changing is what triggers the render.
-  const totalPinned = getAllPinnedSlugs().length;
-  const atLimit = !isPro && totalPinned >= FREE_PIN_LIMIT;
+  const handlePin = (slug) => follow(slug);
+  const handleRemove = (slug) => unfollow(slug);
 
-  const userId = user?.id || null;
-  const refreshAnalytics = useCallback(async () => {
-    try {
-      const sb = getSupabase();
-      if (sb && userId) await refreshTeamPersonPropertiesFromBackend(sb, userId);
-    } catch { /* non-fatal */ }
-  }, [userId]);
-
-  const handlePin = useCallback(async (slug) => {
-    if (!user) { navigate('/settings?next=/nfl'); return; }
-    if (!isPro && getAllPinnedSlugs().length >= FREE_PIN_LIMIT) { setLimitHit(true); return; }
-
-    addTeam(slug);
-    setLimitHit(false);
-    const result = await pinTeam(slug, { surface: 'nfl_home', allSlugs: getAllPinnedSlugs() });
-    if (!result.ok) {
-      removeTeam(slug);
-      setLimitHit(true);
-      return;
-    }
-    await refreshAnalytics();
-    notifyPinnedChanged(getAllPinnedSlugs(), 'home');
-  }, [user, isPro, navigate, addTeam, removeTeam, pinTeam, refreshAnalytics]);
-
-  const handleRemove = useCallback(async (slug) => {
-    removeTeam(slug);
-    setLimitHit(false);
-    await unpinTeam(slug, { surface: 'nfl_home' });
-    await refreshAnalytics();
-    notifyPinnedChanged(getAllPinnedSlugs(), 'home');
-  }, [removeTeam, unpinTeam, refreshAnalytics]);
-
+  // Signed-out visitors can browse the list too: a tap is kept through sign-up.
   const openPicker = () => {
-    if (!user) { navigate('/settings?next=/nfl'); return; }
     trackTeamPickerOpened({ sport: 'nfl', surface: 'nfl_home' });
     setPickerOpen(true);
   };
@@ -174,10 +130,10 @@ export default function NflPinnedTeamSection() {
         )}
       </SectionHead>
 
-      {limitHit && (
-        <div className={s.notice}>
-          <span>Free plans can follow {FREE_PIN_LIMIT} teams across all sports.</span>
-          <Link to="/settings">Upgrade to Pro</Link>
+      {notice && (
+        <div className={s.notice} role="status">
+          <span>{notice.message}</span>
+          {notice.kind === 'limit' && <Link to="/settings">Upgrade to Pro</Link>}
         </div>
       )}
 

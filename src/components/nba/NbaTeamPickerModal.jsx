@@ -9,7 +9,7 @@ import styles from './NbaTeamPickerModal.module.css';
 
 const FREE_PIN_LIMIT = 3;
 
-export default function NbaTeamPickerModal({ isOpen, onClose, pinnedTeams, addTeam, removeTeam, isPinned, isPro }) {
+export default function NbaTeamPickerModal({ isOpen, onClose, pinnedTeams, addTeam, removeTeam, isPinned, isPro, atLimit: atLimitProp, totalFollowed }) {
   const [search, setSearch] = useState('');
   const inputRef = useRef(null);
 
@@ -38,7 +38,9 @@ export default function NbaTeamPickerModal({ isOpen, onClose, pinnedTeams, addTe
     );
   }, [search]);
 
-  const atLimit = !isPro && pinnedTeams.length >= FREE_PIN_LIMIT;
+  // The free limit counts every sport together, so the parent passes the total.
+  const followedCount = totalFollowed ?? pinnedTeams.length;
+  const atLimit = atLimitProp ?? (!isPro && followedCount >= FREE_PIN_LIMIT);
 
   const handleToggle = (slug) => {
     if (isPinned(slug)) {
@@ -80,8 +82,8 @@ export default function NbaTeamPickerModal({ isOpen, onClose, pinnedTeams, addTe
         <div className={styles.selectedBar}>
           <span className={`${styles.selectedCount} ${atLimit ? styles.atCap : ''}`}>
             {isPro
-              ? `Selected: ${pinnedTeams.length}`
-              : `Selected: ${pinnedTeams.length} / ${FREE_PIN_LIMIT}`}
+              ? `${followedCount} followed across all sports`
+              : `${followedCount} of ${FREE_PIN_LIMIT} followed across all sports`}
           </span>
           {atLimit && (
             <span className={styles.limitNote}>Upgrade to Pro for unlimited teams</span>
