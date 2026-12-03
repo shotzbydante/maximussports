@@ -58,15 +58,22 @@ function getVenue(comp) {
   return venue ? (venue.fullName || venue.name || null) : null;
 }
 
-export async function fetchScoresSource(dateStr = null) {
-  const cacheKey = `scores:${dateStr || 'default'}`;
+/**
+ * Today's college basketball games. ESPN's default board lists only games with
+ * a ranked team; `allGames` asks for every Division I game (groups=50), which
+ * the team digest needs so followers of unranked teams are not left out.
+ */
+export async function fetchScoresSource(dateStr = null, { allGames = false } = {}) {
+  const cacheKey = `scores:${dateStr || 'default'}${allGames ? ':all' : ''}`;
   const cached = scoresCache.get(cacheKey);
   if (cached) return cached;
 
   const games = await coalesce(cacheKey, async () => {
-    const url = dateStr
-      ? `${ESPN_SCOREBOARD_URL}?dates=${String(dateStr).replace(/-/g, '')}`
-      : ESPN_SCOREBOARD_URL;
+    const params = new URLSearchParams();
+    if (dateStr) params.set('dates', String(dateStr).replace(/-/g, ''));
+    if (allGames) { params.set('groups', '50'); params.set('limit', '400'); }
+    const qs = params.toString();
+    const url = qs ? `${ESPN_SCOREBOARD_URL}?${qs}` : ESPN_SCOREBOARD_URL;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`ESPN scores: ${res.status}`);
     const data = await res.json();
