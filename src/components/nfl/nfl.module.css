@@ -554,7 +554,21 @@ a.video:hover .videoTitle { color: var(--color-primary); }
   .meter { min-width: 0; }
   .meterTrack { display: none; }
   .meterValue { width: auto; }
+  /* Team page: the key numbers as one tight strip, details a tap away. */
+  .statsTight { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .statsTight .stat { padding: 9px 8px; gap: 2px; }
+  .statsTight .statLabel { font-size: 0.6875rem; line-height: 1.2; }
+  .statsTight .statValue { font-size: 1rem; }
+  .statsTight .statSub { display: none; }
+  .statsTight .statSub.statSubKeep { display: block; font-size: 0.6875rem; }
+  .briefingClampSm { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .teamHero { flex-wrap: nowrap; gap: 10px; }
+  .teamIdentity { gap: 12px; }
+  .teamHeroLogo { width: 48px; height: 48px; }
 }
+.onlySm { display: none; }
+.scheduleMore { margin: 0; padding: 12px 14px; }
+@media (max-width: 640px) { .onlySm { display: inline-flex; } }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .liveDot, .splashFill { animation: none; }

@@ -885,3 +885,8 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
 .proEdgeBtn:disabled { opacity: 0.7; cursor: default; }
 .proEdgeBtn:focus-visible { outline: 2px solid var(--color-primary, #1668e3); outline-offset: 2px; }
 .proEdgeError { margin-top: 6px !important; color: #c0392b; }
+
+/* Under "Your teams": a row of every team's logo, each opening its team page. */
+.teamBrowse { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.teamBrowseHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+.teamBrowseHead a { font-weight: 600; color: var(--color-primary, #1668e3); text-decoration: none; }

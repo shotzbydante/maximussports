@@ -3,6 +3,7 @@
  *
  * Each team gets the full followed-team card (record against the spread, this
  * week's game and Maximus's call, injuries, unit mismatches, headlines).
+ * Under the cards, a row of every team's logo leads to the team pages.
  *
  * Same behaviour as the MLB and NBA sections: optimistic local update,
  * then the server-validated /api/teams/pin call, reverting if the server
@@ -18,6 +19,7 @@ import useNflTeamHub from '../../hooks/useNflTeamHub';
 import FollowedTeamCard from '../follow/FollowedTeamCard';
 import NflTeamPickerModal from './NflTeamPickerModal';
 import NflLogo from './NflLogo';
+import NflTeamStrip from './NflTeamStrip';
 import { SectionHead } from './home/HomeParts';
 import { TeamTag } from './home/NflTeamTag';
 import s from './nfl.module.css';
@@ -182,6 +184,15 @@ export default function NflPinnedTeamSection() {
           )))}
         </div>
       )}
+
+      {/* Every team page, one tap from the briefing. */}
+      <div className={h.teamBrowse}>
+        <div className={h.teamBrowseHead}>
+          <span>Every team’s intel</span>
+          <Link to={buildPath('/teams')}>All 32 teams</Link>
+        </div>
+        <NflTeamStrip surface="nfl_home" />
+      </div>
 
       <NflTeamPickerModal
         isOpen={pickerOpen}

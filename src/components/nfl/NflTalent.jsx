@@ -223,9 +223,18 @@ export function TalentSnapshot({ me, name, teamCount = 32 }) {
   );
 }
 
-/** Beside this week's game: the eight unit matchups in one card. */
+const TOP_EDGES = 3;
+
+/**
+ * Beside this week's game: the eight unit matchups in one card. On a phone
+ * it opens on the three biggest edges, and the full eight are a tap away.
+ */
 export function WeekTalent({ week, matchupPath }) {
+  const [all, setAll] = useState(false);
   const teams = Object.fromEntries(week.teams.map((x) => [x.abbrev, x]));
+  const biggest = [...(week.matchup?.matchups || [])]
+    .sort((p, q) => Math.abs(q.edge) - Math.abs(p.edge))
+    .slice(0, TOP_EDGES);
   return (
     <div className={`${s.card} ${t.weekCard}`}>
       <div className={t.snapHead}>
@@ -233,8 +242,14 @@ export function WeekTalent({ week, matchupPath }) {
         {matchupPath && <Link to={matchupPath} className={t.snapLink}>Full matchup</Link>}
       </div>
       <p className={t.sentence}>{leanLine(week)}</p>
+      {!all && biggest.length > 0 && (
+        <div className={t.onlyXs}>
+          <div className={t.matchHead}><span>Biggest edges</span></div>
+          {biggest.map((m) => <EdgeRow key={`${m.offenseTeam}-${m.offense}`} m={m} teams={teams} />)}
+        </div>
+      )}
       {matchupSides(week).map(({ team: x, rows }) => (
-        <div key={x.abbrev}>
+        <div key={x.abbrev} className={all ? undefined : t.hideXsBlock}>
           <div className={t.matchHead}>
             <NflLogo slug={x.slug} size={20} />
             <span>When {x.nickname} have the ball</span>
@@ -242,6 +257,11 @@ export function WeekTalent({ week, matchupPath }) {
           {rows.map((m) => <EdgeRow key={m.offense} m={m} teams={teams} />)}
         </div>
       ))}
+      {biggest.length > 0 && (
+        <button type="button" className={`${t.moreBtn} ${t.onlyXs}`} onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? 'Show the biggest edges' : 'All eight unit matchups'}
+        </button>
+      )}
     </div>
   );
 }
@@ -264,15 +284,24 @@ function PlayerRow({ p }) {
 /** Lower on the team page: every position group with its grade, rank and the starters behind it. */
 export function RosterTalent({ me, data }) {
   const sides = [['Offense', OFFENSE_GROUPS, me.offense], ['Defense', DEFENSE_GROUPS, me.defense]];
+  // A phone shows one side at a time; a wide screen shows both.
+  const [side, setSide] = useState('Offense');
   return (
     <section id="roster-talent" className={`${s.section} ${t.anchor}`}>
       <div className={s.sectionHead}>
         <h2 className={s.sectionTitle}>Starters and ratings</h2>
         <span className={s.sectionSub}>Each position group&rsquo;s grade, league rank and the players behind it</span>
       </div>
+      <div className={`${t.sideToggle} ${t.onlyXs}`} role="group" aria-label="Side of the ball">
+        {sides.map(([title]) => (
+          <button key={title} type="button" className={`${t.sideBtn} ${side === title ? t.sideOn : ''}`} aria-pressed={side === title} onClick={() => setSide(title)}>
+            {title}
+          </button>
+        ))}
+      </div>
       <div className={t.depthGrid}>
         {sides.map(([title, groups, v]) => (
-          <div key={title} className={`${s.card} ${s.cardFlush}`}>
+          <div key={title} className={`${s.card} ${s.cardFlush} ${side === title ? '' : t.hideXsBlock}`}>
             <div className={t.depthHead}>
               <span>{title}</span>
               <span className={tone(v.rank)}>{fmt(v.grade)} · {ordinal(v.rank)} of {data.teamCount}</span>

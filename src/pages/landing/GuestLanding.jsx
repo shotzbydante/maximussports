@@ -25,6 +25,7 @@ import LiveWeek from './live/LiveWeek';
 import { SITE, ASK, FAQ, PRO_PRICE, siteJsonLd } from '../../seo/siteCopy';
 import { ASK_EXAMPLES_DATE } from '../../seo/askExamples';
 import { useAsk } from '../../components/ask/askState';
+import NflTeamStrip from '../../components/nfl/NflTeamStrip';
 import styles from './GuestLanding.module.css';
 
 const WelcomeModal = lazy(() => import('../../components/marketing/WelcomeModal'));
@@ -61,6 +62,7 @@ const NAV_LINKS = [
   { href: '#this-week', label: 'Live games' },
   { href: '#every-game', label: 'Every game' },
   { href: '#matchups', label: 'Matchups' },
+  { href: '#teams', label: 'Team Intel' },
   { href: '#week', label: 'The week' },
   { href: '#sports', label: 'Sports' },
   { href: '#faq', label: 'FAQ' },
@@ -427,10 +429,25 @@ export default function GuestLanding() {
               </p>
             </div>
             <MatchupWindow />
+          </section>
+
+          {/* ── Team Intel ── */}
+          <section id="teams" className={styles.section}>
+            <div className={styles.sectionHead}>
+              <div>
+                <p className={styles.kicker}>Team Intel</p>
+                <h2 className={styles.h2}>Every team,<br />on one page.</h2>
+              </div>
+              <p className={styles.sectionAside}>
+                Record and playoff odds, the power rating, roster talent by position group,
+                this week’s line with the matchup edges, injuries and the full schedule.
+              </p>
+            </div>
+            <NflTeamStrip surface="guest_landing" tone="dark" />
             <p className={styles.afterShot}>
-              Built for every game on the slate and every team in the league.{' '}
-              <Link to="/nfl/teams" onClick={() => trackCta('nfl_teams', 'matchups')}>
-                Browse the 32 team pages <Icon name="right" />
+              Pick a team above, or{' '}
+              <Link to="/nfl/teams" onClick={() => trackCta('nfl_teams', 'teams')}>
+                browse all 32 team pages <Icon name="right" />
               </Link>
             </p>
           </section>
