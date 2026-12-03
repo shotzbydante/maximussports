@@ -1,8 +1,10 @@
 /**
  * NbaBrief — the brief on the NBA home page, the same shape as the NFL one.
  *
- * A headline for this minute, then two short lists you can flip between
- * (what is live, what is next), three numbers, and Maximus's own read. The
+ * A headline for this minute and Maximus's own read, then two short lists
+ * you can flip between (what is live, what is next), each opening on two
+ * games. The rest, the three numbers on a phone and the title race open
+ * with "Read the full brief". The
  * copy comes from /api/nba/chat/homeSummary; the scores and tip times
  * beside each line come from the live games feed, so they are current even
  * when the copy is a few minutes old.
@@ -68,6 +70,8 @@ function Items({ items, games, kind }) {
   );
 }
 
+const PREVIEW = 2;
+
 export default function NbaBrief({ brief, games = [], generatedAt, onRefresh, refreshing }) {
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
   // A line about a game is only shown under the list that still fits it:
@@ -85,6 +89,10 @@ export default function NbaBrief({ brief, games = [], generatedAt, onRefresh, re
   const showNext = tab === 'next' && next.length > 0;
   const list = showNext ? next : now.length > 0 ? now : next;
   const kind = showNext ? 'next' : now.length > 0 ? 'now' : 'next';
+  // Each list opens on two games; the rest, the numbers (on a phone) and the title race open together.
+  const hidden = Math.max(0, list.length - PREVIEW);
+  const hasMore = hidden > 0 || brief.numbers?.length > 0 || !!brief.also;
+  const moreWide = hidden > 0 || !!brief.also;
 
   return (
     <div className={h.brief}>
@@ -95,6 +103,13 @@ export default function NbaBrief({ brief, games = [], generatedAt, onRefresh, re
         </div>
         <img className={h.brMascot} src={mascotFor('nba').flat} alt="" width="56" height="56" />
       </div>
+
+      {brief.take && (
+        <div className={h.brTake}>
+          <span className={h.brTakeLabel}>Maximus says</span>
+          <p><TeamText text={brief.take} abbrev size={14} /></p>
+        </div>
+      )}
 
       {tabs.length > 0 && (
         <div className={h.brBody}>
@@ -108,12 +123,12 @@ export default function NbaBrief({ brief, games = [], generatedAt, onRefresh, re
             </div>
           )}
           {tabs.length === 1 && <p className={h.brLabel}>{tabs[0].label}</p>}
-          <Items items={list} games={byId} kind={kind} />
+          <Items items={more ? list : list.slice(0, PREVIEW)} games={byId} kind={kind} />
         </div>
       )}
 
       {brief.numbers?.length > 0 && (
-        <div className={h.brNumbers}>
+        <div className={`${h.brNumbers} ${more ? '' : h.phoneHide}`}>
           {brief.numbers.map((n) => (
             <div key={`${n.value}-${n.label}`} className={h.brNumber}>
               <b>{n.value}</b>
@@ -123,21 +138,14 @@ export default function NbaBrief({ brief, games = [], generatedAt, onRefresh, re
         </div>
       )}
 
-      {brief.take && (
-        <div className={h.brTake}>
-          <span className={h.brTakeLabel}>Maximus says</span>
-          <p><TeamText text={brief.take} abbrev size={14} /></p>
-        </div>
-      )}
-
       {brief.also && more && <p className={h.brAlso}><TeamText text={brief.also} size={14} /></p>}
 
       <div className={h.brFoot}>
         <span className={h.small}>{stamp ? `Written ${stamp}` : ''}</span>
         <span className={h.brFootActions}>
-          {brief.also && (
-            <button type="button" className={h.linkBtn} style={{ marginTop: 0 }} onClick={() => setMore((v) => !v)} aria-expanded={more}>
-              {more ? 'Less' : 'Title race'}
+          {hasMore && (
+            <button type="button" className={`${h.linkBtn} ${moreWide || more ? '' : h.phoneOnly}`} style={{ marginTop: 0 }} onClick={() => setMore((v) => !v)} aria-expanded={more}>
+              {more ? 'Show less' : 'Read the full brief'}
             </button>
           )}
           {onRefresh && (

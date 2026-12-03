@@ -191,18 +191,20 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   return (
     <section className={h.section} aria-label={title}>
       <SectionHead title={title} countBelow count={countText} to={INSIGHTS} moreLabel="All picks and results" />
+      {/* The record as one quiet line under the title, so the picks lead. */}
+      {(season || recent || leanRecord) && (
+        <Link to={INSIGHTS} className={h.recordInline}>
+          {season && <span><b>{season}</b> recommended, season</span>}
+          {recent && <span><b>{recent}</b> last 7 days</span>}
+          {leanRecord && <span><b>{leanRecord}</b> leans</span>}
+        </Link>
+      )}
       {inPlayFirst && <NcaamInPlay rows={inPlay} />}
       {leanNote}
       {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || (inPlay.length > 0 ? null : nothingYet))}
       {!inPlayFirst && <NcaamInPlay rows={inPlay} />}
 
-      {(season || recent || leanRecord) ? (
-        <Link to={INSIGHTS} className={h.recordLine}>
-          {recent && <span><b>{recent}</b> recommended, last 7 days</span>}
-          {season && <span><b>{season}</b> recommended, season</span>}
-          {leanRecord && <span><b>{leanRecord}</b> leans</span>}
-        </Link>
-      ) : card !== undefined && total > 0 ? (
+      {!(season || recent || leanRecord) && card !== undefined && total > 0 ? (
         <p className={h.fine}>
           No graded results yet. Every call locks before tip-off and is graded on the final score.
         </p>
