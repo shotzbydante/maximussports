@@ -9,6 +9,9 @@
  * index.html or llms.txt has drifted from it.
  */
 
+import { NFL_TEAMS } from '../sports/nfl/teams.js';
+import { NBA_TEAMS } from '../sports/nba/teams.js';
+
 export const ORIGIN = 'https://maximussports.ai';
 export const PRO_PRICE = '$7.99';
 
@@ -193,6 +196,16 @@ export function llmsTxt() {
     '',
     ...KEY_PAGES.map((p) => `- [${p.title}](${ORIGIN}${p.path === '/' ? '' : p.path}): ${p.desc}`),
     '',
+    '## NFL team pages',
+    '',
+    'Record, division standing, playoff seed, this week’s game and odds, and the division table, in plain HTML at the top of each page.',
+    '',
+    ...NFL_TEAMS.map((t) => `- [${t.name}](${ORIGIN}/nfl/teams/${t.slug})`),
+    '',
+    '## NBA team pages',
+    '',
+    ...NBA_TEAMS.map((t) => `- [${t.name}](${ORIGIN}/nba/teams/${t.slug})`),
+    '',
     '## Plans',
     '',
     '- Free: the top picks with no account; a free account opens every call, the NFL picks email and ten Ask Maximus questions a day.',
@@ -203,7 +216,7 @@ export function llmsTxt() {
     ...FAQ.flatMap((f) => [`### ${f.q}`, '', f.a, '']),
     '## Notes for agents',
     '',
-    `- For the current picks in plain HTML, read ${ORIGIN}/nfl-picks. The app pages under /nfl need JavaScript.`,
+    `- For the current picks in plain HTML, read ${ORIGIN}/nfl-picks. The app pages (/nfl, /nfl/games, /nfl/teams/<team>, /nba/teams/<team>, /record) also answer with a plain-HTML summary before any JavaScript runs; the full interactive page needs JavaScript.`,
     `- Each game this week has a plain-HTML page with its odds and matchups at ${ORIGIN}/nfl/<away>-vs-<home>-prediction, using team nicknames (for example ${ORIGIN}/nfl/chiefs-vs-bills-prediction). ${ORIGIN}/nfl-picks links to all of them.`,
     '- A pick is a price at one sportsbook at one time. Lines move: quote the time shown with it, and link to the page.',
     '- Sports covered: NFL (deepest), NBA, MLB, men’s college basketball.',

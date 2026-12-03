@@ -246,7 +246,8 @@ function factsHtml(f, g) {
     f.away.record ? [`${f.away.nickname} record`, f.away.record] : null,
     f.home.record ? [`${f.home.nickname} record`, f.home.record] : null,
   ].filter(Boolean);
-  return `<section class="tile"><h2>Game details</h2><table class="facts">${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table></section>`;
+  const teams = [f.away, f.home].map((t) => `<a href="/nfl/teams/${esc(t.slug)}">${esc(t.name)}</a>`).join(' · ');
+  return `<section class="tile"><h2>Game details</h2><table class="facts">${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}<tr><th scope="row">Team pages</th><td>${teams}</td></tr></table></section>`;
 }
 
 function othersHtml(week, game) {
