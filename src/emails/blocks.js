@@ -143,13 +143,13 @@ export function followPrompt({ campaign = '', slugs = FOLLOW_SUGGESTIONS } = {})
       </td>`).join('');
   return row(card(`
     <p style="margin:0;font-size:17px;font-weight:800;letter-spacing:-0.01em;color:${COLOR.ink};font-family:${FONT};">Follow your team</p>
-    <p style="margin:4px 0 12px;font-size:14px;line-height:20px;color:${COLOR.ink2};font-family:${FONT};">Its game, our call, the injury report and its record against the spread, at the top of this email every day. Free for up to 3 teams.</p>
+    <p style="margin:4px 0 12px;font-size:14px;line-height:20px;color:${COLOR.ink2};font-family:${FONT};">Its game, our call, the injury report and its record against the spread, on your home page and in your Daily Brief. Free for up to 3 teams.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 0 14px;"><tr>${cells}</tr></table>
     ${button('Pick your teams', tagged('/nfl/teams', campaign, 'follow_prompt'), { full: true })}`, { bg: COLOR.wash, border: COLOR.wash }), '0 24px 12px');
 }
 
 export function followPromptText({ campaign = '' } = {}) {
-  return `Follow your team: its game, our call, the injury report and its record against the spread, at the top of this email. Free for up to 3 teams. ${tagged('/nfl/teams', campaign, 'follow_prompt')}`;
+  return `Follow your team: its game, our call, the injury report and its record against the spread, on your home page and in your Daily Brief. Free for up to 3 teams. ${tagged('/nfl/teams', campaign, 'follow_prompt')}`;
 }
 
 /* ── The Pro band ────────────────────────────────────────────────────────── */
