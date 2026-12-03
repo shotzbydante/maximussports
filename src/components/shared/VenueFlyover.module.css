@@ -67,3 +67,6 @@
 @media (prefers-reduced-motion: reduce) {
   .video { transition: none; }
 }
+
+/* On a phone the full-card flyover is a banner too, so the game's odds sit on the first screen. */
+@media (max-width: 640px) { .flyover:not(.tile) { aspect-ratio: 5 / 2; } }

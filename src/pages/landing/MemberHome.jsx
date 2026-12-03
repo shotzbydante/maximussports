@@ -31,6 +31,7 @@ import { mascotFor } from '../../brand/mascots';
 import SeasonCountdown from '../../components/season/SeasonCountdown';
 import useNflTeamHub from '../../hooks/useNflTeamHub';
 import FollowedTeamCard from '../../components/follow/FollowedTeamCard';
+import NflTeamStrip from '../../components/nfl/NflTeamStrip';
 import styles from './MemberHome.module.css';
 
 const META = {
@@ -461,6 +462,18 @@ export default function MemberHome() {
               )}
             </section>
         </div>
+
+        {/* Team pages are a lead feature: every NFL team, one tap away. */}
+        <section className={styles.panel} aria-label="Team Intel">
+          <div className={styles.panelHead}>
+            <h2 className={styles.panelTitle}>Team Intel</h2>
+            <Link to="/nfl/teams" className={styles.panelLink}>All 32 NFL teams</Link>
+          </div>
+          <p className={`${styles.panelSub} ${styles.teamIntelSub}`}>
+            Every team on one page: power rating, roster talent by position group, playoff odds and this week’s line.
+          </p>
+          <NflTeamStrip surface="member_home" />
+        </section>
 
         {newsColumns.length > 0 && (
           <section aria-label="Headlines">

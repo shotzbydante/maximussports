@@ -2,6 +2,12 @@
  * NFL Team Detail — one team's outlook: record and seed, power rating,
  * projection, this week's game, roster talent by position group, full
  * schedule, and its news and videos.
+ *
+ * On a phone it reads top-down in one pass: a compact stat strip, the
+ * briefing clamped to a few lines, the week's three biggest unit edges,
+ * one side of the starters at a time and the schedule around this week.
+ * Everything else is one tap away. Ask Maximus is the corner launcher,
+ * which already offers a question about this team.
  */
 
 import { useState, useEffect, useMemo } from 'react';
@@ -23,8 +29,6 @@ import {
 } from '../../api/nfl';
 import s from '../../components/nfl/nfl.module.css';
 import { trackFilterChange } from '../../analytics/sportEvents';
-import AskChips from '../../components/ask/AskChips';
-import { teamQuestions } from '../../components/ask/askPrompts';
 
 
 function fmtOdds(v) { return v == null ? '—' : v > 0 ? `+${v}` : `${v}`; }
@@ -49,12 +53,29 @@ function fmtTime(iso) {
   catch { return ''; }
 }
 
-function Stat({ label, value, sub }) {
+/** The briefing, clamped to a few lines on a phone. */
+function Briefing({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 220;
+  return (
+    <section className={`${s.card} ${s.cardAccent} ${s.briefing}`}>
+      <h2 className={s.sectionTitle}>Intel briefing</h2>
+      <p className={`${s.briefingBody} ${long && !open ? s.briefingClampSm : ''}`}>{text}</p>
+      {long && (
+        <button type="button" className={`${s.textBtn} ${s.onlySm}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? 'Show less' : 'Read the full briefing'}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value, sub, keepSub = false }) {
   return (
     <div className={s.stat}>
       <span className={s.statLabel}>{label}</span>
       <span className={s.statValue}>{value}</span>
-      {sub && <span className={s.statSub}>{sub}</span>}
+      {sub && <span className={`${s.statSub} ${keepSub ? s.statSubKeep : ''}`}>{sub}</span>}
     </div>
   );
 }
@@ -123,13 +144,20 @@ function InjuryReport({ report }) {
   );
 }
 
+const RECENT_RESULTS = 2;
+
 function ScheduleTable({ events, byeWeek, buildPath }) {
+  const [all, setAll] = useState(false);
   // Slot the bye into week order so the gap in the schedule is explained.
   const rows = [...events.filter((e) => e.seasonType !== 1)];
   if (byeWeek != null && !rows.some((e) => e.week === byeWeek && e.seasonType === 2)) {
     rows.push({ id: 'bye', week: byeWeek, seasonType: 2, bye: true });
   }
   rows.sort((a, b) => (a.seasonType ?? 2) - (b.seasonType ?? 2) || (a.week ?? 0) - (b.week ?? 0));
+  // On a phone the table opens around this week: the last two results and everything still to play.
+  const firstOpen = rows.findIndex((e) => !e.bye && !e.isFinal);
+  const cut = Math.max(0, (firstOpen === -1 ? rows.length : firstOpen) - RECENT_RESULTS);
+  const older = (i) => !all && i < cut;
 
   return (
     <div className={`${s.card} ${s.cardFlush}`}>
@@ -144,13 +172,13 @@ function ScheduleTable({ events, byeWeek, buildPath }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((e) => e.bye ? (
-              <tr key="bye">
+            {rows.map((e, i) => e.bye ? (
+              <tr key="bye" className={older(i) ? s.hideSm : undefined}>
                 <td className={s.num}>{e.week}</td>
                 <td colSpan={3} className={s.muted}>Bye week</td>
               </tr>
             ) : (
-              <tr key={e.id}>
+              <tr key={e.id} className={older(i) ? s.hideSm : undefined}>
                 <td className={s.num}>{e.seasonType === 3 ? 'Playoffs' : e.week ?? '—'}</td>
                 <td>
                   <span className={s.teamCell}>
@@ -182,6 +210,11 @@ function ScheduleTable({ events, byeWeek, buildPath }) {
           </tbody>
         </table>
       </div>
+      {cut > 0 && (
+        <button type="button" className={`${s.linkButton} ${s.onlySm} ${s.scheduleMore}`} onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? 'Show less' : `Show earlier weeks (${cut})`}
+        </button>
+      )}
     </div>
   );
 }
@@ -266,35 +299,29 @@ function TeamDetail({ team }) {
           </div>
           <FollowButton sport="nfl" slug={team.slug} name={team.name} surface="nfl_team_detail" />
         </div>
-        <div className={s.askRow}><AskChips items={teamQuestions(team)} source="team_page" detail={{ team: team.slug }} /></div>
       </header>
 
       {board === null ? (
         <div className={s.skeleton} />
       ) : (
-        <div className={s.stats}>
+        <div className={`${s.stats} ${s.statsTight}`}>
           <Stat label="Record" value={b.record || '—'} sub={b.homeRecord && b.roadRecord ? `${b.homeRecord} home · ${b.roadRecord} road` : null} />
           <Stat
             label="Playoff seed"
             value={b.playoffSeed != null ? ordinal(b.playoffSeed) : '—'}
             sub={b.playoffSeed != null ? (b.playoffSeed <= 7 ? `In the ${team.conference} field` : `Outside the ${team.conference} field`) : null}
           />
-          <Stat label="Power rating" value={fmtSigned(b.rating)} sub={b.powerRank ? `${ordinal(b.powerRank)} of 32` : null} />
-          <Stat label="Point diff" value={fmtSigned(b.pointDiff)} sub={b.pointsFor != null ? `${b.pointsFor} for · ${b.pointsAgainst} against` : null} />
-          <Stat label="Projected wins" value={m.projectedWins != null ? m.projectedWins.toFixed(1) : '—'} sub={m.gamesRemaining != null ? `${m.gamesRemaining} games left` : null} />
           <Stat label="Playoff odds" value={pct(m.playoffPct)} sub={m.divisionPct != null ? `${pct(m.divisionPct)} to win division` : null} />
           <Stat label="Super Bowl" value={fmtOdds(odds?.bestChanceAmerican)} sub={m.titleImpliedPct != null ? `${(m.titleImpliedPct * 100).toFixed(1)}% of the market` : null} />
+          <Stat label="Power rating" value={fmtSigned(b.rating)} sub={b.powerRank ? `${ordinal(b.powerRank)} of 32` : null} keepSub />
+          <Stat label="Projected wins" value={m.projectedWins != null ? m.projectedWins.toFixed(1) : '—'} sub={m.gamesRemaining != null ? `${m.gamesRemaining} games left` : null} />
+          <Stat label="Point diff" value={fmtSigned(b.pointDiff)} sub={b.pointsFor != null ? `${b.pointsFor} for · ${b.pointsAgainst} against` : null} />
         </div>
       )}
 
       {(summary || talent.me) && (
         <div className={talent.me && summary ? t.topGrid : undefined}>
-          {summary && (
-            <section className={`${s.card} ${s.cardAccent} ${s.briefing}`}>
-              <h2 className={s.sectionTitle}>Intel briefing</h2>
-              <p className={s.briefingBody}>{summary}</p>
-            </section>
-          )}
+          {summary && <Briefing text={summary} />}
           {talent.me && <TalentSnapshot me={talent.me} name={`The ${team.nickname}`} teamCount={talent.data.teamCount} />}
         </div>
       )}

@@ -161,3 +161,23 @@
   .player { grid-template-columns: minmax(0, 1fr) 46px 58px; }
   .groupHead { grid-template-columns: 96px minmax(0, 1fr) 38px 34px; }
 }
+
+/* Phone trims for the team page: the detail stays one tap away. */
+.onlyXs { display: none; }
+.moreBtn {
+  align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 0.8125rem; font-weight: 600; color: var(--color-primary);
+}
+.sideToggle { display: none; padding: 3px; border-radius: 999px; background: var(--color-bg-subtle, rgba(11, 27, 51, 0.06)); align-self: flex-start; }
+.sideBtn {
+  min-height: 34px; padding: 6px 18px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--color-text-muted);
+}
+.sideOn { background: var(--color-bg-elevated, #fff); color: var(--color-text); box-shadow: 0 1px 3px rgba(11, 27, 51, 0.12); }
+.moreBtn:focus-visible, .sideBtn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .onlyXs { display: block; }
+  .moreBtn.onlyXs { display: inline-block; }
+  .sideToggle.onlyXs { display: inline-flex; }
+  .hideXsBlock { display: none; }
+}
