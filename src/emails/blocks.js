@@ -154,13 +154,15 @@ export function followPromptText({ campaign = '' } = {}) {
 
 /* ── The Pro band ────────────────────────────────────────────────────────── */
 
+// Only what Pro includes today (api/_lib/entitlements.js): pick alerts, no cap
+// on followed teams, 150 Ask Maximus questions and prices shopped across books.
 const PRO_LEADS = {
-  // The reader follows teams: lead with what Pro adds for a followed team.
-  teams: ['Pro goes further on your teams.', 'Line and injury alerts for the teams you follow, every sportsbook’s price on their games, and no limit on teams.'],
+  // The reader follows teams: lead with following more of them.
+  teams: ['Pro follows every team you care about.', 'No limit on the teams you follow, and an email the moment Maximus locks a pick, with the price and the sportsbook.'],
   // The email carries picks: lead with getting them sooner.
-  picks: ['Pro members get each pick the moment it locks.', 'An email with the price and the sportsbook before the line moves, plus every book’s price side by side.'],
+  picks: ['Pro members get each pick the moment it locks.', 'An email with the price and the sportsbook before the line moves, and no limit on the teams you follow.'],
 };
-const PRO_ALSO = `Also 150 Ask Maximus questions a day. ${PRO_PRICE_TEXT}.`;
+const PRO_ALSO = `Also 150 Ask Maximus questions a day, each priced across the sportsbooks. ${PRO_PRICE_TEXT}.`;
 
 /** One Pro pitch, worded the same in every email. Not shown to Pro readers. */
 export function proBand({ campaign = '', lead = 'picks', isPro = false } = {}) {

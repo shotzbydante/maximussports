@@ -69,8 +69,11 @@ describe('shared pitches', () => {
     expect(proBandText({ isPro: true })).toBe('');
   });
   it('leads with teams for a follower and picks otherwise, same price everywhere', () => {
-    expect(proBand({ lead: 'teams', campaign: 'daily_brief' })).toMatch(/Line and injury alerts[\s\S]*\$7\.99 a month[\s\S]*utm_content=pro_band_teams/);
+    expect(proBand({ lead: 'teams', campaign: 'daily_brief' })).toMatch(/No limit on the teams you follow[\s\S]*\$7\.99 a month[\s\S]*utm_content=pro_band_teams/);
     expect(proBand({ lead: 'picks' })).toMatch(/the moment it locks[\s\S]*\$7\.99 a month/);
+  });
+  it('promises nothing Pro does not include today', () => {
+    expect(proBand({ lead: 'teams' }) + proBand({ lead: 'picks' })).not.toMatch(/injury alert|line alert|line and injury/i);
   });
   it('offers six teams to follow and a way to all of them', () => {
     const html = followPrompt({ campaign: 'nfl_picks' });
