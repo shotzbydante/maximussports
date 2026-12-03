@@ -187,6 +187,10 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
     </div>
   );
 
+  const freeTile = (p) => (
+    <LeanTile key={p.id} pick={p} to={signupHref} onClick={() => trackSignupCtaClicked({ placement: 'free_lean', sport: 'nfl' })} />
+  );
+
   if (full) {
     return (
       <>
@@ -197,6 +201,15 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           {board === undefined
             ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" />
             : (cards || (free.length > 0 ? null : nothingYet))}
+          {/* Nothing recommended: the strongest lean on the next game is the first pick a visitor sees. */}
+          {free.length > 0 && !cards && (
+            <>
+              <p className={h.sectionNote}>
+                No price clears the bar for a recommendation right now. These are the ratings’ strongest leans, tracked and graded.
+              </p>
+              <div className={h.picksStack} role="list">{freeTile(free[0])}</div>
+            </>
+          )}
           {/* Signed out: the ask sits under the first pick, where most visitors still are. Only a third scroll to the wall. */}
           {guest && board && total > 0 && (
             <aside className={h.inlineCapture} aria-label="Get every pick by email">
@@ -207,19 +220,13 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
               <EmailCapture sport="nfl" next={insights} placement="under_first_pick" note="Free. No password, no card." />
             </aside>
           )}
-          {free.length > 0 && (
-            <>
-              <p className={h.sectionNote}>
-                {recommended.length > 0
-                  ? `The ratings’ strongest ${free.length === 1 ? 'lean' : 'leans'} in the other markets. Tracked and graded, not recommended.`
-                  : 'No price clears the bar for a recommendation right now. These are the ratings’ strongest leans, tracked and graded.'}
-              </p>
-              <div className={h.picksStack} role="list">
-                {free.map((p) => (
-                  <LeanTile key={p.id} pick={p} to={signupHref} onClick={() => trackSignupCtaClicked({ placement: 'free_lean', sport: 'nfl' })} />
-                ))}
-              </div>
-            </>
+          {cards && free.length > 0 && (
+            <p className={h.sectionNote}>
+              {`The ratings’ strongest ${free.length === 1 ? 'lean' : 'leans'} in the other markets. Tracked and graded, not recommended.`}
+            </p>
+          )}
+          {(cards ? free : free.slice(1)).length > 0 && (
+            <div className={h.picksStack} role="list">{(cards ? free : free.slice(1)).map(freeTile)}</div>
           )}
         </section>
 

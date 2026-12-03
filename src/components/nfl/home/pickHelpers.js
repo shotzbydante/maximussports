@@ -118,7 +118,9 @@ const NEXT_UP_HOURS = 48;
  * cover (spread, total, to win), so the page opens with up to `want` calls.
  * Drawn from the games kicking off within two days of the next kickoff, so
  * a Thursday visitor gets Thursday's games, and from the whole board when
- * that window holds fewer than three games. Held-back calls are left out.
+ * that window holds fewer than three games. Even then the first call is the
+ * next game's: someone who came for tonight's game sees tonight's game.
+ * Held-back calls are left out.
  */
 export function freeLeans(leans, recommended = [], want = 3) {
   const need = Math.max(0, want - recommended.length);
@@ -127,13 +129,19 @@ export function freeLeans(leans, recommended = [], want = 3) {
   const open = (leans || []).filter((p) => !isHeld(p));
   const first = Math.min(...[...open, ...recommended].map(start));
   const soon = open.filter((p) => start(p) <= first + NEXT_UP_HOURS * 3600e3);
-  const pool = new Set(soon.map((p) => p.gameId)).size >= 3 ? soon : open;
+  const wide = new Set(soon.map((p) => p.gameId)).size < 3;
+  const pool = wide ? open : soon;
   const covered = new Set(recommended.map((p) => p?.market?.type));
-  return Object.keys(MARKET_ORDER)
-    .filter((type) => !covered.has(type))
+  const types = Object.keys(MARKET_ORDER).filter((type) => !covered.has(type));
+  // The next game to kick off leads when the rest come from later in the week.
+  const nextUp = wide && !recommended.some((p) => start(p) <= first)
+    ? [...soon].filter((p) => start(p) <= first && types.includes(p?.market?.type)).sort(byConviction)[0]
+    : null;
+  const rest = types
+    .filter((type) => type !== nextUp?.market?.type)
     .map((type) => rankMarket(pool, type)[0])
-    .filter(Boolean)
-    .slice(0, need);
+    .filter(Boolean);
+  return [nextUp, ...rest].filter(Boolean).slice(0, need);
 }
 
 /**

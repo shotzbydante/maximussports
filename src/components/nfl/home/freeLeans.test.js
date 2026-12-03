@@ -25,8 +25,20 @@ describe('freeLeans', () => {
     expect(out.some((p) => p.gameId === 's')).toBe(false);
   });
 
-  it('uses the whole board when fewer than three games kick off soon', () => {
+  it('uses the whole board when fewer than three games kick off soon, led by the next game', () => {
     const out = freeLeans([pick('a', 'runline', 30, 0), ...sunday], []);
+    expect(out.map((p) => p.id)).toEqual(['a-runline', 's-moneyline']);
+  });
+
+  it('leads with the strongest call on tonight’s game, then the best of the week in the other markets', () => {
+    const tonight = [pick('t', 'runline', 43, 0), pick('t', 'total', 39, 0), pick('t', 'moneyline', 25, 0)];
+    const week = [pick('s', 'runline', 49, 66), pick('u', 'total', 40, 66), pick('s', 'moneyline', 33, 66)];
+    expect(freeLeans([...tonight, ...week], []).map((p) => p.id)).toEqual(['t-runline', 'u-total', 's-moneyline']);
+  });
+
+  it('does not lead with the next game when a recommended pick already covers it', () => {
+    const rec = pick('t', 'total', 70, 0, { pickRole: 'hero' });
+    const out = freeLeans([pick('t', 'runline', 43, 0), pick('s', 'runline', 49, 66), pick('s', 'moneyline', 33, 66)], [rec]);
     expect(out.map((p) => p.id)).toEqual(['s-runline', 's-moneyline']);
   });
 
