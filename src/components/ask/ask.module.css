@@ -455,3 +455,14 @@
 }
 .dockChips .chips::-webkit-scrollbar { display: none; }
 .dockChips .chipBtn { flex-shrink: 0; white-space: nowrap; min-height: 36px; padding: 6px 12px; font-size: 0.8125rem; color: #0f4fb5; background: #eef4ff; border-color: #cfe0ff; }
+
+/* Follow a team from chat */
+.follow { display: flex; flex-direction: column; gap: 10px; color: var(--ink-2); }
+.follow a { color: var(--ink); font-weight: 600; }
+.followBtn {
+  min-height: 44px; padding: 10px 16px; border-radius: 12px;
+  border: 1px solid var(--ink); background: var(--surface); color: var(--ink);
+  cursor: pointer; font: inherit; font-size: 0.9375rem; font-weight: 700;
+}
+.followBtn:hover { background: var(--ink); color: #fff; }
+.followBtn:disabled { opacity: 0.6; cursor: default; }

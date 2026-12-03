@@ -30,6 +30,7 @@
  * the limits listed in api/_lib/ask/policy.js.
  */
 
+import { followOffer, followsBySport } from '../_lib/ask/follow.js';
 import { verifyUserToken, getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { getUserEntitlements } from '../_lib/subscription.js';
 import { isAdminEmail } from '../_lib/admin.js';
@@ -76,14 +77,15 @@ async function tierFor(user) {
   try { return (await getUserEntitlements(user.id)).tier === 'pro' ? TIERS.PRO : TIERS.FREE; } catch { return TIERS.FREE; }
 }
 
-async function followedNflTeams(userId) {
+/** Every team the account follows, as stored in user_teams ('chiefs', 'nyy', 'nba:bos'), oldest first. */
+async function followedTeams(userId) {
   try {
     const { data } = await getSupabaseAdmin()
       .from('user_teams')
       .select('team_slug')
       .eq('user_id', userId)
       .order('created_at', { ascending: true });
-    return (data || []).map((r) => r.team_slug).filter((s) => NFL_SLUGS.has(s)).slice(0, 6);
+    return (data || []).map((r) => r.team_slug).filter(Boolean);
   } catch { return []; }
 }
 
@@ -246,13 +248,14 @@ export default async function handler(req, res) {
   const signal = AbortSignal.timeout(TURN_DEADLINE_MS);
 
   try {
-    const teams = guest ? [] : await followedNflTeams(user.id);
+    const followed = guest ? [] : await followedTeams(user.id);
+    const teams = followed.filter((s) => NFL_SLUGS.has(s)).slice(0, 6);
     const out = await reply({
       history: turn.history,
       text: asked.text,
       channel: 'web',
       limits,
-      context: { teams, page },
+      context: { teams, page, follows: followsBySport(followed), signedIn: !guest },
       connector: getConnector('nfl'),
       connectors: { ncaam },
       onText: (delta) => send({ type: 'text', delta }),
@@ -260,6 +263,16 @@ export default async function handler(req, res) {
       onStatus: (label) => send({ type: 'status', label }),
       signal,
     });
+
+    // A Follow button under an answer about one team they do not follow yet.
+    const offer = followOffer({
+      cards: out.cards, page, text: asked.text, history: turn.history, followed,
+      distress: /1-800-GAMBLER/.test(out.text),
+    });
+    if (offer) {
+      const at = out.cards.findIndex((c) => c.type === 'chips');
+      out.cards.splice(at === -1 ? out.cards.length : at, 0, offer);
+    }
 
     let message;
     if (guest) {
@@ -279,6 +292,7 @@ export default async function handler(req, res) {
         rounds: out.meta.rounds, tools: out.meta.tools, cards: out.cards.length,
         card_types: [...new Set(out.cards.map((c) => c.type))],
         corrections: out.meta.corrections, fell_back: !!out.meta.fellBack, pro_only: out.meta.proOnly || null,
+        follow_offered: offer ? `${offer.sport}:${offer.slug}` : null, follows: followed.length,
         model: out.meta.model, duration_ms: Date.now() - started,
         input_tokens: out.meta.usage.input, output_tokens: out.meta.usage.output,
         cache_read_tokens: out.meta.usage.cacheRead,
