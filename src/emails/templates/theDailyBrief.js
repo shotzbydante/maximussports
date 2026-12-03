@@ -15,6 +15,8 @@
  * sections until they are rebuilt on this layout.
  */
 import { EmailShell } from '../EmailShell.js';
+import { button } from '../kit.js';
+import { teamCard, teamCardText, otherTeamsLine, followPrompt, followPromptText, proBand, proBandText, askLine, askLineText, blockHead, nflLogo as kitLogo } from '../blocks.js';
 import { recordText } from '../dailyBrief/model.js';
 
 const F = "'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif";
@@ -33,12 +35,12 @@ const UTM = 'utm_source=email&utm_medium=email&utm_campaign=daily_brief';
 const NFL_URL = `${SITE}/nfl?${UTM}`;
 const NFL_PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
 const NBA_URL = `${SITE}/nba?${UTM}`;
+const RECORD_URL = `${SITE}/record?${UTM}`;
+const CAMPAIGN = 'daily_brief';
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const played = (r) => (r ? r.won + r.lost + r.push : 0);
-const nflLogo = (abbrev, size = 26) => (abbrev
-  ? `<img src="https://a.espncdn.com/i/teamlogos/nfl/500/${esc(String(abbrev).toLowerCase())}.png" alt="" width="${size}" height="${size}" style="display:inline-block;width:${size}px;height:${size}px;vertical-align:middle;border:0;" />`
-  : '');
+const nflLogo = (abbrev, size = 26) => kitLogo(abbrev, size);
 
 /* ── Pieces ──────────────────────────────────────────────────────────────── */
 
@@ -76,12 +78,6 @@ const sportHead = (name, aside = '') => row(`
     <td align="right" style="font-size:13px;color:${INK3};font-family:${F};">${esc(aside)}</td>
   </tr></table>`, '26px 24px 10px');
 
-const subHead = (text, aside = '') => row(`
-  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
-    <td style="font-size:15px;font-weight:700;color:${INK};font-family:${F};">${esc(text)}</td>
-    <td align="right" style="font-size:13px;color:${INK3};font-family:${F};">${esc(aside)}</td>
-  </tr></table>`, '8px 24px 8px');
-
 function tiles(items) {
   const shown = items.filter(Boolean);
   if (!shown.length) return '';
@@ -107,51 +103,17 @@ const chip = (status) => {
   const s = STATUS[status] || STATUS.push;
   return `<span style="display:inline-block;font-size:12px;font-weight:700;color:${s.color};background-color:${s.bg};border-radius:999px;padding:2px 9px;font-family:${F};">${s.word}</span>`;
 };
-const statusWord = (status) => {
-  const s = STATUS[status] || STATUS.push;
-  return `<span style="font-weight:700;color:${s.color};">${s.word.toLowerCase()}</span>`;
-};
 
 /** A graded call: chip, what it was, where it was priced, and the review's note. */
-function resultCard({ status, label, meta, note }) {
+function resultCard({ status, label, meta, metaHtml, note }) {
   return row(card(`
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
       <td style="font-size:17px;font-weight:800;letter-spacing:-0.01em;color:${INK};font-family:${F};">${esc(label)}</td>
       <td align="right" style="white-space:nowrap;">${chip(status)}</td>
     </tr></table>
-    ${meta ? `<p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${esc(meta)}</p>` : ''}
+    ${meta || metaHtml ? `<p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${metaHtml || esc(meta)}</p>` : ''}
     ${note ? `<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${INK2};font-family:${F};">${esc(note)}</p>` : ''}`,
   { border: status === 'won' ? '#bfe3d3' : status === 'lost' ? '#f1cfc6' : HAIR }), '0 24px 10px');
-}
-
-function spotlightCard(g, title) {
-  const calls = g.calls.map((c) => `
-    <tr><td style="padding:9px 0 0;border-top:1px solid ${HAIR};font-family:${F};">
-      <p style="margin:0;font-size:14px;line-height:20px;color:${INK};font-family:${F};"><span style="font-weight:700;">${esc(c.label)}</span> ${statusWord(c.status)}${c.recommended ? ` <span style="color:${INK3};">(pick)</span>` : ''}</p>
-      ${c.note ? `<p style="margin:2px 0 9px;font-size:13px;line-height:19px;color:${INK2};font-family:${F};">${esc(c.note)}</p>` : '<p style="margin:0 0 9px;font-size:1px;line-height:1px;">&nbsp;</p>'}
-    </td></tr>`).join('');
-  return row(card(`
-    <p style="margin:0;font-size:13px;font-weight:700;color:${INK3};font-family:${F};">${esc(title)}</p>
-    <p style="margin:8px 0 12px;font-size:23px;line-height:28px;font-weight:800;letter-spacing:-0.02em;color:${INK};font-family:${F};">
-      ${nflLogo(g.winner.abbrev)}&nbsp;${esc(g.winner.name)} ${g.winner.score}<span style="color:${INK3};font-weight:600;">,</span>
-      <span style="color:${INK2};font-weight:700;">${nflLogo(g.loser.abbrev)}&nbsp;${esc(g.loser.name)} ${g.loser.score}</span>
-    </p>
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">${calls}</table>`,
-  { pad: '14px 16px 4px' }), '0 24px 12px');
-}
-
-function gamesTable(games) {
-  if (!games.length) return '';
-  const side = (t, won) => `<span style="font-weight:${won ? 800 : 500};color:${won ? INK : INK2};">${esc(t.abbrev)} ${t.score}</span>`;
-  const rows = games.map((g, i) => {
-    const calls = g.calls.map((c) => `${c.recommended ? '<span style="font-weight:700;">' : '<span>'}${esc(c.label)}</span> ${statusWord(c.status)}`).join(' <span style="color:#b9c4d4;">&middot;</span> ');
-    return `
-    <tr><td style="padding:10px 0;${i ? `border-top:1px solid ${HAIR};` : ''}font-family:${F};">
-      <p style="margin:0;font-size:15px;color:${INK};font-family:${F};">${side(g.away, g.winner === g.away)}<span style="color:${INK3};">, </span>${side(g.home, g.winner === g.home)}</p>
-      <p style="margin:3px 0 0;font-size:13px;line-height:19px;color:${INK2};font-family:${F};">${calls}</p>
-    </td></tr>`;
-  }).join('');
-  return row(card(`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">${rows}</table>`, { pad: '4px 16px' }));
 }
 
 function nflGameCard(g) {
@@ -171,16 +133,6 @@ function nflGameCard(g) {
     ${pick || `<p style="margin:10px 0 0;font-size:14px;color:${INK2};font-family:${F};">No recommended pick on this game.</p>`}
     ${g.read ? `<p style="margin:12px 0 0;font-size:14px;line-height:21px;color:${INK};font-family:${F};">${esc(g.read)}</p>` : ''}
     ${g.leans.length ? `<p style="margin:10px 0 0;font-size:13px;line-height:19px;color:${INK3};font-family:${F};">Leans, not bets: ${esc(g.leans.join(', '))}</p>` : ''}`), '0 24px 12px');
-}
-
-function numbers(list) {
-  if (!list?.length) return '';
-  const rows = list.map((n, i) => `
-    <tr>
-      <td width="84" valign="middle" style="width:84px;padding:10px 0;${i ? `border-top:1px solid ${HAIR};` : ''}font-size:24px;font-weight:800;letter-spacing:-0.03em;color:${INK};font-family:${F};">${esc(n.value)}</td>
-      <td valign="middle" style="padding:10px 0;${i ? `border-top:1px solid ${HAIR};` : ''}font-size:13px;line-height:19px;color:${INK2};font-family:${F};">${esc(n.label)}</td>
-    </tr>`).join('');
-  return row(card(`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">${rows}</table>`, { pad: '4px 16px' }));
 }
 
 const take = (text) => (text ? row(`
@@ -207,84 +159,98 @@ function nflSeasonLine(s) {
   return para(line, { color: INK3, size: 13 });
 }
 
-function nflBlock(nfl) {
+/** "NO at CHI" with each team's logo beside its code. */
+function matchupWithLogos(matchup) {
+  const m = /^(\S+) at (\S+)$/.exec(matchup || '');
+  if (!m) return esc(matchup || '');
+  return `${nflLogo(m[1], 16)}&nbsp;${esc(m[1])} at ${nflLogo(m[2], 16)}&nbsp;${esc(m[2])}`;
+}
+
+/** What is still to play: the games, our pick on each, and the way to the board. */
+function nflToday(nfl) {
   if (!nfl) return '';
-  const out = [sportHead('NFL', nfl.week ? `Week ${nfl.week}` : '')];
-  const y = nfl.yesterday;
-  if (y) {
-    out.push(subHead(`${y.day}’s results`));
-    out.push(tiles([
-      played(y.picks) ? { big: recordText(y.picks), small: 'Recommended picks' } : null,
-      played(y.leans) ? { big: recordText(y.leans), small: 'Leans on every other market' } : null,
-      played(y.totals) ? { big: recordText(y.totals), small: 'All totals' } : null,
-    ]));
-    for (const p of y.recommended) {
-      out.push(resultCard({ status: p.status, label: p.label, meta: [p.matchup, p.final, [p.price, p.book ? `at ${p.book}` : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · '), note: p.note }));
-    }
-    if (y.spotlight) out.push(spotlightCard(y.spotlight, y.games.length === 1 ? `${y.day} night` : `${y.day} night, the late game`));
-    const rest = y.games.filter((g) => g !== y.spotlight);
-    if (rest.length) {
-      out.push(subHead('Every other game', 'Our calls, graded'));
-      out.push(gamesTable(rest));
-    }
-  }
+  const out = [];
   const t = nfl.today;
   if (t) {
-    out.push(subHead(t.when === 'tonight' ? 'Tonight' : 'Today'));
-    for (const g of t.games) out.push(nflGameCard(g));
-    out.push(numbers(nfl.numbers));
+    out.push(sportHead(t.when === 'tonight' ? 'Tonight in the NFL' : 'Today in the NFL', nfl.week ? `Week ${nfl.week}` : ''));
+    for (const g of t.games.slice(0, 3)) out.push(nflGameCard(g));
+    if (t.games.length > 3) out.push(para(`And ${t.games.length - 3} more ${t.games.length - 3 === 1 ? 'game' : 'games'} on the board.`, { color: INK3, size: 13 }));
     out.push(take(nfl.take));
-    out.push(para(nfl.also));
-  } else if (!y) {
+    out.push(row(button('See every game four ways', `${NFL_PICKS_URL}&utm_content=today_button`, { full: true }), '2px 24px 8px'));
+  } else if (!nfl.yesterday) {
     // A quiet day: no results and no kickoff, so the brief about what is next carries the section.
+    out.push(sportHead('NFL', nfl.week ? `Week ${nfl.week}` : ''));
     if (nfl.headline) out.push(para(nfl.headline, { color: INK, size: 17 }));
     out.push(para(nfl.dek));
     for (const text of nfl.next) out.push(row(card(`<p style="margin:0;font-size:14px;line-height:21px;color:${INK};font-family:${F};">${esc(text)}</p>`), '0 24px 10px'));
-    out.push(numbers(nfl.numbers));
     out.push(take(nfl.take));
-    out.push(para(nfl.also));
+    out.push(row(button('Open the NFL board', `${NFL_PICKS_URL}&utm_content=today_button`, { full: true }), '2px 24px 8px'));
   }
-  out.push(nflSeasonLine(nfl.season));
-  out.push(link('All NFL picks and results', NFL_PICKS_URL));
   return out.join('');
 }
 
-function nbaScores(games) {
-  const cell = (g) => (g ? `
-    <td width="50%" style="padding:7px 0;font-size:14px;color:${INK2};font-family:${F};">
-      <span style="font-weight:${g.homeWon ? 500 : 800};color:${g.homeWon ? INK2 : INK};">${esc(g.away.abbrev)} ${g.away.score}</span><span style="color:${INK3};">, </span><span style="font-weight:${g.homeWon ? 800 : 500};color:${g.homeWon ? INK : INK2};">${esc(g.home.abbrev)} ${g.home.score}</span>
-    </td>` : '<td width="50%"></td>');
-  const rows = [];
-  for (let i = 0; i < games.length; i += 2) {
-    rows.push(`<tr${i ? ` style="border-top:1px solid ${HAIR};"` : ''}>${cell(games[i])}${cell(games[i + 1])}</tr>`);
+/** Yesterday, kept short: the records, the recommended picks, and a link to every game. */
+function nflYesterday(nfl) {
+  const y = nfl?.yesterday;
+  if (!y) return '';
+  const out = [sportHead(`${y.day} in the NFL`, 'Our calls, graded')];
+  out.push(tiles([
+    played(y.picks) ? { big: recordText(y.picks), small: 'Recommended picks' } : null,
+    played(y.leans) ? { big: recordText(y.leans), small: 'Leans on every other market' } : null,
+    played(y.totals) ? { big: recordText(y.totals), small: 'All totals' } : null,
+  ]));
+  for (const p of y.recommended.slice(0, 3)) {
+    out.push(resultCard({
+      status: p.status, label: p.label, note: p.note,
+      metaHtml: [matchupWithLogos(p.matchup), esc(p.final), esc([p.price, p.book ? `at ${p.book}` : ''].filter(Boolean).join(' '))].filter(Boolean).join(' &middot; '),
+    }));
   }
-  return row(card(`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">${rows.join('')}</table>`, { pad: '6px 16px' }));
+  out.push(nflSeasonLine(nfl.season));
+  out.push(link(`All ${y.games.length} ${y.games.length === 1 ? 'game' : 'games'}, every call graded`, `${RECORD_URL}&utm_content=yesterday_link`));
+  return out.join('');
+}
+
+/** The reader's teams, or the prompt to follow one. */
+function teamsBlock(data) {
+  const teams = (data.myTeams || []).slice(0, 3);
+  const others = data.otherTeams || [];
+  if (teams.length === 0 && others.length === 0) return followPrompt({ campaign: CAMPAIGN });
+  const out = [];
+  if (teams.length) {
+    out.push(blockHead(teams.length === 1 ? 'Your team' : 'Your teams', (data.myTeamsTotal || teams.length) > teams.length ? `${teams.length} of ${data.myTeamsTotal}` : ''));
+    for (const t of teams) out.push(teamCard(t, { campaign: CAMPAIGN }));
+  } else {
+    // Follows teams in other sports only: still worth offering football.
+    out.push(followPrompt({ campaign: CAMPAIGN }));
+  }
+  out.push(otherTeamsLine(others, { campaign: CAMPAIGN }));
+  return out.join('');
 }
 
 function nbaBlock(nba) {
   if (!nba) return '';
-  const out = [sportHead('NBA', 'Around the league')];
-  const ln = nba.lastNight;
-  if (ln) {
-    out.push(subHead('Last night', ln.record ? `Our picks: ${recordText(ln.record)}` : ''));
-    for (const p of ln.picks) out.push(resultCard({ status: p.status, label: p.label, meta: p.matchup, note: p.text }));
-    out.push(nbaScores(ln.games));
-  }
+  const out = [sportHead('NBA', nba.lastNight?.record ? `Last night: ${recordText(nba.lastNight.record)} on our picks` : '')];
   const picks = nba.tonight?.picks || [];
-  if (picks.length || nba.dek) {
-    out.push(subHead('Tonight', nba.tonight?.pickCount ? `${nba.tonight.pickCount} ${nba.tonight.pickCount === 1 ? 'pick' : 'picks'} on the card` : ''));
+  const count = nba.tonight?.pickCount || 0;
+  if (picks.length) {
+    const p = picks[0];
+    out.push(row(card(`
+      <p style="margin:0;font-size:12px;font-weight:700;color:${INK3};font-family:${F};">Tonight&rsquo;s strongest call</p>
+      <p style="margin:3px 0 0;font-size:17px;font-weight:800;letter-spacing:-0.01em;color:${INK};font-family:${F};">${esc(p.label)}</p>
+      <p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${esc([p.matchup, p.tip, p.conviction != null ? `conviction ${p.conviction}` : ''].filter(Boolean).join(' · '))}</p>
+      ${p.why ? `<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${INK2};font-family:${F};">${esc(p.why)}</p>` : ''}`), '0 24px 10px'));
+  } else {
     out.push(para(nba.dek));
-    for (const p of picks) {
-      out.push(row(card(`
-        <p style="margin:0;font-size:17px;font-weight:800;letter-spacing:-0.01em;color:${INK};font-family:${F};">${esc(p.label)}</p>
-        <p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${esc([p.matchup, p.tip, p.conviction != null ? `conviction ${p.conviction}` : ''].filter(Boolean).join(' · '))}</p>
-        ${p.why ? `<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${INK2};font-family:${F};">${esc(p.why)}</p>` : ''}`), '0 24px 10px'));
-    }
-    out.push(take(nba.take));
   }
-  out.push(para(nba.also));
-  out.push(link('Tonight’s NBA board', NBA_URL));
+  out.push(link(count > 1 ? `All ${count} NBA picks tonight, and last night’s scores` : 'Tonight’s NBA board and last night’s scores', `${NBA_URL}&utm_content=nba_link`));
   return out.join('');
+}
+
+/** A question worth asking today, from what is on the board. */
+function askQuestion(b) {
+  const g = b.nfl?.today?.games?.[0];
+  if (g) return `Who has the edge in ${g.away.name} at ${g.home.name}?`;
+  return 'Which NFL game has the best price this week?';
 }
 
 /* ── Public API ──────────────────────────────────────────────────────────── */
@@ -295,21 +261,34 @@ export function getSubject(data = {}) {
   return data.dailyBrief?.subject || 'The Daily Brief';
 }
 
+/**
+ * Short on purpose: what is next and our pick on it, the reader's teams,
+ * then yesterday in a few lines. Each block ends in a link to the page that
+ * holds the rest, so the email is a way in, not a copy of the site.
+ *
+ * Beyond `dailyBrief`, reads per reader: `myTeams` (followed NFL teams from
+ * buildNflTeamHub), `myTeamsTotal`, `otherTeams` ({ name, path } for follows
+ * in other sports), `isPro` and `unsubscribeUrl`.
+ */
 export function renderHTML(data = {}) {
   const b = data.dailyBrief || FALLBACK;
+  const followsTeams = (data.myTeams || []).length > 0;
   const content = `
 ${hero(b)}
-${nflBlock(b.nfl)}
-${nbaBlock(b.nba)}
+${nflToday(b.nfl)}
 ${b.empty ? row(`<p style="margin:18px 0 0;font-size:15px;line-height:22px;color:${INK2};font-family:${F};">We could not load today’s board for this email. It is live on the site.</p>`) : ''}
-${row('', '8px 24px 0')}
-${row(`<p style="margin:0;font-size:11px;line-height:17px;color:${INK3};font-family:${F};">21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.</p>`, '4px 24px 8px')}`;
+${b.empty ? '' : teamsBlock(data)}
+${b.empty ? '' : proBand({ campaign: CAMPAIGN, lead: followsTeams ? 'teams' : 'picks', isPro: data.isPro })}
+${nflYesterday(b.nfl)}
+${nbaBlock(b.nba)}
+${b.empty ? '' : askLine({ campaign: CAMPAIGN, question: askQuestion(b) })}
+${row(`<p style="margin:0;font-size:11px;line-height:17px;color:${INK3};font-family:${F};">21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.</p>`, '8px 24px 8px')}`;
 
   return EmailShell({
     content,
     previewText: b.dek || b.headline,
     userId: data.userId || '',
-    campaign: 'daily_brief',
+    campaign: CAMPAIGN,
     unsubscribeUrl: data.unsubscribeUrl || '',
     emailName: 'The Daily Brief',
     ctaUrl: `${SITE}/?${UTM}&utm_content=footer_button`,
@@ -321,41 +300,52 @@ export function renderText(data = {}) {
   const b = data.dailyBrief || FALLBACK;
   const out = [`The Daily Brief, ${b.date}`, '', b.headline, b.dek, ''];
   const nfl = b.nfl;
-  if (nfl) {
-    out.push(`NFL${nfl.week ? `, Week ${nfl.week}` : ''}`, '-'.repeat(32));
-    const y = nfl.yesterday;
-    if (y) {
-      out.push(`${y.day}: picks ${recordText(y.picks)}, leans ${recordText(y.leans)}, totals ${recordText(y.totals)}`);
-      for (const p of y.recommended) out.push(`  ${p.status.toUpperCase()}: ${p.label} (${p.matchup}; ${p.final}). ${p.note}`);
-      for (const g of y.games) out.push(`  ${g.away.abbrev} ${g.away.score}, ${g.home.abbrev} ${g.home.score}: ${g.calls.map((c) => `${c.label} ${c.status}`).join('; ')}`);
-      out.push('');
+  if (nfl?.today) {
+    out.push(`NFL ${nfl.today.when.toUpperCase()}${nfl.week ? `, Week ${nfl.week}` : ''}`, '-'.repeat(32));
+    for (const g of nfl.today.games) {
+      out.push(`${g.away.name} at ${g.home.name}, ${g.kickoff}`);
+      for (const p of g.picks) out.push(`  Our pick: ${p.label} ${p.price}${p.book ? ` at ${p.book}` : ''}${p.ev ? ` (${p.ev})` : ''}`);
+      if (g.read) out.push(`  ${g.read}`);
+      if (g.leans.length) out.push(`  Leans, not bets: ${g.leans.join(', ')}`);
     }
-    if (nfl.today) {
-      for (const g of nfl.today.games) {
-        out.push(`${g.away.name} at ${g.home.name}, ${g.kickoff}`);
-        for (const p of g.picks) out.push(`  Our pick: ${p.label} ${p.price}${p.book ? ` at ${p.book}` : ''}${p.ev ? ` (${p.ev})` : ''}`);
-        if (g.read) out.push(`  ${g.read}`);
-        if (g.leans.length) out.push(`  Leans, not bets: ${g.leans.join(', ')}`);
-      }
-      out.push('');
-    }
+    if (nfl.take) out.push(`Maximus's take: ${nfl.take}`);
+    out.push(`Every game four ways: ${NFL_PICKS_URL}`, '');
+  } else if (nfl && !nfl.yesterday) {
+    out.push('NFL', '-'.repeat(32));
     for (const t of nfl.next) out.push(`  ${t}`);
-    if (nfl.today || !y) { if (nfl.take) out.push(`Maximus's take: ${nfl.take}`); if (nfl.also) out.push(nfl.also); }
-    out.push(`All NFL picks and results: ${NFL_PICKS_URL}`, '');
+    if (nfl.take) out.push(`Maximus's take: ${nfl.take}`);
+    out.push(`The NFL board: ${NFL_PICKS_URL}`, '');
+  }
+  if (!b.empty) {
+    const teams = (data.myTeams || []).slice(0, 3);
+    if (teams.length) {
+      out.push('YOUR TEAMS', '-'.repeat(32));
+      for (const t of teams) out.push(teamCardText(t, { campaign: CAMPAIGN }));
+      out.push('');
+    } else {
+      out.push(followPromptText({ campaign: CAMPAIGN }), '');
+    }
+    const pro = proBandText({ campaign: CAMPAIGN, lead: teams.length ? 'teams' : 'picks', isPro: data.isPro });
+    if (pro) out.push(pro, '');
+  }
+  const y = nfl?.yesterday;
+  if (y) {
+    out.push(`NFL, ${y.day}`, '-'.repeat(32));
+    out.push(`Picks ${recordText(y.picks)}, leans ${recordText(y.leans)}, totals ${recordText(y.totals)}`);
+    for (const p of y.recommended) out.push(`  ${p.status.toUpperCase()}: ${p.label} (${p.matchup}; ${p.final}). ${p.note}`);
+    for (const g of y.games) out.push(`  ${g.away.abbrev} ${g.away.score}, ${g.home.abbrev} ${g.home.score}: ${g.calls.map((c) => `${c.label} ${c.status}`).join('; ')}`);
+    out.push(`Every call graded: ${RECORD_URL}`, '');
   }
   const nba = b.nba;
   if (nba) {
     out.push('NBA', '-'.repeat(32));
-    if (nba.lastNight) {
-      if (nba.lastNight.record) out.push(`Last night, our picks: ${recordText(nba.lastNight.record)}`);
-      for (const p of nba.lastNight.picks) out.push(`  ${p.status.toUpperCase()}: ${p.label} (${p.matchup}). ${p.text}`);
-      out.push(`  ${nba.lastNight.games.map((g) => `${g.away.abbrev} ${g.away.score}, ${g.home.abbrev} ${g.home.score}`).join(' | ')}`);
-    }
-    if (nba.dek) out.push('', nba.dek);
-    for (const p of nba.tonight?.picks || []) out.push(`  ${p.label} (${p.matchup}, ${p.tip}). ${p.why}`);
-    if (nba.take) out.push(`Maximus's take: ${nba.take}`);
+    if (nba.lastNight?.record) out.push(`Last night, our picks: ${recordText(nba.lastNight.record)}`);
+    const p = nba.tonight?.picks?.[0];
+    if (p) out.push(`Tonight's strongest call: ${p.label} (${p.matchup}, ${p.tip}). ${p.why}`);
+    else if (nba.dek) out.push(nba.dek);
     out.push(`Tonight's NBA board: ${NBA_URL}`, '');
   }
+  if (!b.empty) out.push(askLineText({ campaign: CAMPAIGN }), '');
   out.push('21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', data.unsubscribeUrl ? `Unsubscribe from The Daily Brief: ${data.unsubscribeUrl}` : `${SITE}/settings to manage emails.`);
   return out.filter((l) => l != null).join('\n');
 }

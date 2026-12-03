@@ -12,19 +12,27 @@
  */
 
 import { EmailShell } from '../EmailShell.js';
+import { COLOR, FONT as KIT_FONT, RADIUS } from '../kit.js';
+import { teamCard, teamCardText, followPrompt, followPromptText } from '../blocks.js';
+import { NFL_TEAMS } from '../../sports/nfl/teams.js';
 import { launchPicks, launchLeans, pickCard, leanCard, sectionTitle } from './nflLaunch.js';
 
-const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const NAVY = '#0f2440';
-const TEXT = '#1a1a2e';
-const BODY = '#4b5563';
-const DIM = '#8a94a6';
-const BORDER = '#e8ecf0';
+const F = KIT_FONT;
+const NAVY = COLOR.ink;
+const TEXT = COLOR.ink;
+const BODY = COLOR.ink2;
+const DIM = COLOR.ink3;
+const BORDER = COLOR.hair;
 const SITE = 'https://maximussports.ai';
 const UTM = 'utm_source=email&utm_medium=email&utm_campaign=nfl_picks';
 const PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
 const RECORD_URL = `${SITE}/record?${UTM}`;
 const PRO_URL = `${SITE}/settings?openBilling=1&${UTM}&utm_content=pro_band`;
+
+const NFL_SLUGS = new Set(NFL_TEAMS.map((t) => t.slug));
+const CAMPAIGN = 'nfl_picks';
+/** Does this reader follow an NFL team at all? */
+const followsNfl = (data) => (data.myTeams || []).length > 0 || (data.pinnedSlugs || []).some((s) => NFL_SLUGS.has(s));
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -130,7 +138,7 @@ function teamRow(t) {
   return `
 <tr>
   <td style="padding:0 24px 10px;" class="section-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-radius:8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-radius:${RADIUS.card}px;">
       <tr>
         <td width="44" valign="top" style="width:44px;padding:13px 0 12px 14px;">${img}</td>
         <td valign="top" style="padding:12px 16px 12px 8px;font-family:${F};">
@@ -155,9 +163,9 @@ export function renderHTML(data = {}) {
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
       <tr>
         <td valign="middle" style="font-family:${F};">
-          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:#7fb2e5;letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">${wk} &middot; Maximus&rsquo;s picks</p>
+          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:${COLOR.onInkMeta};letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">${wk} &middot; Maximus&rsquo;s picks</p>
           <h1 class="hero-h1" style="margin:0;font-size:28px;font-weight:800;color:#ffffff;line-height:1.15;letter-spacing:-0.02em;font-family:${F};">${esc(headline(c))}</h1>
-          <p style="margin:10px 0 0;font-size:14px;color:#d6e2f0;line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, here` : 'Here'} is the board for the ${plural(c.games, 'game')} still to play. Every pick is locked at the price shown and graded in public.</p>
+          <p style="margin:10px 0 0;font-size:14px;color:${COLOR.onInkDim};line-height:21px;font-family:${F};">${displayName ? `${esc(displayName)}, here` : 'Here'} is the board for the ${plural(c.games, 'game')} still to play. Every pick is locked at the price shown and graded in public.</p>
         </td>
         <td width="92" valign="middle" align="right" style="width:92px;padding-left:10px;">
           <img src="${SITE}/mascot.png" alt="" width="84" height="84" style="display:block;width:84px;height:84px;border:0;" />
@@ -181,21 +189,28 @@ export function renderHTML(data = {}) {
   const proBlock = !data.isPro && c.picks.length > 0 ? `
 <tr>
   <td style="padding:4px 24px 14px;" class="section-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:#eef4fd;border-radius:8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:${COLOR.blueSoft};border-radius:${RADIUS.card}px;">
       <tr>
         <td style="padding:14px 16px;font-family:${F};">
           <p style="margin:0;font-size:14px;font-weight:700;color:${NAVY};line-height:20px;font-family:${F};">Pro members got ${c.picks.length === 1 ? 'this pick' : 'each of these picks'} by email the moment it locked.</p>
           <p style="margin:4px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">${moved > 0 ? `${moved === c.picks.length ? (moved === 1 ? 'Its' : 'Each one&rsquo;s') : `${moved} of these picks&rsquo;`} locked number is still better than the market now. ` : ''}Pick alerts, 150 Ask Maximus questions a day and every sportsbook&rsquo;s price side by side, for $7.99 a month.</p>
-          <p style="margin:10px 0 0;font-family:${F};"><a href="${PRO_URL}" style="display:inline-block;background-color:#2d6ca8;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:6px;font-family:${F};">Get pick alerts</a></p>
+          <p style="margin:10px 0 0;font-family:${F};"><a href="${PRO_URL}" style="display:inline-block;background-color:${COLOR.blue};color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:6px;font-family:${F};">Get pick alerts</a></p>
         </td>
       </tr>
     </table>
   </td>
 </tr>` : '';
 
-  const teamsBlock = c.teams.length > 0
-    ? `${sectionTitle('Your teams', c.teams.length === 1 ? 'Your team this week' : 'Your teams this week')}${c.teams.map(teamRow).join('')}`
-    : '';
+  // The full followed-team card when the run built it (data.myTeams, from
+  // buildNflTeamHub); the short row from the board otherwise. A reader who
+  // follows no NFL team is asked to pick one.
+  const hubTeams = (data.myTeams || []).slice(0, 3);
+  const teamsTitle = (n) => sectionTitle('Your teams', n === 1 ? 'Your team this week' : 'Your teams this week');
+  const teamsBlock = hubTeams.length > 0
+    ? `${teamsTitle(hubTeams.length)}${hubTeams.map((t) => teamCard(t, { campaign: CAMPAIGN })).join('')}`
+    : c.teams.length > 0
+      ? `${teamsTitle(c.teams.length)}${c.teams.map(teamRow).join('')}`
+      : followsNfl(data) ? '' : `<tr><td style="height:8px;font-size:0;line-height:0;">&nbsp;</td></tr>${followPrompt({ campaign: CAMPAIGN })}`;
 
   const leansBlock = c.leans.length > 0
     ? `${sectionTitle('Leans, not recommended bets', 'The rest of the board')}
@@ -209,7 +224,7 @@ export function renderHTML(data = {}) {
   const close = `
 <tr>
   <td style="padding:18px 24px 6px;" class="section-td">
-    <p style="margin:0;font-size:13px;color:${BODY};line-height:20px;font-family:${F};">See every game four ways on <a href="${PICKS_URL}" style="color:#2d6ca8;font-weight:700;text-decoration:none;">the full board</a>, and every past pick, price and result on <a href="${RECORD_URL}" style="color:#2d6ca8;font-weight:700;text-decoration:none;">the public record</a>.</p>
+    <p style="margin:0;font-size:13px;color:${BODY};line-height:20px;font-family:${F};">See every game four ways on <a href="${PICKS_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the full board</a>, and every past pick, price and result on <a href="${RECORD_URL}" style="color:${COLOR.blue};font-weight:700;text-decoration:none;">the public record</a>.</p>
     <p style="margin:12px 0 0;font-size:11px;color:${DIM};line-height:17px;font-family:${F};">21+. For entertainment only. Lines move: check the price before you bet. Gambling problem? Call 1-800-GAMBLER.</p>
   </td>
 </tr>`;
@@ -244,7 +259,14 @@ export function renderText(data = {}) {
   } else {
     out.push('Nothing is recommended right now. No sportsbook is paying more than the fair price on the games left.', '');
   }
-  if (c.teams.length > 0) {
+  const hubTeams = (data.myTeams || []).slice(0, 3);
+  if (hubTeams.length > 0) {
+    out.push('YOUR TEAMS');
+    for (const t of hubTeams) out.push(teamCardText(t, { campaign: CAMPAIGN }));
+    out.push('');
+  } else if (c.teams.length === 0 && !followsNfl(data)) {
+    out.push(followPromptText({ campaign: CAMPAIGN }), '');
+  } else if (c.teams.length > 0) {
     out.push('YOUR TEAMS');
     for (const t of c.teams) out.push(`- ${t.team} ${t.versus}, ${kickoff(t.kickoff)}${t.line ? `. ${t.line}` : ''}. ${t.call.kind === 'pick' ? 'Our pick: ' : t.call.kind === 'lean' ? 'Lean: ' : ''}${t.call.text}`);
     out.push('');

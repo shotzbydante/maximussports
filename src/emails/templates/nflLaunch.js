@@ -7,16 +7,17 @@
  */
 
 import { EmailShell } from '../EmailShell.js';
+import { COLOR, FONT as KIT_FONT, RADIUS } from '../kit.js';
 import { recommendedPicks, summarizePick } from '../../features/nfl/picks/pickSummary.js';
 
-const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const NAVY = '#0f2440';
-const ACCENT = '#2d6ca8';
-const RED = '#c8102e';
-const TEXT = '#1a1a2e';
-const BODY = '#4b5563';
-const DIM = '#8a94a6';
-const BORDER = '#e8ecf0';
+const F = KIT_FONT;
+const NAVY = COLOR.ink;
+const ACCENT = COLOR.blue;
+const RED = COLOR.blue;
+const TEXT = COLOR.ink;
+const BODY = COLOR.ink2;
+const DIM = COLOR.ink3;
+const BORDER = COLOR.hair;
 const SITE = 'https://maximussports.ai';
 const UTM = 'utm_source=email&utm_medium=email&utm_campaign=nfl_launch';
 const PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
@@ -100,7 +101,7 @@ export function pickCard(p) {
   return `
 <tr>
   <td style="padding:0 24px 12px;" class="section-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid #16a34a;border-radius:8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid #16a34a;border-radius:${RADIUS.card}px;">
       <tr>
         <td style="padding:14px 16px 13px;font-family:${F};" class="card-td">
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
@@ -127,7 +128,7 @@ export function leanCard(p) {
   return `
 <tr>
   <td style="padding:0 24px 10px;" class="section-td">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid #94a3b8;border-radius:8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border:1px solid ${BORDER};border-left:4px solid #94a3b8;border-radius:${RADIUS.card}px;">
       <tr>
         <td style="padding:12px 16px 11px;font-family:${F};" class="card-td">
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
@@ -172,7 +173,7 @@ function bullet(title, text) {
 }
 
 function statTile(big, small) {
-  return `<td width="33%" valign="top" style="padding:12px 8px;text-align:center;background-color:#f7f8fa;border:1px solid ${BORDER};border-radius:8px;font-family:${F};">
+  return `<td width="33%" valign="top" style="padding:12px 8px;text-align:center;background-color:#f7f8fa;border:1px solid ${BORDER};border-radius:${RADIUS.card}px;font-family:${F};">
     <p style="margin:0;font-size:20px;font-weight:800;color:${NAVY};line-height:24px;font-family:${F};">${big}</p>
     <p style="margin:3px 0 0;font-size:11px;color:${BODY};line-height:15px;font-family:${F};">${small}</p>
   </td>`;
@@ -185,7 +186,7 @@ function screenshotBlock(shots = []) {
 <tr>
   <td style="padding:0 24px 14px;" class="section-td">
     <a href="${esc(s.link || NFL_URL)}" style="text-decoration:none;">
-      <img src="${esc(s.url)}" alt="${esc(s.alt || s.caption || 'Maximus Sports NFL')}" width="512" style="display:block;width:100%;max-width:512px;height:auto;border:1px solid ${BORDER};border-radius:8px;" />
+      <img src="${esc(s.url)}" alt="${esc(s.alt || s.caption || 'Maximus Sports NFL')}" width="512" style="display:block;width:100%;max-width:512px;height:auto;border:1px solid ${BORDER};border-radius:${RADIUS.card}px;" />
     </a>
     ${s.caption ? `<p style="margin:6px 0 0;font-size:12px;color:${DIM};line-height:17px;text-align:center;font-family:${F};">${esc(s.caption)}</p>` : ''}
   </td>
@@ -214,9 +215,9 @@ export function renderHTML(data = {}) {
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
       <tr>
         <td valign="middle" style="font-family:${F};">
-          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:#7fb2e5;letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">New on Maximus Sports${week ? ` &middot; NFL Week ${week}` : ''}</p>
+          <p style="margin:0 0 8px;font-size:11px;font-weight:700;color:${COLOR.onInkMeta};letter-spacing:0.14em;text-transform:uppercase;font-family:${F};">New on Maximus Sports${week ? ` &middot; NFL Week ${week}` : ''}</p>
           <h1 class="hero-h1" style="margin:0;font-size:30px;font-weight:800;color:#ffffff;line-height:1.15;letter-spacing:-0.02em;font-family:${F};">Football is here.</h1>
-          <p style="margin:10px 0 0;font-size:15px;color:#d6e2f0;line-height:22px;font-family:${F};">The NFL is live in the app, with a brand-new picks engine built for it.</p>
+          <p style="margin:10px 0 0;font-size:15px;color:${COLOR.onInkDim};line-height:22px;font-family:${F};">The NFL is live in the app, with a brand-new picks engine built for it.</p>
         </td>
         <td width="104" valign="middle" align="right" style="width:104px;padding-left:10px;">
           <img src="${SITE}/mascot.png" alt="Maximus, the Maximus Sports football mascot" width="96" height="96" style="display:block;width:96px;height:96px;border:0;" />
