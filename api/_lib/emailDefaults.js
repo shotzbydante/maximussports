@@ -34,6 +34,9 @@ export const DEFAULT_EMAIL_PREFS = {
   nfl_picks:           true,
   // Pro only: an email the moment a recommended pick is locked. On unless switched off.
   nfl_pick_alerts:     true,
+  // A note when Maximus has a recommended pick on a followed NFL team's game.
+  // For an account with no stored choice this follows nfl_picks.
+  nfl_team_picks:      true,
 
   // MLB
   mlb_briefing:        true,
@@ -110,6 +113,10 @@ export function resolvePreferences(stored) {
   // email off must not start getting a new one by default.
   if (!migrated || typeof migrated.nfl_picks !== 'boolean') {
     resolved.nfl_picks = resolved.global_briefing === true;
+  }
+  // The followed-team pick note is newer still: it follows the NFL Picks choice.
+  if (!migrated || typeof migrated.nfl_team_picks !== 'boolean') {
+    resolved.nfl_team_picks = resolved.nfl_picks === true;
   }
   return resolved;
 }

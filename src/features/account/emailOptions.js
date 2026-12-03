@@ -24,11 +24,12 @@ export const EMAIL_OPTIONS = [
   },
   {
     id: 'nfl',
-    keys: ['nfl_picks'],
+    // nfl_team_picks: a short note when a recommended pick lands on a followed team's game.
+    keys: ['nfl_picks', 'nfl_team_picks'],
     workspace: 'nfl',
     label: 'NFL Picks',
     when: 'Thursday afternoon and Sunday morning',
-    description: 'The week’s recommended picks with the price, the sportsbook and the reasoning, the lean on every other game, and your teams’ matchups.',
+    description: 'The week’s recommended picks with the price, the sportsbook and the reasoning, the lean on every other game, and your teams’ matchups. Plus a short note when Maximus has a pick on a team you follow.',
   },
   {
     id: 'alerts',
