@@ -363,6 +363,11 @@
 .puckFace { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; flex-shrink: 0; }
 .puckFace img { width: 34px; height: 34px; object-fit: contain; }
 .puckLabel { line-height: 1; }
+/* On a phone the launcher is the mascot alone, so it covers as little of the page as it can. */
+@media (max-width: 719px) {
+  .puck { position: relative; width: 52px; height: 52px; padding: 4px; justify-content: center; gap: 0; box-shadow: 0 6px 18px rgba(22, 104, 227, 0.4), 0 1px 4px rgba(11, 27, 51, 0.2); }
+  .puckLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 .peek {
   display: flex; align-items: stretch;

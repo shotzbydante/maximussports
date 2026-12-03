@@ -1,8 +1,11 @@
 /**
  * NflBrief — the brief on the NFL home page.
  *
- * A headline for this minute, then two short lists you can flip between
- * (what is live, what is next), three numbers, and Maximus's own read.
+ * A headline for this minute and Maximus's own read, then two short lists
+ * you can flip between (what is live, what is next). Each list shows its
+ * first two games; the rest, the three numbers and the playoff picture
+ * open with one "Read the full brief" control, so a phone sees the gist
+ * in one screen.
  * The copy comes from /api/nfl/chat/homeSummary; the scores, clocks and
  * kickoff times beside each line come from the live games feed, so they
  * are current even when the copy is a few minutes old.
@@ -54,6 +57,8 @@ function NextHead({ game }) {
   );
 }
 
+const PREVIEW = 2;
+
 function Items({ items, games, kind }) {
   return (
     <ul className={h.brList}>
@@ -86,6 +91,12 @@ export default function NflBrief({ brief, games = [], generatedAt, onRefresh, re
   const setTab = setChosen;
   const [more, setMore] = useState(false);
   const stamp = updatedText(generatedAt);
+  const listKind = tab === 'next' && next.length > 0 ? 'next' : now.length > 0 ? 'now' : 'next';
+  const list = listKind === 'next' ? next : now;
+  const hidden = Math.max(0, list.length - PREVIEW);
+  const hasMore = hidden > 0 || brief.numbers?.length > 0 || !!brief.also;
+  // On a wide screen the numbers already show, so the control only appears there for more games or the playoff picture.
+  const moreWide = hidden > 0 || !!brief.also;
 
   return (
     <div className={h.brief}>
@@ -96,6 +107,13 @@ export default function NflBrief({ brief, games = [], generatedAt, onRefresh, re
         </div>
         <img className={h.brMascot} src={mascotFor('nfl').flat} alt="" width="56" height="56" />
       </div>
+
+      {brief.take && (
+        <div className={h.brTake}>
+          <span className={h.brTakeLabel}>Maximus says</span>
+          <p><TeamText text={brief.take} abbrev size={14} /></p>
+        </div>
+      )}
 
       {tabs.length > 0 && (
         <div className={h.brBody}>
@@ -109,12 +127,13 @@ export default function NflBrief({ brief, games = [], generatedAt, onRefresh, re
             </div>
           )}
           {tabs.length === 1 && <p className={h.brLabel}>{tabs[0].label}</p>}
-          <Items items={tab === 'next' && next.length > 0 ? next : now.length > 0 ? now : next} games={byId} kind={tab === 'next' && next.length > 0 ? 'next' : now.length > 0 ? 'now' : 'next'} />
+          <Items items={more ? list : list.slice(0, PREVIEW)} games={byId} kind={listKind} />
         </div>
       )}
 
+      {/* The numbers stay in view on a wide screen; on a phone they open with the rest. */}
       {brief.numbers?.length > 0 && (
-        <div className={h.brNumbers}>
+        <div className={`${h.brNumbers} ${more ? '' : h.phoneHide}`}>
           {brief.numbers.map((n) => (
             <div key={`${n.value}-${n.label}`} className={h.brNumber}>
               <b className={String(n.value).length > 5 ? h.brNumberLong : undefined}>{n.value}</b>
@@ -124,21 +143,14 @@ export default function NflBrief({ brief, games = [], generatedAt, onRefresh, re
         </div>
       )}
 
-      {brief.take && (
-        <div className={h.brTake}>
-          <span className={h.brTakeLabel}>Maximus says</span>
-          <p><TeamText text={brief.take} abbrev size={14} /></p>
-        </div>
-      )}
-
       {brief.also && more && <p className={h.brAlso}><TeamText text={brief.also} size={14} /></p>}
 
       <div className={h.brFoot}>
         <span className={h.small}>{stamp ? `Written ${stamp}` : ''}</span>
         <span className={h.brFootActions}>
-          {brief.also && (
-            <button type="button" className={h.linkBtn} style={{ marginTop: 0 }} onClick={() => setMore((v) => !v)} aria-expanded={more}>
-              {more ? 'Less' : 'Playoff picture'}
+          {hasMore && (
+            <button type="button" className={`${h.linkBtn} ${moreWide || more ? '' : h.phoneOnly}`} style={{ marginTop: 0 }} onClick={() => setMore((v) => !v)} aria-expanded={more}>
+              {more ? 'Show less' : 'Read the full brief'}
             </button>
           )}
           {onRefresh && (
