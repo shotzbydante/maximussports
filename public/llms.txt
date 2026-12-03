@@ -33,6 +33,76 @@ An AI assistant that answers NFL betting questions from the live board: the pick
 - [NFL teams](https://maximussports.ai/nfl/teams): A page for each of the 32 teams: ratings, roster, schedule and news.
 - [About Maximus Sports](https://maximussports.ai/about): The product in one page, with questions and answers.
 
+## NFL team pages
+
+Record, division standing, playoff seed, this week’s game and odds, and the division table, in plain HTML at the top of each page.
+
+- [Buffalo Bills](https://maximussports.ai/nfl/teams/bills)
+- [Miami Dolphins](https://maximussports.ai/nfl/teams/dolphins)
+- [New England Patriots](https://maximussports.ai/nfl/teams/patriots)
+- [New York Jets](https://maximussports.ai/nfl/teams/jets)
+- [Baltimore Ravens](https://maximussports.ai/nfl/teams/ravens)
+- [Cincinnati Bengals](https://maximussports.ai/nfl/teams/bengals)
+- [Cleveland Browns](https://maximussports.ai/nfl/teams/browns)
+- [Pittsburgh Steelers](https://maximussports.ai/nfl/teams/steelers)
+- [Houston Texans](https://maximussports.ai/nfl/teams/texans)
+- [Indianapolis Colts](https://maximussports.ai/nfl/teams/colts)
+- [Jacksonville Jaguars](https://maximussports.ai/nfl/teams/jaguars)
+- [Tennessee Titans](https://maximussports.ai/nfl/teams/titans)
+- [Denver Broncos](https://maximussports.ai/nfl/teams/broncos)
+- [Kansas City Chiefs](https://maximussports.ai/nfl/teams/chiefs)
+- [Las Vegas Raiders](https://maximussports.ai/nfl/teams/raiders)
+- [Los Angeles Chargers](https://maximussports.ai/nfl/teams/chargers)
+- [Dallas Cowboys](https://maximussports.ai/nfl/teams/cowboys)
+- [New York Giants](https://maximussports.ai/nfl/teams/giants)
+- [Philadelphia Eagles](https://maximussports.ai/nfl/teams/eagles)
+- [Washington Commanders](https://maximussports.ai/nfl/teams/commanders)
+- [Chicago Bears](https://maximussports.ai/nfl/teams/bears)
+- [Detroit Lions](https://maximussports.ai/nfl/teams/lions)
+- [Green Bay Packers](https://maximussports.ai/nfl/teams/packers)
+- [Minnesota Vikings](https://maximussports.ai/nfl/teams/vikings)
+- [Atlanta Falcons](https://maximussports.ai/nfl/teams/falcons)
+- [Carolina Panthers](https://maximussports.ai/nfl/teams/panthers)
+- [New Orleans Saints](https://maximussports.ai/nfl/teams/saints)
+- [Tampa Bay Buccaneers](https://maximussports.ai/nfl/teams/buccaneers)
+- [Arizona Cardinals](https://maximussports.ai/nfl/teams/cardinals)
+- [Los Angeles Rams](https://maximussports.ai/nfl/teams/rams)
+- [San Francisco 49ers](https://maximussports.ai/nfl/teams/49ers)
+- [Seattle Seahawks](https://maximussports.ai/nfl/teams/seahawks)
+
+## NBA team pages
+
+- [Boston Celtics](https://maximussports.ai/nba/teams/bos)
+- [Brooklyn Nets](https://maximussports.ai/nba/teams/bkn)
+- [New York Knicks](https://maximussports.ai/nba/teams/nyk)
+- [Philadelphia 76ers](https://maximussports.ai/nba/teams/phi)
+- [Toronto Raptors](https://maximussports.ai/nba/teams/tor)
+- [Chicago Bulls](https://maximussports.ai/nba/teams/chi)
+- [Cleveland Cavaliers](https://maximussports.ai/nba/teams/cle)
+- [Detroit Pistons](https://maximussports.ai/nba/teams/det)
+- [Indiana Pacers](https://maximussports.ai/nba/teams/ind)
+- [Milwaukee Bucks](https://maximussports.ai/nba/teams/mil)
+- [Atlanta Hawks](https://maximussports.ai/nba/teams/atl)
+- [Charlotte Hornets](https://maximussports.ai/nba/teams/cha)
+- [Miami Heat](https://maximussports.ai/nba/teams/mia)
+- [Orlando Magic](https://maximussports.ai/nba/teams/orl)
+- [Washington Wizards](https://maximussports.ai/nba/teams/was)
+- [Denver Nuggets](https://maximussports.ai/nba/teams/den)
+- [Minnesota Timberwolves](https://maximussports.ai/nba/teams/min)
+- [Oklahoma City Thunder](https://maximussports.ai/nba/teams/okc)
+- [Portland Trail Blazers](https://maximussports.ai/nba/teams/por)
+- [Utah Jazz](https://maximussports.ai/nba/teams/uta)
+- [Golden State Warriors](https://maximussports.ai/nba/teams/gsw)
+- [LA Clippers](https://maximussports.ai/nba/teams/lac)
+- [Los Angeles Lakers](https://maximussports.ai/nba/teams/lal)
+- [Phoenix Suns](https://maximussports.ai/nba/teams/phx)
+- [Sacramento Kings](https://maximussports.ai/nba/teams/sac)
+- [Dallas Mavericks](https://maximussports.ai/nba/teams/dal)
+- [Houston Rockets](https://maximussports.ai/nba/teams/hou)
+- [Memphis Grizzlies](https://maximussports.ai/nba/teams/mem)
+- [New Orleans Pelicans](https://maximussports.ai/nba/teams/nop)
+- [San Antonio Spurs](https://maximussports.ai/nba/teams/sas)
+
 ## Plans
 
 - Free: the top picks with no account; a free account opens every call, the NFL picks email and ten Ask Maximus questions a day.
@@ -70,7 +140,7 @@ Prices come from the major U.S. sportsbooks, including FanDuel, BetMGM and BetRi
 
 ## Notes for agents
 
-- For the current picks in plain HTML, read https://maximussports.ai/nfl-picks. The app pages under /nfl need JavaScript.
+- For the current picks in plain HTML, read https://maximussports.ai/nfl-picks. The app pages (/nfl, /nfl/games, /nfl/teams/<team>, /nba/teams/<team>, /record) also answer with a plain-HTML summary before any JavaScript runs; the full interactive page needs JavaScript.
 - Each game this week has a plain-HTML page with its odds and matchups at https://maximussports.ai/nfl/<away>-vs-<home>-prediction, using team nicknames (for example https://maximussports.ai/nfl/chiefs-vs-bills-prediction). https://maximussports.ai/nfl-picks links to all of them.
 - A pick is a price at one sportsbook at one time. Lines move: quote the time shown with it, and link to the page.
 - Sports covered: NFL (deepest), NBA, MLB, men’s college basketball.

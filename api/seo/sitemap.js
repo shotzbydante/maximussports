@@ -8,6 +8,8 @@
 
 import { TEAMS } from '../../src/data/teams.js';
 import { NFL_TEAMS } from '../../src/sports/nfl/teams.js';
+import { NBA_TEAMS } from '../../src/sports/nba/teams.js';
+import { MLB_TEAMS } from '../../src/sports/mlb/teams.js';
 import { getPublicWeek } from '../_lib/nflPublicWeek.js';
 import { gamePath } from './nfl-game.js';
 
@@ -17,19 +19,10 @@ function urlEntry(path, opts = {}) {
   const { changefreq = 'daily', priority = '0.7', lastmod = null } = opts;
   return `  <url>
     <loc>${ORIGIN}${path}</loc>
-    ${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}
-    <changefreq>${changefreq}</changefreq>
+${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}    <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
 }
-
-function buildMatchupSlug(slugA, slugB) {
-  const sorted = [slugA, slugB].sort();
-  return `${sorted[0]}-vs-${sorted[1]}-prediction`;
-}
-
-const POWER_CONFERENCES = ['Big Ten', 'SEC', 'ACC', 'Big 12', 'Big East', 'WCC'];
-const TOP_TIERS = ['Lock', 'Should be in'];
 
 export default async function handler(req, res) {
   // An hour, not a day: the list of game pages changes when the week turns over.
@@ -44,59 +37,62 @@ export default async function handler(req, res) {
     .filter((g) => g.teams?.away?.slug && g.teams?.home?.slug)
     .map((g) => urlEntry(gamePath(g), { changefreq: 'hourly', priority: '0.9', lastmod: today }));
 
-  const staticUrls = [
+  // lastmod only where the page really changes that day: a sitemap that
+  // stamps every page with today's date teaches search engines to ignore it.
+  const live = (path, priority, changefreq = 'daily') => urlEntry(path, { changefreq, priority, lastmod: today });
+  const page = (path, priority, changefreq = 'weekly') => urlEntry(path, { changefreq, priority });
+
+  const urls = [
     // The site, NFL first: it is the sport in season and the one with the deepest coverage.
-    urlEntry('/', { changefreq: 'daily', priority: '1.0', lastmod: today }),
-    urlEntry('/nfl-picks', { changefreq: 'hourly', priority: '1.0', lastmod: today }),
+    live('/', '1.0'),
+    live('/nfl-picks', '1.0', 'hourly'),
     ...gameUrls,
-    urlEntry('/nfl/insights', { changefreq: 'hourly', priority: '0.95', lastmod: today }),
-    urlEntry('/ask-maximus', { changefreq: 'weekly', priority: '0.9', lastmod: today }),
-    urlEntry('/nfl/ask', { changefreq: 'weekly', priority: '0.8', lastmod: today }),
-    urlEntry('/about', { changefreq: 'weekly', priority: '0.8', lastmod: today }),
-    urlEntry('/record', { changefreq: 'daily', priority: '0.85', lastmod: today }),
-    urlEntry('/nfl', { changefreq: 'hourly', priority: '0.9', lastmod: today }),
-    urlEntry('/nfl/games', { changefreq: 'hourly', priority: '0.85', lastmod: today }),
-    urlEntry('/nfl/teams', { changefreq: 'daily', priority: '0.8', lastmod: today }),
-    ...NFL_TEAMS.map((t) => urlEntry(`/nfl/teams/${t.slug}`, { changefreq: 'daily', priority: '0.7', lastmod: today })),
-    urlEntry('/nba', { changefreq: 'daily', priority: '0.7', lastmod: today }),
-    urlEntry('/mlb', { changefreq: 'daily', priority: '0.6', lastmod: today }),
-    // Root → canonical NCAAM home
-    urlEntry('/ncaam', { changefreq: 'hourly', priority: '0.7', lastmod: today }),
-    urlEntry('/ncaam/insights', { changefreq: 'hourly', priority: '0.95', lastmod: today }),
-    urlEntry('/ncaam/teams', { changefreq: 'daily', priority: '0.9', lastmod: today }),
-    urlEntry('/ncaam/news', { changefreq: 'hourly', priority: '0.85', lastmod: today }),
-    urlEntry('/ncaam/games', { changefreq: 'hourly', priority: '0.8', lastmod: today }),
-    urlEntry('/ncaam/bracketology', { changefreq: 'daily', priority: '0.9', lastmod: today }),
-    urlEntry('/ncaam/college-basketball-picks-today', { changefreq: 'hourly', priority: '0.95', lastmod: today }),
-    urlEntry('/ncaam/march-madness-betting-intelligence', { changefreq: 'daily', priority: '0.92', lastmod: today }),
+    live('/nfl/insights', '0.95', 'hourly'),
+    live('/nfl', '0.9', 'hourly'),
+    live('/nfl/games', '0.9', 'hourly'),
+    live('/record', '0.85'),
+    live('/max-heat', '0.85'),
+    page('/ask-maximus', '0.85'),
+    page('/nfl/ask', '0.8'),
+    live('/nfl/teams', '0.85'),
+    ...NFL_TEAMS.map((t) => live(`/nfl/teams/${t.slug}`, '0.8')),
+    live('/nfl/season-model', '0.75'),
+    live('/nfl/news', '0.7', 'hourly'),
+    page('/about', '0.7'),
+
+    // NBA: in season.
+    live('/nba', '0.85', 'hourly'),
+    live('/nba/insights', '0.85', 'hourly'),
+    live('/nba/games', '0.8', 'hourly'),
+    live('/nba/teams', '0.8'),
+    ...NBA_TEAMS.map((t) => live(`/nba/teams/${t.slug}`, '0.7')),
+    live('/nba/news', '0.6', 'hourly'),
+
+    // College basketball.
+    live('/ncaam', '0.7', 'hourly'),
+    live('/ncaam/insights', '0.75', 'hourly'),
+    live('/ncaam/college-basketball-picks-today', '0.75', 'hourly'),
+    live('/ncaam/games', '0.7', 'hourly'),
+    live('/ncaam/teams', '0.7'),
+    ...TEAMS.map((t) => live(`/ncaam/teams/${t.slug}`, '0.55')),
+    live('/ncaam/news', '0.5', 'hourly'),
+    page('/ncaam/bracketology', '0.6'),
+    page('/ncaam/march-madness-betting-intelligence', '0.6'),
+
+    // MLB: off season; the pages stay listed at low priority.
+    page('/mlb', '0.5'),
+    page('/mlb/teams', '0.4'),
+    ...MLB_TEAMS.map((t) => page(`/mlb/teams/${t.slug}`, '0.3', 'monthly')),
   ].join('\n');
 
-  const teamUrls = TEAMS.map((t) => [
-    urlEntry(`/ncaam/teams/${t.slug}`, { changefreq: 'daily', priority: '0.75', lastmod: today }),
-  ].join('\n')).join('\n');
-
-  const topTeams = TEAMS.filter(
-    (t) => POWER_CONFERENCES.includes(t.conference) && TOP_TIERS.includes(t.oddsTier)
-  );
-  const matchupSeen = new Set();
-  const matchupUrls = [];
-  for (let i = 0; i < topTeams.length; i++) {
-    for (let j = i + 1; j < topTeams.length; j++) {
-      if (topTeams[i].conference !== topTeams[j].conference) continue;
-      const mSlug = buildMatchupSlug(topTeams[i].slug, topTeams[j].slug);
-      if (matchupSeen.has(mSlug)) continue;
-      matchupSeen.add(mSlug);
-      matchupUrls.push(
-        urlEntry(`/ncaam/games/${mSlug}`, { changefreq: 'daily', priority: '0.68', lastmod: today })
-      );
-    }
-  }
+  // The made-up college matchup pages (/ncaam/games/<a>-vs-<b>-prediction for
+  // every pair of top teams in a conference) are no longer listed: most of
+  // those games are not on anyone's schedule, and 105 thin pages made up
+  // most of the sitemap. The pages still answer if linked.
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${staticUrls}
-${teamUrls}
-${matchupUrls.join('\n')}
+${urls}
 </urlset>`;
 
   return res.status(200).send(xml);

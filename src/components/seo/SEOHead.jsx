@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
 
@@ -38,7 +39,16 @@ export default function SEOHead({
   // This ensures sport-prefixed routes (/ncaam/teams) get correct canonical URLs
   // without requiring every page to know its workspace prefix.
   const resolvedCanonical = canonicalPath ?? location.pathname;
-  const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} | College Basketball Betting Intelligence & March Madness Picks`;
+  const fullTitle = title
+    ? (title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`)
+    : `NFL Picks, Predictions and Betting Insights | ${SITE_NAME}`;
+
+  // api/seo/app.js writes this page's tags into the HTML for crawlers. Once
+  // the page sets its own, drop those so there is one description and one
+  // canonical link, and they follow the page as the visitor moves around.
+  useEffect(() => {
+    try { document.querySelectorAll('head [data-mx-ssr]').forEach((n) => n.remove()); } catch { /* ignore */ }
+  }, []);
   const canonicalUrl = `${ORIGIN}${resolvedCanonical}`;
 
   return (

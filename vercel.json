@@ -73,6 +73,10 @@
     },
     "api/seo/nfl-game.js": {
       "maxDuration": 30
+    },
+    "api/seo/app.js": {
+      "maxDuration": 15,
+      "includeFiles": "dist/index.html"
     }
   },
   "redirects": [
@@ -173,6 +177,9 @@
     {"source": "/games/:slug", "has": [{"type": "header", "key": "user-agent", "value": "(?i).*(Twitterbot|facebookexternalhit|Facebot|Slackbot|Slack-ImgProxy|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Googlebot|bingbot|PinterestBot|Embedly|Quora Link Preview|vkShare).*"}], "destination": "/api/meta?path=/ncaam/games/:slug"},
     {"source": "/news",      "has": [{"type": "header", "key": "user-agent", "value": "(?i).*(Twitterbot|facebookexternalhit|Facebot|Slackbot|Slack-ImgProxy|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Googlebot|bingbot|PinterestBot|Embedly|Quora Link Preview|vkShare).*"}], "destination": "/api/meta?path=/ncaam/news"},
     {"source": "/march-madness-betting-intelligence", "has": [{"type": "header", "key": "user-agent", "value": "(?i).*(Twitterbot|facebookexternalhit|Facebot|Slackbot|Slack-ImgProxy|Discordbot|LinkedInBot|WhatsApp|TelegramBot|Applebot|Googlebot|bingbot|PinterestBot|Embedly|Quora Link Preview|vkShare).*"}], "destination": "/api/meta?path=/ncaam/march-madness-betting-intelligence"},
+
+    {"source": "/:page(nfl|nfl/insights|nfl/games|nfl/teams|nfl/news|nfl/season-model|nfl/ask|ask|record|max-heat|nba|nba/insights|nba/games|nba/teams|nba/news|nba/season-intel|mlb|mlb/insights|mlb/games|mlb/teams|mlb/news|mlb/season-model|(?:nfl|nba|mlb)/teams/[a-z0-9-]+|nfl/games/[a-z0-9]+-at-[a-z0-9]+)", "has": [{"type": "header", "key": "user-agent", "value": "(?i).*(bot|crawl|spider|slurp|GPTBot|ChatGPT-User|OAI-SearchBot|Claude-User|Claude-SearchBot|ClaudeBot|anthropic-ai|Perplexity|Google-Extended|GoogleOther|Google-InspectionTool|meta-external|facebookexternalhit|Amazonbot|Bytespider|CCBot|cohere-ai|DuckAssist|MistralAI|Applebot|bingbot|BingPreview|python-requests|python-urllib|aiohttp|httpx|curl/|Wget|axios|node-fetch|Go-http-client|okhttp|WhatsApp|Embedly|Quora Link Preview|vkShare).*"}], "destination": "/api/seo/app?path=/:page&via=crawler"},
+    {"source": "/:page(nfl|nfl/insights|nfl/games|nfl/teams|nfl/news|nfl/season-model|nfl/ask|ask|record|max-heat|nba|nba/insights|nba/games|nba/teams|nba/news|nba/season-intel|mlb|mlb/insights|mlb/games|mlb/teams|mlb/news|mlb/season-model|(?:nfl|nba|mlb)/teams/[a-z0-9-]+|nfl/games/[a-z0-9]+-at-[a-z0-9]+)", "destination": "/api/seo/app?path=/:page"},
 
     {"source": "/((?!api/).*)",       "destination": "/index.html"}
   ],
