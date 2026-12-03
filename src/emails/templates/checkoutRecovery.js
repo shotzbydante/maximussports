@@ -104,6 +104,7 @@ export function renderHTML({ displayName = '', recoveryUrl, userId = '', placeme
     content: [hero, title, benefitsFor(placement).map(benefitRow).join(''), close].join('\n'),
     previewText: `Nothing was charged. Finish going Pro for ${PRO_PRICE_TEXT}, or ignore this and stay on free.`,
     userId,
+    campaign: 'checkout_recovery',
     ctaUrl: url,
     ctaLabel: 'Finish checkout &rarr;',
   });

@@ -39,7 +39,7 @@ export function getSubject({ picks = [], now } = {}) {
     : `${list.length} new picks: ${head} and ${list.length - 1} more`;
 }
 
-export function renderHTML({ picks = [], displayName, userId, now } = {}) {
+export function renderHTML({ picks = [], displayName, userId, now, unsubscribeUrl = '' } = {}) {
   const list = alertPicks(picks, { now });
   const many = list.length !== 1;
   const hero = `
@@ -61,7 +61,10 @@ export function renderHTML({ picks = [], displayName, userId, now } = {}) {
     content: [hero, sectionTitle('Recommended', many ? 'The picks' : 'The pick'), list.map(pickCard).join(''), close].join('\n'),
     previewText: `${list.map((p) => [p.pick, where(p)].filter(Boolean).join(' ')).join(', ')}. Taken just now.`,
     userId,
-    ctaUrl: PICKS_URL,
+    campaign: 'nfl_pick_alert',
+    unsubscribeUrl,
+    emailName: 'NFL pick alerts',
+    ctaUrl: `${PICKS_URL}&utm_content=footer_button`,
     ctaLabel: 'Open the NFL board &rarr;',
   });
 }

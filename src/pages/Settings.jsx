@@ -165,7 +165,7 @@ function withEmailDefaults(stored) {
 }
 
 const TEST_EMAIL_TYPES = [
-  { type: 'global_briefing',   label: 'Send Daily Global Intel Briefing (TEST)', section: 'global' },
+  { type: 'global_briefing',   label: 'Send The Daily Brief (TEST)', section: 'global' },
   { type: 'nfl_picks',         label: 'Send NFL Picks (TEST)',                    section: 'nfl' },
   { type: 'ncaam_briefing',    label: 'Send Daily NCAAM Briefing (TEST)',        section: 'ncaam' },
   { type: 'ncaam_team_digest', label: 'Send Daily NCAAM Team Digest (TEST)',     section: 'ncaam' },
@@ -1091,7 +1091,7 @@ function TeamPickerPanel({ existingTeams, onAdd, onClose, sport: initialSport })
 
 const DIGEST_META = [
   // Global
-  { type: 'global_briefing',   name: 'Daily Global Intel Briefing',    section: 'Maximus Sports' },
+  { type: 'global_briefing',   name: 'The Daily Brief',                section: 'Maximus Sports' },
   // MLB
   { type: 'mlb_briefing',      name: 'Daily MLB Briefing',             section: 'MLB' },
   { type: 'mlb_team_digest',   name: 'Daily MLB Team Digest',          section: 'MLB' },

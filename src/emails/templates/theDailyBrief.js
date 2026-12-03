@@ -15,7 +15,6 @@
  * sections until they are rebuilt on this layout.
  */
 import { EmailShell } from '../EmailShell.js';
-import { renderPartnerModule } from '../MlbEmailShell.js';
 import { recordText } from '../dailyBrief/model.js';
 
 const F = "'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif";
@@ -304,14 +303,16 @@ ${nflBlock(b.nfl)}
 ${nbaBlock(b.nba)}
 ${b.empty ? row(`<p style="margin:18px 0 0;font-size:15px;line-height:22px;color:${INK2};font-family:${F};">We could not load today’s board for this email. It is live on the site.</p>`) : ''}
 ${row('', '8px 24px 0')}
-${b.empty ? '' : renderPartnerModule({ padding: '8px 24px 12px' })}
 ${row(`<p style="margin:0;font-size:11px;line-height:17px;color:${INK3};font-family:${F};">21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.</p>`, '4px 24px 8px')}`;
 
   return EmailShell({
     content,
     previewText: b.dek || b.headline,
     userId: data.userId || '',
-    ctaUrl: `${SITE}/?${UTM}`,
+    campaign: 'daily_brief',
+    unsubscribeUrl: data.unsubscribeUrl || '',
+    emailName: 'The Daily Brief',
+    ctaUrl: `${SITE}/?${UTM}&utm_content=footer_button`,
     ctaLabel: 'Open Maximus Sports &rarr;',
   });
 }
@@ -355,6 +356,6 @@ export function renderText(data = {}) {
     if (nba.take) out.push(`Maximus's take: ${nba.take}`);
     out.push(`Tonight's NBA board: ${NBA_URL}`, '');
   }
-  out.push('21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', `${SITE}/settings to manage emails.`);
+  out.push('21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', data.unsubscribeUrl ? `Unsubscribe from The Daily Brief: ${data.unsubscribeUrl}` : `${SITE}/settings to manage emails.`);
   return out.filter((l) => l != null).join('\n');
 }

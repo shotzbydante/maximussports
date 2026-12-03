@@ -31,9 +31,10 @@ function sleep(ms) {
  * @param {string}          opts.html
  * @param {string}          [opts.text]
  * @param {string}          [opts.replyTo]  — reply-to address (e.g. inviter's email)
+ * @param {object}          [opts.headers]  — extra mail headers (e.g. List-Unsubscribe)
  * @returns {Promise<{ id: string }>}
  */
-export async function sendEmail({ to, subject, html, text, replyTo }) {
+export async function sendEmail({ to, subject, html, text, replyTo, headers }) {
   const apiKey = process.env.RESEND_API_KEY;
   const from   = process.env.RESEND_FROM || 'winning@maximussports.ai';
 
@@ -46,6 +47,7 @@ export async function sendEmail({ to, subject, html, text, replyTo }) {
     html,
     ...(text ? { text } : {}),
     ...(replyTo ? { reply_to: replyTo } : {}),
+    ...(headers && Object.keys(headers).length ? { headers } : {}),
   };
 
   const recipients = Array.isArray(to) ? to : [to];

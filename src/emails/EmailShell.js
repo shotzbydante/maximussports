@@ -14,21 +14,28 @@
  * @param {string} [opts.userId]       — user ID for preference link (optional)
  * @param {string} [opts.ctaUrl]       — CTA button URL (defaults to maximussports.ai)
  * @param {string} [opts.ctaLabel]     — CTA button label (defaults to "Open Maximus Sports")
+ * @param {string} [opts.campaign]     — email type for link tags (daily_brief, nfl_picks, welcome)
+ * @param {string} [opts.unsubscribeUrl] — one-tap link that switches this email off (api/_lib/unsubscribe.js)
+ * @param {string} [opts.emailName]    — what this email is called, for the unsubscribe line
  */
 
-const BG_OUTER  = '#f7f8fa';
-const BG_BODY   = '#ffffff';
-const BRAND     = '#0f2440';
-const ACCENT    = '#2d6ca8';
-const TEXT_PRIMARY   = '#1a1a2e';
-const TEXT_SECONDARY = '#4a5568';
-const TEXT_MUTED     = '#8a94a6';
-const BORDER         = '#e8ecf0';
+import { COLOR, RADIUS, tagged } from './kit.js';
 
-export function EmailShell({ content, previewText = '', userId = '', ctaUrl = '', ctaLabel = '' }) {
-  const manageUrl = `https://maximussports.ai/settings${userId ? `?uid=${userId}` : ''}`;
+// Every colour comes from the kit, so all emails share one look.
+const BG_OUTER  = COLOR.page;
+const BG_BODY   = COLOR.card;
+const BRAND     = COLOR.ink;
+const ACCENT    = COLOR.blue;
+const TEXT_PRIMARY   = COLOR.ink;
+const TEXT_SECONDARY = COLOR.ink2;
+const TEXT_MUTED     = COLOR.ink3;
+const BORDER         = COLOR.hair;
+
+export function EmailShell({ content, previewText = '', userId = '', ctaUrl = '', ctaLabel = '', campaign = '', unsubscribeUrl = '', emailName = '' }) {
+  const manageUrl = tagged(`/settings${userId ? `?uid=${userId}` : ''}`, campaign, 'footer_manage');
+  const homeUrl = tagged('/', campaign, 'header');
   const year = new Date().getFullYear();
-  const finalCtaUrl = ctaUrl || 'https://maximussports.ai';
+  const finalCtaUrl = ctaUrl || tagged('/', campaign, 'footer_button');
   const finalCtaLabel = ctaLabel || 'Open Maximus Sports &rarr;';
 
   return `<!DOCTYPE html>
@@ -105,10 +112,10 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
               <tr>
                 <td valign="middle">
-                  <a href="https://maximussports.ai" style="text-decoration:none;"><img src="https://maximussports.ai/brand/logo-navy.png" alt="MAXIMUS SPORTS" width="124" height="60" class="shell-wordmark" style="display:block;width:124px;height:auto;border:0;outline:none;font-size:16px;font-weight:800;color:${BRAND};letter-spacing:0.06em;font-family:'DM Sans',Arial,Helvetica,sans-serif;" /></a>
+                  <a href="${homeUrl}" style="text-decoration:none;"><img src="https://maximussports.ai/brand/logo-navy.png" alt="MAXIMUS SPORTS" width="124" height="60" class="shell-wordmark" style="display:block;width:124px;height:auto;border:0;outline:none;font-size:16px;font-weight:800;color:${BRAND};letter-spacing:0.06em;font-family:'DM Sans',Arial,Helvetica,sans-serif;" /></a>
                 </td>
                 <td align="right" valign="middle">
-                  <a href="https://maximussports.ai" style="font-size:12px;color:${TEXT_MUTED};text-decoration:none;font-family:'DM Sans',Arial,Helvetica,sans-serif;">maximussports.ai</a>
+                  <a href="${homeUrl}" style="font-size:12px;color:${TEXT_MUTED};text-decoration:none;font-family:'DM Sans',Arial,Helvetica,sans-serif;">maximussports.ai</a>
                 </td>
               </tr>
             </table>
@@ -133,9 +140,9 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
           <td style="padding:18px 24px 20px;" class="cta-td">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
               <tr>
-                <td align="center" bgcolor="${ACCENT}" style="border-radius:6px;background-color:${ACCENT};">
+                <td align="center" bgcolor="${ACCENT}" style="border-radius:${RADIUS.button}px;background-color:${ACCENT};">
                   <a href="${finalCtaUrl}" class="cta-link"
-                     style="display:block;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;text-align:center;letter-spacing:0.02em;font-family:'DM Sans',Arial,Helvetica,sans-serif;border-radius:6px;line-height:1.3;">
+                     style="display:block;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;text-align:center;letter-spacing:0.02em;font-family:'DM Sans',Arial,Helvetica,sans-serif;border-radius:${RADIUS.button}px;line-height:1.3;">
                     ${finalCtaLabel}
                   </a>
                 </td>
@@ -146,16 +153,16 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
 
         <!-- FOOTER -->
         <tr>
-          <td style="background-color:#f9fafb;border-top:1px solid ${BORDER};padding:16px 24px 20px;border-radius:0 0 8px 8px;" class="footer-td">
+          <td style="background-color:${COLOR.wash};border-top:1px solid ${BORDER};padding:16px 24px 20px;border-radius:0 0 8px 8px;" class="footer-td">
             <p style="margin:0 0 6px;font-size:12px;color:${TEXT_MUTED};line-height:1.5;text-align:center;font-family:'DM Sans',Arial,Helvetica,sans-serif;">
               Not betting advice. Sports intelligence for informational purposes only.
             </p>
             <p style="margin:0 0 6px;font-size:12px;color:${TEXT_MUTED};text-align:center;font-family:'DM Sans',Arial,Helvetica,sans-serif;">
-              <a href="${manageUrl}" style="color:${ACCENT};text-decoration:underline;">Manage preferences</a>
+              <a href="${manageUrl}" style="color:${ACCENT};text-decoration:underline;">Manage emails</a>${unsubscribeUrl ? `
               &nbsp;&middot;&nbsp;
-              <a href="https://maximussports.ai" style="color:${ACCENT};text-decoration:underline;">maximussports.ai</a>
+              <a href="${unsubscribeUrl}" style="color:${ACCENT};text-decoration:underline;">Unsubscribe${emailName ? ` from ${emailName}` : ''}</a>` : ''}
             </p>
-            <p style="margin:0;font-size:11px;color:#b0b8c4;text-align:center;font-family:'DM Sans',Arial,Helvetica,sans-serif;">
+            <p style="margin:0;font-size:11px;color:${TEXT_MUTED};text-align:center;font-family:'DM Sans',Arial,Helvetica,sans-serif;">
               &copy; ${year} Maximus Sports
             </p>
             <img src="https://maximussports.ai/brand/watermark-navy.png" alt="" width="96" height="45" style="display:block;width:96px;height:auto;margin:12px auto 0;border:0;outline:none;" />
