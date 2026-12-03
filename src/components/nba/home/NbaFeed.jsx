@@ -75,7 +75,7 @@ export function NbaHeadlines({ max = 6 }) {
       {headlines === null ? (
         <div className={h.skeleton} aria-busy="true" />
       ) : (
-        <div className={`${h.card} ${h.cardFlush}`}>
+        <div className={`${h.card} ${h.cardFlush} ${h.storiesCap}`}>
           {headlines.slice(0, max).map((x, i) => (
             <a
               key={x.id || x.link}

@@ -168,30 +168,34 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
   return (
     <section className={h.section} aria-label={title}>
       <SectionHead title={title} countBelow count={countText} to={insights} moreLabel="All picks and results" />
+      {/* The record as one quiet line under the title, so the picks lead. */}
+      {(rolling || lastSlate) && (
+        <Link to={insights} className={h.recordInline}>
+          {lastSlate && <span><b>{lastSlate}</b> last graded night</span>}
+          {rolling && <span><b>{rolling}</b> recent</span>}
+        </Link>
+      )}
 
       {inPlayFirst && <NbaInPlay rows={inPlay} />}
 
-      {board === undefined
+      {showLeans ? (
+        <p className={h.sectionNote}>
+          <b className={h.noteLead}>No pick clears the bar yet.</b>{' '}
+          These are the board’s strongest leans, tracked and graded but not picks.
+        </p>
+      ) : board === undefined
         ? <div className={h.skeleton} aria-busy="true" />
         : (cards || (inPlay.length > 0 ? null : nothingYet))}
 
       {!inPlayFirst && <NbaInPlay rows={inPlay} />}
 
       {showLeans && (
-        <>
-          <p className={h.sectionNote}>These are the board’s strongest leans in the meantime. They are tracked and graded, not picks.</p>
-          <Rail label="Leans" cap={6}>
-            {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} />)}
-          </Rail>
-        </>
+        <Rail label="Leans" cap={6}>
+          {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} />)}
+        </Rail>
       )}
 
-      {(rolling || lastSlate) ? (
-        <Link to={insights} className={h.recordLine}>
-          {lastSlate && <span><b>{lastSlate}</b> last graded night</span>}
-          {rolling && <span><b>{rolling}</b> recent</span>}
-        </Link>
-      ) : card !== undefined && nightCount > 0 ? (
+      {!(rolling || lastSlate) && card !== undefined && nightCount > 0 ? (
         <p className={h.fine}>
           No graded results yet this season. Each pick is saved as published and graded against the final score.
         </p>
