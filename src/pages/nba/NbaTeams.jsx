@@ -4,6 +4,7 @@
  * Fetches live standings, records, and championship odds.
  */
 
+import FollowButton from '../../components/follow/FollowButton';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
@@ -70,6 +71,7 @@ function TeamRow({ team, boardData, odds, buildPath }) {
         <span className={styles.teamNameCol}>
           <span className={styles.teamName}>{team.name}</span>
         </span>
+        <FollowButton icon sport="nba" slug={team.slug} name={team.name} surface="nba_teams" />
       </span>
       <span className={styles.colRecordCell}>
         {board?.record || '\u2014'}

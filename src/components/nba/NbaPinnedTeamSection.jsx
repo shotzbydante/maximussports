@@ -8,17 +8,12 @@
  * Uses the unified usePinnedTeams({ sport: 'nba' }) hook.
  */
 import { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { getSupabase } from '../../lib/supabaseClient';
+import { Link } from 'react-router-dom';
+import useFollowTeam from '../../hooks/useFollowTeam';
+import { trackTeamPickerOpened } from '../../analytics/sportEvents';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
 import { getNbaEspnLogoUrl } from '../../utils/espnNbaLogos';
 import { buildNbaTeamIntelSummary } from '../../data/nba/teamIntelSummary';
-import usePinnedTeams, { getPinnedForSport } from '../../hooks/usePinnedTeams';
-import { notifyPinnedChanged } from '../../utils/pinnedSync';
-import { usePlan } from '../../hooks/usePlan';
-import { useTeamPin } from '../../hooks/useTeamPin';
-import { refreshTeamPersonPropertiesFromBackend } from '../../analytics/teamPinTracking';
 import { NBA_TEAMS } from '../../sports/nba/teams';
 import { fetchNbaChampionshipOdds } from '../../api/nbaChampionshipOdds';
 import { fetchNbaTeamBoard } from '../../api/nbaTeamBoard';
@@ -27,7 +22,6 @@ import { SectionHead } from '../nfl/home/HomeParts';
 import h from '../nfl/home/home.module.css';
 import styles from './NbaPinnedTeamSection.module.css';
 
-const FREE_PIN_LIMIT = 3;
 const DEFAULT_SLUG = 'bos';
 
 function formatOdds(v) { return v == null ? '\u2014' : v > 0 ? `+${v}` : `${v}`; }
@@ -240,16 +234,13 @@ function PinnedCard({ slug, odds, boardMap, schedule, onRemove, buildPath }) {
 
 /* ── Main Section ── */
 export default function NbaPinnedTeamSection() {
-  const { user } = useAuth();
   const { buildPath } = useWorkspace();
-  const navigate = useNavigate();
-  const { pinnedTeams: pinned, addTeam, removeTeam } = usePinnedTeams({ sport: 'nba' });
-  const { isPro } = usePlan();
-  const { pinTeam, unpinTeam } = useTeamPin();
+  const {
+    followed: pinned, follow, unfollow, notice, isPro, atLimit, totalFollowed,
+  } = useFollowTeam('nba', 'nba_home');
   const [odds, setOdds] = useState(null);
   const [boardMap, setBoardMap] = useState({});
   const [schedules, setSchedules] = useState({});
-  const [limitHit, setLimitHit] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -284,60 +275,14 @@ export default function NbaPinnedTeamSection() {
     });
   }, [pinned]);
 
-  const handlePin = async (slug) => {
-    if (!user) { navigate('/settings'); return; }
+  // One path for every surface: signed-out taps are kept through sign-up,
+  // the free limit counts every sport, and the server has the last word.
+  const handlePin = (slug) => follow(slug);
+  const handleRemove = (slug) => unfollow(slug);
 
-    // Cross-sport total check — free cap is 3 across ALL sports, not 3 per sport.
-    // (Server will re-validate via /api/teams/pin, this is just pre-emptive UX.)
-    const totalPinned =
-      getPinnedForSport('ncaam').length +
-      getPinnedForSport('mlb').length +
-      getPinnedForSport('nba').length;
-    if (!isPro && totalPinned >= FREE_PIN_LIMIT) {
-      setLimitHit(true);
-      return;
-    }
-
-    // Optimistic local update
-    addTeam(slug);
-    setLimitHit(false);
-
-    // SERVER-VALIDATED persistence via /api/teams/pin (same path MLB uses).
-    // Server counts ALL sports together and enforces the cap with grace window.
-    const allSlugs = [...getPinnedForSport('ncaam'), ...getPinnedForSport('mlb'), ...getPinnedForSport('nba')];
-    const result = await pinTeam(slug, { surface: 'nba_home', allSlugs });
-
-    if (!result.ok) {
-      // Revert optimistic update — server rejected.
-      removeTeam(slug);
-      setLimitHit(true);
-      return;
-    }
-
-    // Refresh PostHog person props from validated backend state.
-    try {
-      const sb = getSupabase();
-      if (sb && user?.id) await refreshTeamPersonPropertiesFromBackend(sb, user.id);
-    } catch { /* non-fatal */ }
-
-    notifyPinnedChanged(allSlugs, 'home');
-  };
-
-  const handleRemove = async (slug) => {
-    // Optimistic local update
-    removeTeam(slug);
-    setLimitHit(false);
-
-    // SERVER-VALIDATED unpin via /api/teams/pin.
-    await unpinTeam(slug, { surface: 'nba_home' });
-
-    try {
-      const sb = getSupabase();
-      if (sb && user?.id) await refreshTeamPersonPropertiesFromBackend(sb, user.id);
-    } catch { /* non-fatal */ }
-
-    const allSlugs = [...getPinnedForSport('ncaam'), ...getPinnedForSport('mlb'), ...getPinnedForSport('nba')];
-    notifyPinnedChanged(allSlugs, 'home');
+  const openPicker = () => {
+    trackTeamPickerOpened({ sport: 'nba', surface: 'nba_home' });
+    setPickerOpen(true);
   };
 
   const isEmpty = pinned.length === 0;
@@ -348,10 +293,17 @@ export default function NbaPinnedTeamSection() {
         <SectionHead title="Your teams" />
       </div>
 
+      {notice && (
+        <div className={styles.limitMsg} role="status">
+          <span>{notice.message}</span>
+          {notice.kind === 'limit' && <Link to="/settings" className={styles.upgradeLink}>Upgrade to Pro &rarr;</Link>}
+        </div>
+      )}
+
       {isEmpty ? (
         <div className={styles.emptyLayout}>
           <div className={styles.explainer}>
-            <h3 className={styles.explainerTitle}>Pin teams to track them faster</h3>
+            <h3 className={styles.explainerTitle}>Follow teams to track them faster</h3>
             <ul className={styles.explainerList}>
               <li>Faster home dashboard tailored to you</li>
               <li>Instant access to standings, odds, and team intel</li>
@@ -360,12 +312,9 @@ export default function NbaPinnedTeamSection() {
             </ul>
             <div className={styles.explainerActions}>
               <button type="button" className={styles.pinBtnPrimary} onClick={() => handlePin(DEFAULT_SLUG)}>
-                Pin the Celtics (example)
+                Follow the Celtics
               </button>
-              <button type="button" className={styles.addTeamBtn} onClick={() => {
-                if (!user) { navigate('/settings'); return; }
-                setPickerOpen(true);
-              }}>
+              <button type="button" className={styles.addTeamBtn} onClick={openPicker}>
                 + Add team
               </button>
             </div>
@@ -388,18 +337,9 @@ export default function NbaPinnedTeamSection() {
       ) : (
         <>
           <div className={styles.pinnedHeader}>
-            <span className={styles.pinnedLabel}>Pinned Teams</span>
-            <button type="button" className={styles.addTeamCta} onClick={() => {
-              if (!user) { navigate('/settings'); return; }
-              setPickerOpen(true);
-            }}>+ Add Team</button>
+            <span className={styles.pinnedLabel}>Teams you follow</span>
+            <button type="button" className={styles.addTeamCta} onClick={openPicker}>+ Add Team</button>
           </div>
-          {limitHit && (
-            <div className={styles.limitMsg}>
-              <span>You&apos;ve reached the free limit of {FREE_PIN_LIMIT} teams.</span>
-              <Link to="/settings" className={styles.upgradeLink}>Upgrade to Pro &rarr;</Link>
-            </div>
-          )}
           <div className={styles.pinnedGrid}>
             {pinned.map(slug => (
               <PinnedCard key={slug} slug={slug} odds={odds}
@@ -412,10 +352,12 @@ export default function NbaPinnedTeamSection() {
         isOpen={pickerOpen}
         onClose={() => setPickerOpen(false)}
         pinnedTeams={pinned}
-        addTeam={addTeam}
-        removeTeam={removeTeam}
+        addTeam={handlePin}
+        removeTeam={handleRemove}
         isPinned={(slug) => pinned.includes(slug)}
         isPro={isPro}
+        atLimit={atLimit}
+        totalFollowed={totalFollowed}
       />
     </section>
   );

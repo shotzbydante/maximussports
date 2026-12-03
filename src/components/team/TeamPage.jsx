@@ -1,3 +1,4 @@
+import useFollowTeam from '../../hooks/useFollowTeam';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getTeamBySlug } from '../../data/teams';
@@ -20,9 +21,6 @@ import { buildMatchupSlug } from '../../utils/matchupSlug';
 import { getTeamSlug } from '../../utils/teamSlug';
 import { getTeamColors } from '../../utils/teamColors';
 import { teamPersonality } from '../../utils/teamSnapshot';
-import { getPinnedTeams, togglePinnedTeam } from '../../utils/pinnedTeams';
-import { notifyPinnedChanged } from '../../utils/pinnedSync';
-import { trackTeamPinAdded, trackTeamPinRemoved } from '../../analytics/teamPinTracking';
 import SeedBadge from '../common/SeedBadge';
 import { getTeamSeed, getTeamRegion, isBracketOfficial, isTournamentActive } from '../../utils/tournamentHelpers';
 import { normalizeTeamCardFields, fmtAts, fmtAtsLast10 } from '../../utils/teamCardFields';
@@ -98,14 +96,12 @@ export default function TeamPage() {
   const [videosIsStale, setVideosIsStale] = useState(false);
   const [videosStaleAgeMs, setVideosStaleAgeMs] = useState(0);
   const [activeVideo, setActiveVideo] = useState(null);
-  const [isPinned, setIsPinned] = useState(false);
+  // Saved to the account through the shared follow path, not only this browser.
+  const { isFollowing, toggle: toggleFollow, notice: followNotice } = useFollowTeam('ncaam', 'team_intel');
+  const isPinned = isFollowing(slug);
   const [newsExpanded, setNewsExpanded] = useState(false);
   const [activeSection, setActiveSection] = useState('briefing');
   const [debugInfo, setDebugInfo] = useState(null);
-
-  useEffect(() => {
-    if (slug) setIsPinned(getPinnedTeams().includes(slug));
-  }, [slug]);
 
   useEffect(() => {
     if (!slug) return;
@@ -299,16 +295,7 @@ export default function TeamPage() {
 
   const nextMatchupLink = nextOpponentSlug ? `/games/${buildMatchupSlug(slug, nextOpponentSlug)}` : null;
 
-  const handleTogglePin = () => {
-    const after = togglePinnedTeam(slug);
-    setIsPinned(!isPinned);
-    notifyPinnedChanged(after, 'home');
-    if (isPinned) {
-      trackTeamPinRemoved(slug, { surface: 'team_intel' });
-    } else {
-      trackTeamPinAdded(slug, { surface: 'team_intel' });
-    }
-  };
+  const handleTogglePin = () => { toggleFollow(slug); };
 
   // Must be declared before the early return below (rules of hooks).
   const cardFields = useMemo(() => {
@@ -414,9 +401,10 @@ export default function TeamPage() {
             </div>
           </div>
           <div className={styles.heroActions}>
-            <button type="button" className={`${styles.pinBtn} ${isPinned ? styles.pinBtnActive : ''}`} onClick={handleTogglePin} title={isPinned ? 'Unpin team' : 'Pin team'}>
+            <button type="button" className={`${styles.pinBtn} ${isPinned ? styles.pinBtnActive : ''}`} onClick={handleTogglePin} aria-pressed={isPinned} title={followNotice?.message || (isPinned ? 'Following. Tap to stop.' : 'Follow team')}>
               {isPinned ? '★' : '☆'}
             </button>
+            {followNotice && <span role="status" style={{ fontSize: '0.75rem', maxWidth: 220 }}>{followNotice.message} {followNotice.kind === 'limit' && <Link to="/settings">Upgrade to Pro</Link>}</span>}
             <ShareButton
               variant="primary"
               shareType="team_intel"

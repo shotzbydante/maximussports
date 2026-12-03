@@ -94,6 +94,7 @@ export function teamProps(slugs = []) {
     primary_sport: sports[0] || null,
     sports: [...new Set(sports.filter(Boolean))].join(',') || null,
     nfl_team_count: count('nfl'),
+    nba_team_count: count('nba'),
     ncaam_team_count: count('ncaam'),
     mlb_team_count: count('mlb'),
   };

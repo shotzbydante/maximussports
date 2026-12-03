@@ -27,6 +27,7 @@ import {
   logTeamsValidation,
 } from '../_lib/teamPinValidator.js';
 import { effectivePlanTier } from '../_lib/entitlements.js';
+import { isKnownStoredSlug } from '../../src/utils/followSlugs.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -53,7 +54,7 @@ export default async function handler(req, res) {
   }
 
   // Dedupe + filter empties
-  const cleanSlugs = [...new Set(slugs.filter(s => typeof s === 'string' && s.trim().length > 0))];
+  const cleanSlugs = [...new Set(slugs.filter(s => typeof s === 'string').map(s => s.trim()).filter(isKnownStoredSlug))];
 
   let sb;
   try { sb = getSupabaseAdmin(); }

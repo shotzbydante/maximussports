@@ -30,12 +30,40 @@ import { getSupabase } from '../lib/supabaseClient';
 import { getPinnedTeams, setPinnedTeams } from '../utils/pinnedTeams';
 import { onPinnedChanged, slugArraysEqual } from '../utils/pinnedSync';
 import { track } from '../analytics/index';
-import { MLB_TEAMS } from '../sports/mlb/teams';
-import { NBA_TEAMS } from '../sports/nba/teams';
-import { NFL_SLUGS } from '../sports/nfl/teams';
+import { splitStoredBySport, parseStoredSlug, storedSlug } from '../utils/followSlugs';
+import { getPendingFollows, clearPendingFollows } from '../utils/pendingFollow';
+import { trackTeamPinAdded } from '../analytics/teamPinTracking';
 
-const _mlbSlugSet = new Set(MLB_TEAMS.map(t => t.slug));
-const _nbaSlugSet = new Set(NBA_TEAMS.map(t => t.slug));
+/**
+ * Follow the teams a visitor tapped before they signed in.
+ * A brand-new account is left alone: sign-up preselects the same teams and
+ * saves them itself. Goes through /api/teams/pin, so the free limit holds.
+ */
+async function applyPendingFollows(sb, userId) {
+  const pending = getPendingFollows();
+  if (pending.length === 0) return;
+  try {
+    const { data: profile } = await sb.from('profiles').select('username').eq('id', userId).maybeSingle();
+    if (!profile?.username) return; // still in sign-up
+    const { data: { session } } = await sb.auth.getSession();
+    const token = session?.access_token;
+    if (!token) return;
+    for (const p of pending) {
+      const res = await fetch('/api/teams/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'add', slug: storedSlug(p.sport, p.slug) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        trackTeamPinAdded(p.slug, { sport: p.sport, surface: p.surface || 'guest_tap', teamCountAfter: data.teamCount, afterSignIn: true });
+      } else if (res.status === 403) {
+        break; // at the free limit: nothing more will fit
+      }
+    }
+    clearPendingFollows();
+  } catch { /* leave the list for the next visit */ }
+}
 
 export function usePinnedTeamsSync(user) {
   // Ensure we only run the initial full sync once per user session
@@ -54,6 +82,8 @@ export function usePinnedTeamsSync(user) {
 
       track('pins_sync_start', {});
       try {
+        await applyPendingFollows(sb, user.id);
+
         // 1. Fetch server pins from user_teams (canonical source shared with
         //    Settings and email digests). Previously this read from user_pins,
         //    which was never updated by pin/unpin actions, causing removed teams
@@ -93,11 +123,13 @@ export function usePinnedTeamsSync(user) {
 
         // 3. Split by sport and REPLACE unified v2 store
         //    Full replace ensures stale pins from prior users are cleared.
-        const mlbSlugs = merged.filter(s => _mlbSlugSet.has(s));
-        const nbaSlugs = merged.filter(s => _nbaSlugSet.has(s));
-        // NFL slugs are team nicknames, unique across every sport.
-        const nflSlugs = merged.filter(s => NFL_SLUGS.has(s));
-        const ncaamSlugs = merged.filter(s => !_mlbSlugSet.has(s) && !_nbaSlugSet.has(s) && !NFL_SLUGS.has(s));
+        //    user_teams keys carry the sport ('nba:bos' is the Celtics, 'bos'
+        //    the Red Sox); anything unrecognised stays with college, as before.
+        const bySport = splitStoredBySport(merged);
+        const mlbSlugs = bySport.mlb;
+        const nbaSlugs = bySport.nba;
+        const nflSlugs = bySport.nfl;
+        const ncaamSlugs = merged.filter(s => !parseStoredSlug(s) || parseStoredSlug(s).sport === 'ncaam');
 
         // Write all sports to unified v2 (full replace, not additive)
         try {

@@ -15,6 +15,7 @@
  */
 
 import { verifyUserToken, getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { isKnownStoredSlug, legacyNbaKey } from '../../src/utils/followSlugs.js';
 import { validateTeamAdd, incrementGraceCounter, maybeResetGraceCounter, getUserTeamCount } from '../_lib/teamPinValidator.js';
 
 export default async function handler(req, res) {
@@ -36,9 +37,15 @@ export default async function handler(req, res) {
   catch { return res.status(503).json({ ok: false, error: 'Auth unavailable.' }); }
   if (!user) return res.status(401).json({ ok: false, error: 'Invalid session.' });
 
-  const { action, slug } = req.body || {};
+  const { action } = req.body || {};
+  const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim() : '';
   if (!action || !slug) {
     return res.status(400).json({ ok: false, error: 'Missing action or slug.' });
+  }
+  // The key carries the sport: 'chiefs', 'nyy', 'duke-blue-devils', 'nba:bos'.
+  // Removing is always allowed, so an old unknown key can still be cleared.
+  if (action === 'add' && !isKnownStoredSlug(slug)) {
+    return res.status(400).json({ ok: false, error: 'Unknown team.' });
   }
   if (action !== 'add' && action !== 'remove') {
     return res.status(400).json({ ok: false, error: 'Action must be "add" or "remove".' });
@@ -95,10 +102,12 @@ export default async function handler(req, res) {
   }
 
   if (action === 'remove') {
+    // An NBA follow saved before the 'nba:' prefix sits under the bare code.
+    const legacy = legacyNbaKey(slug);
     const { error } = await sb.from('user_teams')
       .delete()
       .eq('user_id', user.id)
-      .eq('team_slug', slug);
+      .in('team_slug', legacy ? [slug, legacy] : [slug]);
     if (error) {
       console.error(`[teams/pin] remove failed for user=${user.id}:`, error.message);
       return res.status(500).json({ ok: false, error: 'Failed to unpin team.' });

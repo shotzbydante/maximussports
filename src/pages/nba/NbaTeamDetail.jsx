@@ -3,6 +3,7 @@
  * Sections: Hero → Intel Briefing → Odds → Next Game → Recent Results → News → Schedule
  */
 
+import FollowButton from '../../components/follow/FollowButton';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
@@ -303,6 +304,9 @@ export default function NbaTeamDetail() {
                     {streak}
                   </span>
                 )}
+              </div>
+              <div style={{ marginTop: 12, display: 'flex' }}>
+                <FollowButton sport="nba" slug={team.slug} name={team.name} surface="nba_team_detail" />
               </div>
               {!loading && teamOdds && (
                 <div className={styles.champChip}>
