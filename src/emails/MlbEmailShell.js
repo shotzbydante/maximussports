@@ -7,23 +7,26 @@
  *   Intro paragraph:  16px / 26px line-height / #4b5563
  *   Section pill:     12px / 16px line-height / 700 weight / uppercase / red
  *   Bullet/body:      16px / 26px line-height / #1f2937
- *   Takeaway:         15px / 24px line-height / #7f1d1d
+ *   Takeaway:         15px / 24px line-height / ink
  *   CTA support:      14px / 20px line-height
  *   Footer:           12px / 18px line-height / muted
  */
 
-const BG_OUTER  = '#f3f4f6';
+import { COLOR, FONT, esc, tagged, mascotFor } from './kit.js';
+
+// One look for every email: colours and type come from the shared kit.
+const BG_OUTER  = COLOR.wash;
 const BG_BODY   = '#ffffff';
-const BG_CARD   = '#fafbfc';
-const BRAND_RED = '#c41e3a';
-const NAVY      = '#0f2440';
-const TEXT_PRIMARY   = '#111827';
-const TEXT_BODY      = '#1f2937';
-const TEXT_SECONDARY = '#4b5563';
-const TEXT_MUTED     = '#9ca3af';
-const BORDER         = '#e5e7eb';
-const MASCOT_URL     = 'https://maximussports.ai/mascot-mlb.png';
-const FONT_STACK     = "'DM Sans',Arial,Helvetica,sans-serif";
+const BG_CARD   = COLOR.wash;
+const BRAND_RED = COLOR.blue; // the accent; MLB emails used a red of their own before the kit
+const NAVY      = COLOR.ink;
+const TEXT_PRIMARY   = COLOR.ink;
+const TEXT_BODY      = COLOR.ink;
+const TEXT_SECONDARY = COLOR.ink2;
+const TEXT_MUTED     = COLOR.ink3;
+const BORDER         = COLOR.hair;
+const MASCOT_URL     = mascotFor('mlb');
+const FONT_STACK     = FONT;
 
 /* ═══════════════════════════════════════════════════════════════
    TEXT NORMALIZATION PIPELINE
@@ -98,10 +101,10 @@ export function prepareBodyText(text) {
    EMAIL SHELL
    ═══════════════════════════════════════════════════════════════ */
 
-export function MlbEmailShell({ content, previewText = '', userId = '', ctaUrl = '', ctaLabel = '' }) {
-  const manageUrl = `https://maximussports.ai/settings${userId ? `?uid=${userId}` : ''}`;
+export function MlbEmailShell({ content, previewText = '', ctaUrl = '', ctaLabel = '', campaign = 'mlb', unsubscribeUrl = '', emailName = '' }) {
+  const manageUrl = tagged('/settings', campaign, 'footer_manage');
   const year = new Date().getFullYear();
-  const finalCtaUrl = ctaUrl || 'https://maximussports.ai/mlb';
+  const finalCtaUrl = tagged(ctaUrl || '/mlb', campaign, 'footer_button');
   const finalCtaLabel = ctaLabel || 'Open MLB Intelligence &rarr;';
 
   return `<!DOCTYPE html>
@@ -199,7 +202,7 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;">
               <tr>
                 <td align="center" bgcolor="${BRAND_RED}" style="border-radius:8px;background-color:${BRAND_RED};">
-                  <a href="${finalCtaUrl}" class="cta-link"
+                  <a href="${esc(finalCtaUrl)}" class="cta-link"
                      style="display:block;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;padding:14px 28px;text-align:center;letter-spacing:0.02em;font-family:${FONT_STACK};border-radius:8px;line-height:20px;">
                     ${finalCtaLabel}
                   </a>
@@ -216,11 +219,11 @@ ${previewText ? `<div style="display:none;font-size:1px;color:${BG_OUTER};line-h
               Not betting advice. Sports intelligence for informational purposes only.
             </p>
             <p style="margin:0 0 8px;font-size:12px;line-height:18px;color:${TEXT_MUTED};text-align:center;font-family:${FONT_STACK};">
-              <a href="${manageUrl}" style="color:${BRAND_RED};text-decoration:underline;">Manage preferences</a>
+              <a href="${esc(manageUrl)}" style="color:${BRAND_RED};text-decoration:underline;">Manage emails</a>${unsubscribeUrl ? `
               &nbsp;&middot;&nbsp;
-              <a href="https://maximussports.ai/mlb" style="color:${BRAND_RED};text-decoration:underline;">maximussports.ai</a>
+              <a href="${esc(unsubscribeUrl)}" style="color:${BRAND_RED};text-decoration:underline;">Unsubscribe${emailName ? ` from ${esc(emailName)}` : ''}</a>` : ''}
             </p>
-            <p style="margin:0;font-size:11px;line-height:16px;color:#d1d5db;text-align:center;font-family:${FONT_STACK};">
+            <p style="margin:0;font-size:11px;line-height:16px;color:${TEXT_MUTED};text-align:center;font-family:${FONT_STACK};">
               &copy; ${year} Maximus Sports
             </p>
           </td>
@@ -260,7 +263,7 @@ export function mlbSectionHeader(emoji, title) {
   <td style="padding:22px 28px 12px;" class="section-td">
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
       <tr>
-        <td style="background-color:#fef2f2;border:1px solid #fecaca;border-radius:4px;padding:5px 12px 5px 10px;">
+        <td style="background-color:${COLOR.blueSoft};border:1px solid ${COLOR.hair};border-radius:4px;padding:5px 12px 5px 10px;">
           <span style="font-size:12px;font-weight:700;line-height:16px;color:${BRAND_RED};letter-spacing:0.06em;text-transform:uppercase;font-family:${FONT_STACK};">${emoji} ${title}</span>
         </td>
       </tr>
@@ -346,7 +349,7 @@ export function mlbBulletSection(bullets, takeaway = '') {
   ).join('\n');
 
   const takeawayHtml = takeaway
-    ? `<p style="margin:16px 0 0 0;padding:14px 16px;font-size:15px;line-height:24px;color:#7f1d1d;font-family:${FONT_STACK};background-color:#fef2f2;border-radius:6px;border-left:3px solid ${BRAND_RED};">&rarr; <strong>Takeaway:</strong> ${normalizeSpacing(stripInlineEmoji(cleanNarrativeText(takeaway)))}</p>`
+    ? `<p style="margin:16px 0 0 0;padding:14px 16px;font-size:15px;line-height:24px;color:${COLOR.ink};font-family:${FONT_STACK};background-color:${COLOR.blueSoft};border-radius:6px;border-left:3px solid ${BRAND_RED};">&rarr; <strong>Takeaway:</strong> ${normalizeSpacing(stripInlineEmoji(cleanNarrativeText(takeaway)))}</p>`
     : '';
 
   return `

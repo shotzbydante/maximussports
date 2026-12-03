@@ -11,13 +11,14 @@
  * @param {number} [data.totalTeamCount]
  */
 
+import { EMAIL_NAMES } from '../kit.js';
 import { MlbEmailShell, mlbHeroBlock, mlbSectionLabel, mlbDividerRow, mlbSpacerRow, mlbTeamLogoImg } from '../MlbEmailShell.js';
 import { normalizeSpacing, stripInlineEmoji } from '../MlbEmailShell.js';
 import { TEAM_DIGEST_MAX_TEAMS } from '../../../api/_lib/teamDigest.js';
 import { mlbTeamDigestSubject } from '../helpers/subjectGenerator.js';
 
 const F = "'DM Sans',Arial,Helvetica,sans-serif";
-const RED = '#c41e3a';
+const RED = '#1668e3';
 const MUTED = '#9ca3af';
 const BODY = '#1f2937';
 const BORDER = '#e5e7eb';
@@ -248,7 +249,7 @@ ${mlbHeroBlock({ line: 'Pin MLB teams to get your digest', sublabel: today })}
     </p>
   </td>
 </tr>`;
-    return MlbEmailShell({ content, previewText: '\u26BE Pin MLB teams to get your personalized digest.', ctaUrl: 'https://maximussports.ai/settings', ctaLabel: 'Pin teams in Settings &rarr;' });
+    return MlbEmailShell({ campaign: 'mlb_team_digest', unsubscribeUrl: data.unsubscribeUrl || '', emailName: EMAIL_NAMES.mlb_team_digest, content, previewText: '\u26BE Pin MLB teams to get your personalized digest.', ctaUrl: 'https://maximussports.ai/settings', ctaLabel: 'Pin teams in Settings &rarr;' });
   }
 
   // Dynamic hero title using team names
@@ -296,7 +297,7 @@ ${truncNote}`;
   const ctaUrl = teamDigests.length === 1 ? teamDigests[0].teamUrl : 'https://maximussports.ai/mlb';
   const ctaLabel = teamDigests.length === 1 ? `Open ${teamDigests[0].team.name} page &rarr;` : 'View all MLB teams &rarr;';
 
-  return MlbEmailShell({ content, previewText: getPreviewText(data), ctaUrl, ctaLabel });
+  return MlbEmailShell({ campaign: 'mlb_team_digest', unsubscribeUrl: data.unsubscribeUrl || '', emailName: EMAIL_NAMES.mlb_team_digest, content, previewText: getPreviewText(data), ctaUrl, ctaLabel });
 }
 
 export function renderText(data = {}) {
