@@ -14,8 +14,8 @@ describe('email options', () => {
   it('covers every email the server can send, each exactly once', () => {
     const owned = EMAIL_OPTIONS.flatMap((o) => o.keys).sort();
     const sendable = Object.values(EMAIL_REGISTRY).map((e) => e.prefKey).sort();
-    // Pick alerts are sent when a pick locks, not by the scheduled pipeline.
-    const withAlerts = [...sendable, 'nfl_pick_alerts'].sort();
+    // Pick alerts and the followed-team pick note are sent when a pick locks, not by the scheduled pipeline.
+    const withAlerts = [...sendable, 'nfl_pick_alerts', 'nfl_team_picks'].sort();
     expect(owned).toEqual(withAlerts);
     expect(Object.keys(SIGNUP_PREFS).sort()).toEqual(sendable);
     expect(Object.keys(DEFAULT_EMAIL_PREFS).sort()).toEqual(withAlerts);

@@ -27,10 +27,15 @@ describe('confirm signup email', () => {
     expect(renderText({ confirmUrl: URL })).toContain(URL);
   });
 
-  it('the welcome version has no confirm link and points at the NFL picks', () => {
+  it('the welcome version has no confirm link and asks for one thing: pick your teams', () => {
     const html = renderHTML({ isWelcome: true });
     expect(html).not.toMatch(/Button not working/);
-    expect(html).toContain('https://maximussports.ai/nfl');
+    expect(html).toContain('https://maximussports.ai/nfl/teams?utm_source=email');
+    expect(html).toContain('Pick your teams');
+    expect(html).toContain('Follow your team');
+    expect(html).toContain('Ask Maximus');
+    // The confirm email keeps to its one job.
+    expect(renderHTML({ confirmUrl: URL })).not.toContain('Follow your team');
     expect(getSubject({ isWelcome: true })).toBe('Welcome to Maximus Sports');
   });
 
@@ -42,6 +47,13 @@ describe('confirm signup email', () => {
     expect(code).toBeLessThan(html.indexOf(BENEFITS[0][0]));
     expect(renderText({ confirmUrl: URL, code: '482913' })).toContain('482913');
     expect(getSubject({ code: '482913' })).toBe('482913 is your Maximus Sports code');
+  });
+
+  it('describes Free and Pro as they are today', () => {
+    const html = renderHTML({ isWelcome: true });
+    expect(html).toContain('10 Ask Maximus questions a day');
+    expect(html).toContain('$7.99 a month');
+    expect(html).not.toMatch(/Standard AI intel|Premium AI intel|injury alerts/);
   });
 
   it('leaves the code out when there is none or it is not digits', () => {

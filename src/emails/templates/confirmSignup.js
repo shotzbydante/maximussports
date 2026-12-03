@@ -15,6 +15,7 @@
  */
 
 import { EmailShell, spacerRow, sectionLabel } from '../EmailShell.js';
+import { followPrompt, followPromptText, PRO_PRICE_TEXT } from '../blocks.js';
 
 const F = "'DM Sans',Arial,Helvetica,sans-serif";
 const SITE = 'https://maximussports.ai';
@@ -22,8 +23,9 @@ const SITE = 'https://maximussports.ai';
 /** What an account gets. Football leads; every line is something in the app today. */
 export const BENEFITS = [
   ['A call on every NFL game.', 'Spread, total and moneyline, with picks locked at a real price and graded in public.'],
+  ['Your teams in one card.', 'Follow a team for its next game, our call, injuries and its record against the spread.'],
   ['Matchups down to the position group.', 'Every starter rated, for every game and all 32 teams.'],
-  ['Your teams on your home page.', 'Follow teams in the NFL, college basketball and MLB.'],
+  ['Ask Maximus.', 'Ask about any game, team or line and get an answer priced across the sportsbooks.'],
   ['Emails worth opening.', 'The Daily Brief every morning, and NFL Picks on Thursday and Sunday.'],
 ];
 
@@ -56,10 +58,10 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
   const otp = isWelcome ? '' : cleanCode(code);
   const headline = isWelcome ? 'Welcome to Maximus Sports' : 'Confirm your email';
   const subhead = isWelcome
-    ? 'Your account is ready. Here is what is inside.'
+    ? 'Your account is ready. Start by picking your teams.'
     : otp ? 'Tap the button, or type the code on the sign-up page.' : 'One tap and your account is ready.';
-  const actionUrl = isWelcome ? `${SITE}/nfl?utm_source=email&amp;utm_medium=email&amp;utm_campaign=welcome&amp;utm_content=hero_button` : url;
-  const actionLabel = isWelcome ? 'See this week&rsquo;s NFL picks' : 'Confirm email';
+  const actionUrl = url;
+  const actionLabel = 'Confirm email';
 
   const content = `
     ${spacerRow(8)}
@@ -82,6 +84,7 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
         </p>
       </td>
     </tr>
+    ${isWelcome ? '<tr><td style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>' : `
     <tr>
       <td align="center" style="padding:14px 24px 26px;" class="section-td">
         <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;">
@@ -95,7 +98,7 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
           </tr>
         </table>
       </td>
-    </tr>
+    </tr>`}
     ${otp ? `
     <!-- CODE: the same confirmation, typed where the sign-up was started -->
     <tr>
@@ -111,6 +114,8 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
         </p>
       </td>
     </tr>` : ''}
+
+    ${isWelcome ? followPrompt({ campaign: 'welcome' }) : ''}
 
     <!-- WHAT YOU GET -->
     <tr>
@@ -138,9 +143,9 @@ ${BENEFITS.map((b, i) => benefitRow(b, i === BENEFITS.length - 1)).join('')}
                 style="background-color:#f9fafb;border:1px solid #e8ecf0;border-radius:8px;padding:14px 15px;">
               <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#1a1a2e;font-family:${F};line-height:1.3;">Free</p>
               <p style="margin:0;font-size:12px;color:#6b7280;font-family:${F};line-height:1.65;">
-                Follow up to 3 teams<br/>
-                Standard AI intel<br/>
-                News and highlights
+                Every pick, price and reason<br/>
+                The full card for 3 teams<br/>
+                10 Ask Maximus questions a day
               </p>
             </td>
             <td width="4%" style="font-size:0;line-height:0;" aria-hidden="true">&nbsp;</td>
@@ -148,13 +153,13 @@ ${BENEFITS.map((b, i) => benefitRow(b, i === BENEFITS.length - 1)).join('')}
                 style="background-color:#eef4fb;border:1px solid #c6daf0;border-radius:8px;padding:14px 15px;">
               <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#1a1a2e;font-family:${F};line-height:1.3;">Pro</p>
               <p style="margin:0 0 8px;font-size:12px;color:#4a5568;font-family:${F};line-height:1.65;">
+                Pick alerts the moment a pick locks<br/>
                 Unlimited teams<br/>
-                Full odds and ATS insights<br/>
-                Premium AI intel
+                Every sportsbook&rsquo;s price, and 150 questions a day
               </p>
               <a href="${SITE}/settings?openBilling=1"
                  style="font-size:12px;color:#2d6ca8;text-decoration:none;font-weight:600;font-family:${F};">
-                See what Pro adds
+                See Pro, ${PRO_PRICE_TEXT}
               </a>
             </td>
           </tr>
@@ -181,15 +186,15 @@ ${BENEFITS.map((b, i) => benefitRow(b, i === BENEFITS.length - 1)).join('')}
     ${spacerRow(12)}`;
 
   const previewText = isWelcome
-    ? 'Your account is ready: a call on every NFL game, matchups down to the position group, and your teams on your home page.'
+    ? 'Your account is ready. Pick your teams and Maximus does the rest.'
     : 'One tap to confirm and your Maximus Sports account is ready.';
 
   return EmailShell({
     content,
     previewText,
     campaign: isWelcome ? 'welcome' : 'confirm_signup',
-    ctaUrl: isWelcome ? `${SITE}/?utm_source=email&utm_medium=email&utm_campaign=welcome&utm_content=footer_button` : confirmUrl,
-    ctaLabel: isWelcome ? 'Open Maximus Sports &rarr;' : 'Confirm email &rarr;',
+    ctaUrl: isWelcome ? `${SITE}/nfl/insights?utm_source=email&utm_medium=email&utm_campaign=welcome&utm_content=footer_button` : confirmUrl,
+    ctaLabel: isWelcome ? 'See this week&rsquo;s NFL picks &rarr;' : 'Confirm email &rarr;',
   });
 }
 
@@ -199,7 +204,7 @@ export function renderText({ confirmUrl = '', code = '', isWelcome = false } = {
   const lines = [isWelcome ? 'Welcome to Maximus Sports' : 'Confirm your email for Maximus Sports', '='.repeat(40), ''];
 
   if (isWelcome) {
-    lines.push('Your account is ready. Here is what is inside.');
+    lines.push('Your account is ready. Start by picking your teams.', '', followPromptText({ campaign: 'welcome' }));
   } else {
     lines.push('One tap and your account is ready. Confirm here:', '', confirmUrl);
     if (otp) lines.push('', `Signing up inside Instagram or Facebook? Enter this code there: ${otp}`);
@@ -213,8 +218,8 @@ export function renderText({ confirmUrl = '', code = '', isWelcome = false } = {
     ...BENEFITS.map(([title, text]) => `+ ${title} ${text}`),
     '',
     '-'.repeat(40),
-    'Free: follow up to 3 teams, standard AI intel, news and highlights',
-    'Pro:  unlimited teams, full odds and ATS insights, premium AI intel',
+    'Free: every pick, price and reason; the full card for 3 teams; 10 Ask Maximus questions a day',
+    `Pro (${PRO_PRICE_TEXT}): pick alerts the moment a pick locks; unlimited teams; every sportsbook's price; 150 questions a day`,
     '',
     `See what Pro adds: ${SITE}/settings?openBilling=1`,
     '',
