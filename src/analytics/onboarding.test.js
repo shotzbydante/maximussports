@@ -24,7 +24,7 @@ describe('what was chosen', () => {
   it('counts teams by sport and names the primary', () => {
     expect(teamProps(['49ers', 'chiefs', 'nyy'])).toEqual({
       team_count: 3, primary_team: '49ers', primary_sport: 'nfl', sports: 'nfl,mlb',
-      nfl_team_count: 2, ncaam_team_count: 0, mlb_team_count: 1,
+      nfl_team_count: 2, nba_team_count: 0, ncaam_team_count: 0, mlb_team_count: 1,
     });
     expect(teamProps([])).toMatchObject({ team_count: 0, primary_team: null, sports: null });
   });
