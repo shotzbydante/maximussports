@@ -299,7 +299,7 @@ function nbaTeamPage(match, { nbaStandings }) {
     ['Conference', team.conference],
     ['Division', team.division],
     record ? ['Record', record] : null,
-    s?.rank ? ['Conference standing', `${ordinal(s.rank)} in the ${team.conference}`] : null,
+    s?.rank ? ['Conference standing', `${ordinal(s.rank)} in the ${team.conference} Conference`] : null,
     s?.gbDisplay && s.gbDisplay !== '—' ? ['Games behind', s.gbDisplay] : null,
     s?.streak ? ['Streak', s.streak] : null,
     s?.l10 ? ['Last ten', s.l10] : null,
@@ -309,9 +309,9 @@ function nbaTeamPage(match, { nbaStandings }) {
   return {
     path,
     title: `${team.name}: Record, Schedule, Title Odds & News | ${SITE.name}`,
-    description: `${team.name}${record ? ` (${record})` : ''}: record, ${team.conference} standing, schedule and results, picks against the spread, championship odds and the latest headlines.`,
+    description: `${team.name}${record ? ` (${record})` : ''}: record, ${team.conference} Conference standing, schedule and results, picks against the spread, championship odds and the latest headlines.`,
     h1: `${team.name}: record, schedule, odds and picks`,
-    body: `<p>${esc(team.name)}${record ? ` are ${esc(record)}${s?.rank ? `, ${esc(ordinal(s.rank))} in the ${esc(team.conference)}` : ''}.` : ` play in the ${esc(team.division)} Division.`} The team page in the app has the schedule and results, championship odds, the Maximus call on each game and the latest news.</p>
+    body: `<p>${esc(team.name)}${record ? ` are ${esc(record)}${s?.rank ? `, ${esc(ordinal(s.rank))} in the ${esc(team.conference)} Conference` : ''}.` : ` play in the ${esc(team.division)} Division.`} The team page in the app has the schedule and results, championship odds, the Maximus call on each game and the latest news.</p>
 <table>${rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
 <h2>${esc(team.division)} Division</h2>${list(rivals.map((t) => {
       const st = nbaStandings?.teams?.[t.slug];
