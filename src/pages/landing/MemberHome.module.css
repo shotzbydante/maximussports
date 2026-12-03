@@ -449,3 +449,8 @@
   .sportCard:hover, .sportCard:hover .sportMascot, .playRow:hover, .teamChip:hover { transform: none; }
   .liveDot, .skeleton { animation: none; }
 }
+
+/* Your teams: full cards for NFL follows, links for the rest. */
+.teamCards { display: grid; gap: 12px; }
+.teamCards + .teamList { margin-top: 14px; }
+.followPrompt p { margin: 0 0 14px; font-size: 0.9375rem; line-height: 1.55; color: var(--color-text-secondary); }

@@ -29,6 +29,8 @@ import { MLB_TEAMS } from '../../sports/mlb/teams';
 import { getTeamBySlug as getNcaamTeamBySlug } from '../../data/teams';
 import { mascotFor } from '../../brand/mascots';
 import SeasonCountdown from '../../components/season/SeasonCountdown';
+import useNflTeamHub from '../../hooks/useNflTeamHub';
+import FollowedTeamCard from '../../components/follow/FollowedTeamCard';
 import styles from './MemberHome.module.css';
 
 const META = {
@@ -261,6 +263,7 @@ export default function MemberHome() {
   const { pinnedTeams: nbaPins } = usePinnedTeams({ sport: 'nba' });
   const { pinnedTeams: mlbPins } = usePinnedTeams({ sport: 'mlb' });
   const { pinnedTeams: ncaamPins } = usePinnedTeams({ sport: 'ncaam' });
+  const { bySlug: nflHub } = useNflTeamHub(nflPins);
 
   const sports = useMemo(() => orderWorkspacesForDisplay(getVisibleWorkspaces(user)), [user]);
 
@@ -323,6 +326,10 @@ export default function MemberHome() {
     ...mlbPins.map((slug) => pinnedTeamInfo('mlb', slug)),
     ...ncaamPins.map((slug) => pinnedTeamInfo('ncaam', slug)),
   ].filter(Boolean), [nflPins, nbaPins, mlbPins, ncaamPins]);
+
+  // NFL follows get the full card once it loads; everything else is a link.
+  const hubCards = nflPins.map((slug) => nflHub[slug]).filter(Boolean);
+  const chips = pinned.filter((t) => !hubCards.some((c) => t.to === `/nfl/teams/${c.slug}`));
 
   const newsColumns = sports.filter((ws) => news[ws.id]?.length > 0);
   const firstName = (profile?.displayName || '').trim().split(/\s+/)[0];
@@ -397,8 +404,7 @@ export default function MemberHome() {
           </div>
         </section>
 
-        {(topPlays === null || topPlays.length > 0 || pinned.length > 0) && (
-          <div className={`${styles.split} ${pinned.length === 0 ? styles.splitSingle : ''}`}>
+        <div className={`${styles.split} ${topPlays !== null && topPlays.length === 0 ? styles.splitSingle : ''}`}>
             {(topPlays === null || topPlays.length > 0) && (
               <section className={`${styles.panel} ${styles.panelDark}`} aria-label="Top plays">
                 <div className={styles.panelHead}>
@@ -415,26 +421,46 @@ export default function MemberHome() {
               </section>
             )}
 
-            {pinned.length > 0 && (
-              <section className={styles.panel} aria-label="Your teams">
-                <div className={styles.panelHead}>
-                  <h2 className={styles.panelTitle}>Your teams</h2>
-                  <Link to="/settings" className={styles.panelLink}>Manage</Link>
+            <section className={styles.panel} aria-label="Your teams">
+              <div className={styles.panelHead}>
+                <h2 className={styles.panelTitle}>Your teams</h2>
+                <Link to="/settings" className={styles.panelLink}>{pinned.length > 0 ? 'Manage' : 'Choose teams'}</Link>
+              </div>
+              {pinned.length === 0 ? (
+                <div className={styles.followPrompt}>
+                  <p>
+                    Follow a team and it lives here: its record against the spread, this week’s line and
+                    Maximus’s pick, injuries and news.
+                  </p>
+                  <div className={styles.teamList}>
+                    <Link to="/nfl/teams" className={styles.teamChip} style={{ paddingLeft: 16 }}>NFL teams</Link>
+                    <Link to="/nba/teams" className={styles.teamChip} style={{ paddingLeft: 16 }}>NBA teams</Link>
+                    <Link to="/settings" className={styles.teamChip} style={{ paddingLeft: 16 }}>All sports</Link>
+                  </div>
                 </div>
-                <div className={styles.teamList}>
-                  {pinned.map((t) => (
-                    <Link key={t.to} to={t.to} className={styles.teamChip}>
-                      {t.logo
-                        ? <Logo src={t.logo} />
-                        : <span className={styles.teamInitial} aria-hidden>{t.name.charAt(0)}</span>}
-                      <span>{t.name}</span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-        )}
+              ) : (
+                <>
+                  {hubCards.length > 0 && (
+                    <div className={styles.teamCards} role="list" aria-label="NFL teams you follow">
+                      {hubCards.map((t) => <FollowedTeamCard key={t.slug} team={t} surface="member_home" />)}
+                    </div>
+                  )}
+                  {chips.length > 0 && (
+                    <div className={styles.teamList}>
+                      {chips.map((t) => (
+                        <Link key={t.to} to={t.to} className={styles.teamChip}>
+                          {t.logo
+                            ? <Logo src={t.logo} />
+                            : <span className={styles.teamInitial} aria-hidden>{t.name.charAt(0)}</span>}
+                          <span>{t.name}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+        </div>
 
         {newsColumns.length > 0 && (
           <section aria-label="Headlines">

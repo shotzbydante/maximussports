@@ -1,6 +1,9 @@
 /**
  * NflPinnedTeamSection — "Teams you follow" on the NFL briefing.
  *
+ * Each team gets the full followed-team card (record against the spread, this
+ * week's game and Maximus's call, injuries, unit mismatches, headlines).
+ *
  * Same behaviour as the MLB and NBA sections: optimistic local update,
  * then the server-validated /api/teams/pin call, reverting if the server
  * rejects. Uses the unified usePinnedTeams({ sport: 'nfl' }) store.
@@ -11,6 +14,8 @@ import useFollowTeam, { FREE_FOLLOW_LIMIT as FREE_PIN_LIMIT } from '../../hooks/
 import { useWorkspace } from '../../workspaces/WorkspaceContext';
 import { getNflTeamBySlug } from '../../sports/nfl/teams';
 import { fetchNflChampionshipOdds, fetchNflTeamBoard, fetchNflGames } from '../../api/nfl';
+import useNflTeamHub from '../../hooks/useNflTeamHub';
+import FollowedTeamCard from '../follow/FollowedTeamCard';
 import NflTeamPickerModal from './NflTeamPickerModal';
 import NflLogo from './NflLogo';
 import { SectionHead } from './home/HomeParts';
@@ -99,6 +104,7 @@ export default function NflPinnedTeamSection() {
   const [boardMap, setBoardMap] = useState({});
   const [slate, setSlate] = useState({ games: [], byeTeams: [] });
   const [pickerOpen, setPickerOpen] = useState(false);
+  const { bySlug: hub } = useNflTeamHub(pinned);
 
   useEffect(() => {
     let cancelled = false;
@@ -154,7 +160,16 @@ export default function NflPinnedTeamSection() {
         </div>
       ) : (
         <div className={h.stackOne} role="list" aria-label="Teams you follow">
-          {pinned.map((slug) => (
+          {pinned.map((slug) => (hub[slug] ? (
+            <FollowedTeamCard
+              key={slug}
+              team={hub[slug]}
+              surface="nfl_home"
+              fallbackRecord={boardMap[slug]?.record}
+              onRemove={handleRemove}
+            />
+          ) : (
+            // Until the full card arrives, or if it cannot load: the short one.
             <PinnedCard
               key={slug}
               slug={slug}
@@ -164,7 +179,7 @@ export default function NflPinnedTeamSection() {
               onRemove={handleRemove}
               buildPath={buildPath}
             />
-          ))}
+          )))}
         </div>
       )}
 
