@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   safeNext, nextFromSearch, callbackPath, cleanCode, isCompleteCode,
-  requestSignupEmail, verifySignupCode, codeErrorMessage,
+  requestSignupEmail, verifySignupCode, codeErrorMessage, sendCountsAsSent, sendErrorMessage,
 } from './signupFlow.js';
 
 describe('where sign-up returns to', () => {
@@ -77,6 +77,16 @@ describe('asking for the confirmation email', () => {
   it('reports a server error, a dropped connection and a hung request', async () => {
     expect(await requestSignupEmail({ email: 'a@b.co', fetchImpl: vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }) }))
       .toEqual({ ok: false, reason: 'server' });
+    // The server now says why, instead of answering ok to everything.
+    for (const reason of ['invalid', 'throttled', 'send_failed']) {
+      expect(await requestSignupEmail({ email: 'a@b.co', fetchImpl: vi.fn().mockResolvedValue({ ok: false, json: async () => ({ ok: false, reason }) }) }))
+        .toEqual({ ok: false, reason });
+    }
+    expect(await requestSignupEmail({ email: 'a@b.co', fetchImpl: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: false, reason: 'send_failed' }) }) }))
+      .toEqual({ ok: false, reason: 'send_failed' });
+    expect(sendCountsAsSent({ ok: false, reason: 'throttled' })).toBe(true);
+    expect(sendCountsAsSent({ ok: false, reason: 'send_failed' })).toBe(false);
+    for (const r of ['invalid', 'timeout', 'network', 'send_failed', 'server']) expect(sendErrorMessage(r)).toMatch(/\w/);
     expect(await requestSignupEmail({ email: 'a@b.co', fetchImpl: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) }))
       .toEqual({ ok: false, reason: 'network' });
     const hung = (_url, init) => new Promise((_res, rej) => {

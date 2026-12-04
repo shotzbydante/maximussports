@@ -53,7 +53,12 @@ export function isCompleteCode(code) {
 
 /**
  * Ask the server to email the link and code.
- * Resolves to { ok } and never throws: `reason` is 'timeout', 'network' or 'server'.
+ * Resolves to { ok } and never throws. When not ok, `reason` is one of:
+ *   invalid      the server would not take the address
+ *   throttled    an email went to this address under a minute ago (it is on its way)
+ *   send_failed  Supabase or the mail service failed
+ *   server       any other non-2xx answer
+ *   timeout | network
  */
 export async function requestSignupEmail({ email, next, fetchImpl = fetch, timeoutMs = SEND_TIMEOUT_MS }) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -65,13 +70,28 @@ export async function requestSignupEmail({ email, next, fetchImpl = fetch, timeo
       body: JSON.stringify({ email, next: safeNext(next) }),
       signal: controller?.signal,
     });
-    await res.json().catch(() => ({}));
-    return res.ok ? { ok: true } : { ok: false, reason: 'server' };
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body?.ok !== false) return { ok: true };
+    const reason = ['invalid', 'throttled', 'send_failed'].includes(body?.reason) ? body.reason : 'server';
+    return { ok: false, reason };
   } catch (err) {
     return { ok: false, reason: err?.name === 'AbortError' ? 'timeout' : 'network' };
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/** A throttled resend means an email is already on its way: carry on to the code step. */
+export function sendCountsAsSent(result) {
+  return Boolean(result?.ok || result?.reason === 'throttled');
+}
+
+/** What to tell someone whose email did not go out. */
+export function sendErrorMessage(reason) {
+  if (reason === 'invalid') return 'That does not look like an email address. Check it and try again.';
+  if (reason === 'timeout') return 'That took too long. Check your connection and try again.';
+  if (reason === 'network') return 'Could not reach the server. Check your connection and try again.';
+  return 'We could not send the email just now. Try again in a moment.';
 }
 
 /** What to tell someone whose code did not work. */

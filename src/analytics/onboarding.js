@@ -6,18 +6,26 @@
  *
  *  signup_wall_viewed       the create-account wall or bar came on screen   placement, sport
  *  signup_cta_clicked       tapped a create-account button                  placement: gate_wall | under_first_pick | free_lean | sticky_bar
- *  email_capture_submitted  typed an email into the wall on a preview page; the page opens at once (guest pass)
- *  guest_pass_confirmed     confirmed that email with the code, from the bar above the opened page
+ *  email_capture_submitted  typed an email into a one-field form (wall, under the first pick, Ask, Max Heat)
+ *                           the form turns into the code box; skipping it opens the page (guest pass)
+ *  guest_pass_confirmed     confirmed with the code from the bar above a page a guest pass opened
  *  onboarding_deferred      new account sent straight to the page it came for; setup waits in Settings
  *  signup_viewed            signed-out signup form shown        (lib/analytics/posthog.js)
  *  signup_started           chose Google or email               (lib/analytics/posthog.js)
- *    signup_email_sent      confirmation email request accepted
- *    signup_email_failed    that request failed (reason: server, network, timeout)
- *    signup_code_submitted  typed the emailed code on the sign-up page
- *    signup_code_failed     the code was wrong, expired or could not be checked
- *    signup_code_verified   the code confirmed the address; setup follows
+ *    signup_email_invalid   typed something that is not an email     reason, placement
+ *    signup_email_sent      the email went out (server confirmed)   placement, provider, resend
+ *    signup_email_failed    it did not                              reason: invalid | send_failed | server | network | timeout
+ *    signup_code_step_viewed  the code box came on screen          placement, embedded, provider
+ *    signup_code_submitted  sent a code (auto: true when 6 digits arrived and it went by itself)
+ *    signup_code_failed     the code was wrong, expired or could not be checked   reason
+ *    signup_code_verified   the code confirmed the address; the account exists next
+ *    signup_code_skipped    chose to open the page and confirm later   seconds_on_step
+ *    signup_code_resent     asked for another email                ok, reason
+ *    signup_email_changed   went back to fix the address
  *    signup_open_browser_clicked  in an app's browser, chose Safari or Chrome instead
- *    signup_email_invalid   typed something that is not an email
+ *
+ *  The bar above a page a guest pass opened uses placement `confirm_bar`.
+ *  Every event above carries `placement`, so each form can be read as its own funnel.
  *  auth_account_created     first sign-in, account exists       (context/AuthContext.jsx)
  *  onboarding_started       setup opened
  *  onboarding_step_view     a step was shown         step_name: password | teams | emails | avatar | done
@@ -134,12 +142,39 @@ export function avatarProps(avatar = {}) {
 
 /* ── Signup form ─────────────────────────────────────────────────────────── */
 
-export function trackSignupEmailSent({ resend = false } = {}) { track('signup_email_sent', { resend }); }
-export function trackSignupEmailFailed({ resend = false, reason = 'server' } = {}) { track('signup_email_failed', { resend, reason }); }
-export function trackSignupCodeSubmitted({ embedded = false } = {}) { track('signup_code_submitted', { embedded }); }
-export function trackSignupCodeFailed({ reason = 'other', embedded = false } = {}) { track('signup_code_failed', { reason, embedded }); }
-export function trackSignupCodeVerified({ embedded = false } = {}) { track('signup_code_verified', { embedded }); }
-export function trackSignupEmailInvalid() { track('signup_email_invalid', {}); }
+// `placement` names the form: settings, gate_wall, under_first_pick, ask_*, max_heat, confirm_bar.
+// `provider` is the mail provider bucket (gmail, yahoo, icloud, microsoft, other), never the address.
+export function trackSignupEmailSent({ resend = false, placement, provider, corrected } = {}) {
+  track('signup_email_sent', { resend, placement, provider, email_corrected: corrected || undefined });
+}
+export function trackSignupEmailFailed({ resend = false, reason = 'server', placement, provider } = {}) {
+  track('signup_email_failed', { resend, reason, placement, provider });
+}
+export function trackSignupCodeStepViewed({ placement, embedded = false, provider } = {}) {
+  track('signup_code_step_viewed', { placement, embedded, provider });
+}
+export function trackSignupCodeSubmitted({ embedded = false, placement, auto = false } = {}) {
+  track('signup_code_submitted', { embedded, placement, auto });
+}
+export function trackSignupCodeFailed({ reason = 'other', embedded = false, placement } = {}) {
+  track('signup_code_failed', { reason, embedded, placement });
+}
+export function trackSignupCodeVerified({ embedded = false, placement, secondsToCode } = {}) {
+  track('signup_code_verified', { embedded, placement, seconds_to_code: secondsToCode });
+}
+export function trackSignupCodeSkipped({ embedded = false, placement, secondsOnStep } = {}) {
+  track('signup_code_skipped', { embedded, placement, seconds_on_step: secondsOnStep });
+}
+export function trackSignupCodeResent({ placement, ok, reason } = {}) {
+  track('signup_code_resent', { placement, ok, reason });
+}
+export function trackSignupEmailChanged({ placement } = {}) {
+  track('signup_email_changed', { placement });
+}
+/** `reason`: empty | no_at | no_local | no_domain | no_tld | bad_chars | too_long */
+export function trackSignupEmailInvalid({ reason, placement } = {}) {
+  track('signup_email_invalid', { reason, placement });
+}
 
 /* ── Before the form: the walls and buttons that ask for an account ──────── */
 

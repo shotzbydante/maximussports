@@ -16,10 +16,8 @@ import ConfirmEmailBar from '../components/common/ConfirmEmailBar';
 import AskChips from '../components/ask/AskChips';
 import { useAuth } from '../context/AuthContext';
 import { track } from '../analytics/index';
-import { requestSignupEmail } from '../features/account/signupFlow';
-import { grantGuestPass, readGuestPass, isEmail } from '../features/account/guestPass';
-import { trackEmailCaptureSubmitted, trackSignupEmailSent, trackSignupEmailFailed, trackSignupEmailInvalid } from '../analytics/onboarding';
-import { trackSignupStarted } from '../lib/analytics/posthog';
+import useEmailSignup from '../features/account/useEmailSignup';
+import { grantGuestPass, readGuestPass } from '../features/account/guestPass';
 import s from './MaxHeat.module.css';
 
 const CARD_URL = '/api/max-heat/card';
@@ -197,10 +195,11 @@ function summaryLine(sum) {
 
 function EmailCard() {
   const { user } = useAuth();
-  const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
   const [sentTo, setSentTo] = useState('');
+  const { email, setEmail, sending, error, submit: onSubmit } = useEmailSignup({
+    placement: 'max_heat', sport: 'nfl', next: HERE,
+    onSent: (value) => { grantGuestPass(value); setSentTo(value); },
+  });
   const [hadPass] = useState(() => Boolean(readGuestPass()));
   const ref = useRef(null);
   const show = !user && (sentTo || !hadPass);
@@ -216,33 +215,12 @@ function EmailCard() {
 
   if (!show) return null;
 
-  async function onSubmit(e) {
-    e.preventDefault();
-    if (sending) return;
-    const value = email.trim();
-    if (!isEmail(value)) { setError('That does not look like an email address.'); trackSignupEmailInvalid(); return; }
-    setError('');
-    setSending(true);
-    trackEmailCaptureSubmitted({ placement: 'max_heat', sport: 'nfl' });
-    trackSignupStarted({ method: 'email' });
-    const result = await requestSignupEmail({ email: value, next: HERE });
-    setSending(false);
-    if (!result.ok) {
-      trackSignupEmailFailed({ reason: result.reason });
-      setError(result.reason === 'network' ? 'Could not reach the server. Check your connection and try again.' : 'That did not go through. Try again in a moment.');
-      return;
-    }
-    trackSignupEmailSent();
-    grantGuestPass(value);
-    setSentTo(value);
-  }
-
   if (sentTo) {
     return (
       <section className={s.email} role="status" id="get-the-picks">
         <h2 className={s.emailTitle}>Check your inbox.</h2>
         <p className={s.emailText}>Confirm your email and the NFL picks arrive every Thursday and Sunday.</p>
-        <ConfirmEmailBar email={sentTo} next={HERE} />
+        <ConfirmEmailBar email={sentTo} next={HERE} placement="max_heat" />
       </section>
     );
   }
@@ -256,7 +234,7 @@ function EmailCard() {
         <input
           id="max-heat-email" className={s.input} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
           placeholder="you@example.com" value={email}
-          onChange={(e) => { setEmail(e.target.value); if (error) setError(''); }}
+          onChange={(e) => setEmail(e.target.value)}
           aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'max-heat-email-error' : undefined}
         />
         <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : 'Send me the picks'}</button>

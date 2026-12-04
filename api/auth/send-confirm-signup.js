@@ -5,20 +5,29 @@
  * we control the email) and sends a branded Maximus confirmation email via Resend.
  *
  * Security design:
- *  - Always returns { ok: true } — no user enumeration (same response for valid/invalid/existing email)
+ *  - No user enumeration: a new address and an existing one get the same answer.
+ *    The answer does say whether the email went out, because the page has to
+ *    tell someone when it did not; that does not depend on the account.
  *  - redirectTo is server-side fixed — no user-supplied redirect targets
  *  - In-memory throttle (per email, 60 s) prevents accidental rapid re-sends
  *  - Errors are logged server-side only; generic response to client
  *  - The email carries the link and the same token as a short code. Either
  *    one confirms the address; using one spends the other.
  *
- * Input:  POST { email: string }
- * Output: { ok: true } always (200)
+ * Input:  POST { email: string, next?: string }
+ * Output: 200 { ok: true }                          the email was handed to Resend
+ *         400 { ok: false, reason: 'invalid' }     not an email address
+ *         429 { ok: false, reason: 'throttled' }   one went to this address under a minute ago
+ *         502 { ok: false, reason: 'send_failed' } Supabase or Resend failed
+ *
+ * Until December 2026 this always answered { ok: true }, so the page said
+ * "check your inbox" even when nothing was sent, and no failure was ever counted.
  */
 
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { sendEmail }        from '../_lib/sendEmail.js';
 import { renderHTML, renderText, getSubject } from '../../src/emails/templates/confirmSignup.js';
+import { normalizeEmail, emailProblem, emailProvider } from '../../src/features/account/emailAddress.js';
 
 // ── In-memory throttle (best-effort — resets on Vercel cold starts) ──────────
 // Prevents accidental double-sends within a 60 s window.
@@ -58,20 +67,15 @@ export default async function handler(req, res) {
     }
   }
 
-  // Basic normalisation and sanity check
-  const normalised = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const isValidEmail = normalised.length > 0 &&
-    normalised.length <= 254 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalised);
-
-  // Always return ok=true to avoid revealing whether an email is registered
-  if (!isValidEmail) {
-    return res.status(200).json({ ok: true });
+  // Same cleaning and check as the page, so the two never disagree.
+  const normalised = normalizeEmail(email).email;
+  const problem = emailProblem(normalised);
+  if (problem) {
+    return res.status(400).json({ ok: false, reason: 'invalid' });
   }
 
-  // Throttle — silent
   if (isThrottled(normalised)) {
-    return res.status(200).json({ ok: true });
+    return res.status(429).json({ ok: false, reason: 'throttled' });
   }
   setThrottled(normalised);
 
@@ -93,8 +97,9 @@ export default async function handler(req, res) {
     });
 
     if (error || !data?.properties?.action_link) {
-      console.error('[send-confirm-signup] generateLink failed:', error?.message ?? 'missing action_link');
-      return res.status(200).json({ ok: true });
+      console.error('[send-confirm-signup] generateLink failed:', error?.message ?? 'missing action_link', 'provider=', emailProvider(normalised));
+      _throttle.delete(normalised); // let them try again straight away
+      return res.status(502).json({ ok: false, reason: 'send_failed' });
     }
 
     const confirmUrl = data.properties.action_link;
@@ -115,7 +120,8 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: true });
   } catch (err) {
-    console.error('[send-confirm-signup] error:', err?.message ?? err);
-    return res.status(200).json({ ok: true }); // Always ok — no enumeration
+    console.error('[send-confirm-signup] error:', err?.message ?? err, 'provider=', emailProvider(normalised));
+    _throttle.delete(normalised);
+    return res.status(502).json({ ok: false, reason: 'send_failed' });
   }
 }

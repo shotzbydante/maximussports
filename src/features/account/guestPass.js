@@ -11,6 +11,8 @@
  * the moment the pass is granted.
  */
 
+import { isValidEmail } from './emailAddress.js';
+
 const KEY = 'mx_guest_pass';
 export const GUEST_PASS_DAYS = 7;
 const listeners = new Set();
@@ -58,8 +60,7 @@ export function guestPassSnapshot() {
   return snapshot.pass;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Kept for older imports: the same check the sign-up forms and server use. */
 export function isEmail(raw) {
-  const v = String(raw ?? '').trim();
-  return v.length <= 254 && EMAIL_RE.test(v);
+  return isValidEmail(raw);
 }

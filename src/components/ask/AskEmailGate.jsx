@@ -1,48 +1,27 @@
 /**
  * AskEmailGate — the one-field email ask, inside the chat.
  *
- * The same door as the picks page's wall: an email opens the rest on this
- * device straight away (a guest pass) and sends the confirmation link and
- * code. Here it also lifts the guest's daily question cap.
+ * An email opens the rest of the chat on this device straight away (a guest
+ * pass), lifts the guest's daily question cap, and sends the confirmation
+ * code. The code box follows in the chat itself (ConfirmEmailBar), right
+ * under the answer, so it is on screen where the reader is.
  */
 
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { requestSignupEmail } from '../../features/account/signupFlow';
-import { grantGuestPass, isEmail } from '../../features/account/guestPass';
-import { trackEmailCaptureSubmitted, trackSignupEmailSent, trackSignupEmailFailed, trackSignupEmailInvalid, trackSignupCtaClicked } from '../../analytics/onboarding';
-import { trackSignupStarted } from '../../lib/analytics/posthog';
+import useEmailSignup from '../../features/account/useEmailSignup';
+import { grantGuestPass } from '../../features/account/guestPass';
+import { trackSignupCtaClicked } from '../../analytics/onboarding';
 import a from './ask.module.css';
 
 export default function AskEmailGate({ placement, cta = 'Open every call', next = '/nfl/ask', onDone }) {
-  const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
   const id = `ask-email-${placement}`;
-
-  async function onSubmit(e) {
-    e.preventDefault();
-    if (sending) return;
-    const value = email.trim();
-    if (!isEmail(value)) { setError('That does not look like an email address.'); trackSignupEmailInvalid(); return; }
-    setError('');
-    setSending(true);
-    trackEmailCaptureSubmitted({ placement, sport: 'nfl' });
-    trackSignupStarted({ method: 'email' });
-    const result = await requestSignupEmail({ email: value, next });
-    setSending(false);
-    if (!result.ok) {
-      trackSignupEmailFailed({ reason: result.reason });
-      setError(result.reason === 'network' ? 'Could not reach the server. Check your connection and try again.' : 'That did not go through. Try again in a moment.');
-      return;
-    }
-    trackSignupEmailSent();
-    onDone?.(value);
-    grantGuestPass(value);
-  }
+  const { email, setEmail, sending, error, submit } = useEmailSignup({
+    placement, sport: 'nfl', next,
+    onSent: (value) => { onDone?.(value); grantGuestPass(value); },
+  });
 
   return (
-    <form className={a.gate} onSubmit={onSubmit} noValidate>
+    <form className={a.gate} onSubmit={submit} noValidate>
       <label className={a.srOnly} htmlFor={id}>Email address</label>
       <input
         id={id}
@@ -54,7 +33,7 @@ export default function AskEmailGate({ placement, cta = 'Open every call', next 
         spellCheck={false}
         placeholder="you@example.com"
         value={email}
-        onChange={(e) => { setEmail(e.target.value); if (error) setError(''); }}
+        onChange={(e) => setEmail(e.target.value)}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       />
