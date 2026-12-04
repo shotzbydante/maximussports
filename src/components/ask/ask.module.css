@@ -348,6 +348,11 @@
   pointer-events: none;
 }
 .aboveBar { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+.launcher { transition: opacity 0.18s ease, transform 0.18s ease; }
+/* Over an email ask, the mascot steps aside so the rows and the field stay clear. */
+.launcherAway { opacity: 0; transform: translateY(12px); }
+.launcherAway .puck, .launcherAway .peek { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .launcher { transition: none; } }
 .puck, .peek { pointer-events: auto; }
 .puck {
   display: inline-flex; align-items: center; gap: 9px;
