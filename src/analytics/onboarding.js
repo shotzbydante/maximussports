@@ -5,7 +5,7 @@
  * ─── THE FUNNEL, IN ORDER ────────────────────────────────────────────────
  *
  *  signup_wall_viewed       the create-account wall or bar came on screen   placement, sport
- *  signup_cta_clicked       tapped a create-account button                  placement: gate_wall | under_first_pick | free_lean | sticky_bar
+ *  signup_cta_clicked       tapped a create-account button                  placement: gate_wall | under_first_pick | free_lean | sticky_bar; destination (free_lean): inline_capture | settings
  *  email_capture_submitted  typed an email into a one-field form (wall, under the first pick, Ask, Max Heat)
  *                           the form turns into the code box; skipping it opens the page (guest pass)
  *  guest_pass_confirmed     confirmed with the code from the bar above a page a guest pass opened
@@ -182,8 +182,8 @@ const here = () => (typeof window === 'undefined' ? '' : window.location.pathnam
 export function trackSignupWallViewed({ placement = 'gate_wall', sport, freePicks } = {}) {
   track('signup_wall_viewed', { placement, sport, path: here(), free_picks: freePicks });
 }
-export function trackSignupCtaClicked({ placement = 'gate_wall', sport } = {}) {
-  track('signup_cta_clicked', { placement, sport, path: here() });
+export function trackSignupCtaClicked({ placement = 'gate_wall', sport, destination } = {}) {
+  track('signup_cta_clicked', { placement, sport, destination, path: here() });
 }
 export function trackEmailCaptureSubmitted({ placement = 'gate_wall', sport } = {}) {
   track('email_capture_submitted', { placement, sport, path: here() });
