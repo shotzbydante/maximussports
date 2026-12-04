@@ -210,3 +210,22 @@ export function movedSinceLock(recommended = [], byGame = []) {
   return best;
 }
 
+
+/**
+ * The games a signed-out reader has no call on yet: one row per game on the
+ * slate, less the games whose pick is already showing, in kickoff order.
+ * Each row keeps the matchup so the ask can name what it opens.
+ */
+export function lockedGames(slate, shown = []) {
+  const open = new Set((shown || []).map((p) => String(p?.gameId)));
+  const seen = new Set();
+  const out = [];
+  for (const p of slate || []) {
+    const id = String(p?.gameId);
+    if (!p?.matchup || open.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ gameId: id, matchup: p.matchup });
+  }
+  const start = (g) => Date.parse(g.matchup.startTime) || Infinity;
+  return out.sort((a, b) => start(a) - start(b));
+}

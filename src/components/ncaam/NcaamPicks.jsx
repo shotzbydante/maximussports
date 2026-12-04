@@ -158,7 +158,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           )}
           {leanNote}
           {board === undefined
-            ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" />
+            ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" data-gate-loading="" />
             : (cards || (inPlay.length > 0 ? null : nothingYet))}
           {guest && board && total > 0 && (
             <aside className={h.inlineCapture} aria-label="Get every call by email">
