@@ -517,7 +517,8 @@ export default async function handler(req, res) {
     } else {
       // ── NCAAM / Global data fetching (original pipeline) ──
       const [scoresTodayRaw, rankingsData, atsResult, newsData, oddsRaw] = await Promise.allSettled([
-        fetchScoresSource(),
+        // The team digest needs every game, not only the ranked-team board.
+        fetchScoresSource(null, { allGames: tplType === 'pinned' }),
         fetchRankingsSource(),
         getAtsLeadersPipeline(),
         fetchNewsAggregateSource({ includeNational: true }),
