@@ -12,9 +12,12 @@ import NflScorecardReport from '../../components/nfl/NflScorecardReport';
 import { SectionHead } from '../../components/nfl/home/HomeParts';
 import SEOHead from '../../components/seo/SEOHead';
 import FinishSetupNudge from '../../components/common/FinishSetupNudge';
+import { useAuth } from '../../context/AuthContext';
 import h from '../../components/nfl/home/home.module.css';
 
 export default function NflPicks() {
+  // Signed out, most readers arrive from an ad on a phone: every line above the first pick costs them a pick on the first screen.
+  const { user } = useAuth();
   return (
     <div className={h.page}>
       <SEOHead
@@ -24,7 +27,7 @@ export default function NflPicks() {
       <header className={h.header}>
         <div>
           <h1 className={h.title}>NFL picks</h1>
-          <p className={h.meta}>Recommended only when a book’s price beats the market.</p>
+          {user && <p className={h.meta}>Recommended only when a book’s price beats the market.</p>}
         </div>
       </header>
       <NflSectionTabs />

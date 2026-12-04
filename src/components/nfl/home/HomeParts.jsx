@@ -83,12 +83,12 @@ export function ModelMarketBars({ model, market }) {
   return (
     <div className={h.bars}>
       <div className={`${h.bar} ${h.barModel}`}>
-        <span>Wins</span>
+        <span>Our odds</span>
         <span className={h.barTrack}><span className={h.barFill} style={{ width: pctText(model) }} /></span>
         <span className={h.barValue}>{pctText(model)}</span>
       </div>
       <div className={h.bar}>
-        <span>Needs</span>
+        <span>Break-even</span>
         <span className={h.barTrack}><span className={h.barFill} style={{ width: pctText(market) }} /></span>
         <span className={h.barValue}>{pctText(market)}</span>
       </div>

@@ -23,7 +23,7 @@ import { Matchup } from './NflTeamTag';
 import { SectionHead, Rail, ScoreRing, ModelMarketBars } from './HomeParts';
 import { kickoffShort } from './format';
 import HomeEveryGame from './HomeEveryGame';
-import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans, draftLabel } from './pickHelpers';
+import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans, lockedGames, draftLabel } from './pickHelpers';
 import { useAuth } from '../../../context/AuthContext';
 import { GateStart } from '../../common/GatedContent';
 import { trackSignupCtaClicked } from '../../../analytics/onboarding';
@@ -41,6 +41,15 @@ import { trackPicksBoardView } from '../../../analytics/sportEvents';
 const ENDPOINT = '/api/nfl/picks/built';
 const HOME_MAX = 5;
 const LEAN_MAX = 6;
+const LOCKED_MAX = 4;
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor">
+      <path d="M3.5 5V3.75a2.5 2.5 0 0 1 5 0V5h.25A1.25 1.25 0 0 1 10 6.25v3.5A1.25 1.25 0 0 1 8.75 11h-5.5A1.25 1.25 0 0 1 2 9.75v-3.5A1.25 1.25 0 0 1 3.25 5h.25Zm1.25 0h2.5V3.75a1.25 1.25 0 0 0-2.5 0V5Z" />
+    </svg>
+  );
+}
 function recordText(r) {
   if (!r) return null;
   const n = (r.won || 0) + (r.lost || 0) + (r.push || 0);
@@ -133,6 +142,9 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   // Signed out, the picks page opens with three calls: the recommended picks, topped up with the strongest leans.
   const free = full && guest ? freeLeans(leans, recommended, 3) : [];
   const gameCount = new Set((board?.fullSlatePicks || [...recommended, ...leans]).map((p) => p.gameId)).size;
+  // What the email opens: the games with no call showing above the box, in kickoff order. Same words on both asks.
+  const locked = full && guest ? lockedGames(board?.fullSlatePicks || [...recommended, ...leans], [...recommended, ...free]) : [];
+  const unlockLabel = gameCount > 1 ? `Unlock all ${gameCount} games` : 'Unlock every game';
   const signupHref = `/settings?next=${encodeURIComponent(insights)}`;
   const shown = full ? recommended : recommended.slice(0, HOME_MAX);
   // Pro's value on a pick card: the upgrade for a free account, the fact alone before there is one. Never while the plan is still loading.
@@ -207,28 +219,45 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
       <>
         <section className={h.section} aria-label="Recommended picks">
           <SectionHead title={title} countBelow count={recommended.length > 0 ? `${recommended.length} ${recommended.length === 1 ? 'pick' : 'picks'}, ranked by conviction` : null} />
-          {board && total > 0 && <div className={h.askRow}><AskChips items={boardQuestions()} source="picks_top" /></div>}
+          {/* Signed out, the chat chips wait until after the picks: on a phone they pushed the first pick off the first screen. */}
+          {!guest && board && total > 0 && <div className={h.askRow}><AskChips items={boardQuestions()} source="picks_top" /></div>}
           {/* Signed out, the wall sits right under this section: a short placeholder would put the wall on the first screen before any pick. */}
           {board === undefined
-            ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" />
+            ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" data-gate-loading="" />
             : (cards || (free.length > 0 ? null : nothingYet))}
           {/* Nothing recommended: the strongest lean on the next game is the first pick a visitor sees. */}
           {free.length > 0 && !cards && (
             <>
-              <p className={h.sectionNote}>
-                No price clears the bar for a recommendation right now. These are the ratings’ strongest leans, tracked and graded.
-              </p>
+              <p className={h.sectionNote}>Our strongest leans this week, tracked and graded.</p>
               <div className={h.picksStack} role="list">{freeTile(free[0])}</div>
             </>
           )}
           {/* Signed out: the ask sits under the first pick, where most visitors still are. Only a third scroll to the wall. */}
           {guest && board && total > 0 && (
-            <aside className={h.inlineCapture} aria-label="Get every pick by email">
+            <aside className={h.inlineCapture} aria-label="Unlock every game">
               <div className={h.inlineCaptureText}>
-                <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game'}</b>
-                <p className={h.proBody}>Enter your email and the full board opens now. The picks also reach your inbox Thursday and Sunday.</p>
+                <b className={h.proTitle}>
+                  {locked.length > 0
+                    ? `${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this week`
+                    : (gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game')}
+                </b>
+                <p className={h.proBody}>Enter your email and every call opens now: spread, total and moneyline, with the reasons.</p>
+                {locked.length > 0 && (
+                  <ul className={h.lockedList}>
+                    {locked.slice(0, LOCKED_MAX).map((g) => (
+                      <li key={g.gameId} className={h.lockedRow}>
+                        <span className={h.lockedGame}>
+                          <Matchup away={g.matchup.awayTeam} home={g.matchup.homeTeam} size={14} />
+                          <span className={h.lockedWhen}>{kickoffShort(g.matchup.startTime)}</span>
+                        </span>
+                        <span className={h.lockedCall}><LockIcon />Our call</span>
+                      </li>
+                    ))}
+                    {locked.length > LOCKED_MAX && <li className={h.lockedMore}>{`and ${locked.length - LOCKED_MAX} more`}</li>}
+                  </ul>
+                )}
               </div>
-              <EmailCapture sport="nfl" next={insights} placement="under_first_pick" note="Free. No password, no card." />
+              <EmailCapture sport="nfl" next={insights} placement="under_first_pick" label={unlockLabel} note="Free. No password, no card." />
             </aside>
           )}
           {cards && free.length > 0 && (
@@ -239,6 +268,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           {(cards ? free : free.slice(1)).length > 0 && (
             <div className={h.picksStack} role="list">{(cards ? free : free.slice(1)).map(freeTile)}</div>
           )}
+          {guest && board && total > 0 && <div className={h.askRow}><AskChips items={boardQuestions()} source="picks_top" /></div>}
         </section>
 
         {user && planTier && board && (
@@ -249,6 +279,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           <GateStart
             title={gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game'}
             sub="Enter your email to open every spread, total and moneyline this week, with the reasons and the graded record. The picks also reach your inbox Thursday and Sunday."
+            button={unlockLabel}
             freePicks={recommended.length + free.length}
           />
         )}

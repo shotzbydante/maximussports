@@ -145,3 +145,16 @@ describe('splitTeamMentions with abbreviations', () => {
     expect(splitTeamMentions('A NOTE on DENVER and NO.', { abbrev: true }).filter((p) => p.slug).map((p) => p.text)).toEqual(['NO']);
   });
 });
+
+describe('lockedGames', () => {
+  const g = (gameId, startTime, type = 'spread') => ({ id: `${gameId}-${type}`, gameId, market: { type }, matchup: { startTime, awayTeam: { slug: 'a' }, homeTeam: { slug: 'h' } } });
+  it('lists each game once, in kickoff order, without the games already showing', async () => {
+    const { lockedGames } = await import('./pickHelpers.js');
+    const slate = [g(3, '2026-12-07T18:00:00Z'), g(1, '2026-12-06T18:00:00Z'), g(1, '2026-12-06T18:00:00Z', 'total'), g(2, '2026-12-06T21:00:00Z')];
+    expect(lockedGames(slate, [g(2, '2026-12-06T21:00:00Z')]).map((x) => x.gameId)).toEqual(['1', '3']);
+  });
+  it('is empty with no slate', async () => {
+    const { lockedGames } = await import('./pickHelpers.js');
+    expect(lockedGames(null)).toEqual([]);
+  });
+});
