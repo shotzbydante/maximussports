@@ -27,6 +27,7 @@ import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentenc
 import { useAuth } from '../../../context/AuthContext';
 import { GateStart } from '../../common/GatedContent';
 import { trackSignupCtaClicked } from '../../../analytics/onboarding';
+import { focusEmailCapture } from '../../common/focusEmailCapture';
 import useGuestPass from '../../../hooks/useGuestPass';
 import { usePlan } from '../../../hooks/usePlan';
 import ProAlerts from './ProAlerts';
@@ -188,7 +189,17 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   );
 
   const freeTile = (p) => (
-    <LeanTile key={p.id} pick={p} to={signupHref} onClick={() => trackSignupCtaClicked({ placement: 'free_lean', sport: 'nfl' })} />
+    <LeanTile
+      key={p.id}
+      pick={p}
+      to={signupHref}
+      onClick={(e) => {
+        // The email box on this page has the inline code step; /settings does not, and Instagram readers left there.
+        const inline = focusEmailCapture();
+        if (inline) e.preventDefault();
+        trackSignupCtaClicked({ placement: 'free_lean', sport: 'nfl', destination: inline ? 'inline_capture' : 'settings' });
+      }}
+    />
   );
 
   if (full) {
