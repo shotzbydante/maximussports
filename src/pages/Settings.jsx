@@ -27,7 +27,9 @@ import {
 import {
   RESEND_COOLDOWN_SECONDS, nextFromSearch, callbackPath, cleanCode, isCompleteCode,
   requestSignupEmail, verifySignupCode, codeErrorMessage, DEFAULT_AFTER_SIGNUP,
+  sendCountsAsSent, sendErrorMessage,
 } from '../features/account/signupFlow';
+import { normalizeEmail, emailProblem, emailProblemMessage, emailProvider } from '../features/account/emailAddress';
 import { grantGuestPass } from '../features/account/guestPass';
 import EmbeddedBrowserModal from '../components/auth/EmbeddedBrowserModal';
 import MaximusAvatar from '../components/profile/MaximusAvatar';
@@ -44,6 +46,7 @@ import {
   trackAvatarChange, trackUsernameIssue, trackNextAction, setOnboardingPersonProps,
   trackSignupEmailSent, trackSignupEmailFailed, trackSignupEmailInvalid,
   trackSignupCodeSubmitted, trackSignupCodeFailed, trackSignupCodeVerified,
+  trackSignupCodeStepViewed, trackSignupCodeSkipped,
   teamProps, emailProps, avatarProps, secondsInOnboarding, signupMethod,
 } from '../analytics/onboarding';
 import FollowPanel from '../components/social/FollowPanel';
@@ -3006,6 +3009,7 @@ function UnauthenticatedPanel() {
   const [code, setCode]                   = useState('');
   const [codeLoading, setCodeLoading]     = useState(false);
   const [codeError, setCodeError]         = useState('');
+  const lastCodeTried                     = useRef('');
   // Where to go once the account exists: set by the page that sent them here.
   const nextPath = nextFromSearch(typeof window !== 'undefined' ? window.location.search : '');
   const wantsNfl = !nextPath || nextPath.startsWith('/nfl');
@@ -3101,14 +3105,15 @@ function UnauthenticatedPanel() {
     // way to retry instead of a spinner that never ends.
     const out = await requestSignupEmail({ email: emailAddress, next: nextPath });
     setEmailLoading(false);
-    if (!out.ok && out.reason !== 'server') {
-      trackSignupEmailFailed({ resend, reason: out.reason });
-      setError(out.reason === 'timeout'
-        ? 'That took too long. Check your connection and try again.'
-        : 'Could not send the email. Check your connection and try again.');
+    const provider = emailProvider(emailAddress);
+    // A throttled send means one went out under a minute ago: it is on its way.
+    if (!sendCountsAsSent(out)) {
+      trackSignupEmailFailed({ resend, reason: out.reason, placement: 'settings', provider });
+      setError(sendErrorMessage(out.reason));
       return;
     }
-    if (out.ok) trackSignupEmailSent({ resend }); else trackSignupEmailFailed({ resend, reason: out.reason });
+    trackSignupEmailSent({ resend, placement: 'settings', provider });
+    if (!resend) trackSignupCodeStepViewed({ placement: 'settings', embedded: isEmbeddedBrowser(), provider });
     if (resend) setCode('');
     setEmailSent(true);
     // The server sends one email per address per minute; match it, so a
@@ -3119,25 +3124,26 @@ function UnauthenticatedPanel() {
   // Confirm with the emailed code. This finishes the sign-up in this browser,
   // which matters inside Instagram and Facebook: the emailed link opens in
   // Safari or Chrome, not here.
-  const handleCodeSubmit = async (e) => {
-    e.preventDefault();
+  const handleCodeSubmit = async (e, { auto = false, token: given } = {}) => {
+    e?.preventDefault?.();
     if (codeLoading) return;
-    const token = cleanCode(code);
+    const token = cleanCode(given ?? code);
+    lastCodeTried.current = token;
     if (!isCompleteCode(token)) {
       setCodeError('Enter the code from the email. It is 6 digits.');
       return;
     }
     setCodeLoading(true); setCodeError('');
     const embedded = isEmbeddedBrowser();
-    trackSignupCodeSubmitted({ embedded });
-    const out = await verifySignupCode({ supabase: getSupabase(), email: email.trim().toLowerCase(), code: token });
+    trackSignupCodeSubmitted({ embedded, placement: 'settings', auto });
+    const out = await verifySignupCode({ supabase: getSupabase(), email: normalizeEmail(email).email, code: token });
     if (!out.ok) {
-      trackSignupCodeFailed({ reason: out.reason, embedded });
+      trackSignupCodeFailed({ reason: out.reason, embedded, placement: 'settings' });
       setCodeError(codeErrorMessage(out.reason));
       setCodeLoading(false);
       return;
     }
-    trackSignupCodeVerified({ embedded });
+    trackSignupCodeVerified({ embedded, placement: 'settings' });
     try { await flushAnalytics?.(); } catch { /* never block sign-in on analytics */ }
     // Same door as the emailed link: it sends a new account into setup and a
     // returning one to where they were going. A full load, so setup starts
@@ -3149,8 +3155,8 @@ function UnauthenticatedPanel() {
   // hold someone on the code screen, open the page they came for now (a guest
   // pass, as the one-field form does); the bar on that page takes the code later.
   const handleContinueWithoutCode = () => {
-    track('signup_code_skipped', { embedded: isEmbeddedBrowser() });
-    grantGuestPass(email.trim().toLowerCase());
+    trackSignupCodeSkipped({ embedded: isEmbeddedBrowser(), placement: 'settings' });
+    grantGuestPass(normalizeEmail(email).email);
     window.location.assign(nextPath || DEFAULT_AFTER_SIGNUP);
   };
 
@@ -3161,20 +3167,22 @@ function UnauthenticatedPanel() {
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
-    const trimmed = email.trim().toLowerCase();
-    if (!trimmed || !trimmed.includes('@')) {
-      trackSignupEmailInvalid();
-      setError('Please enter a valid email address.');
+    const problem = emailProblem(email);
+    if (problem) {
+      trackSignupEmailInvalid({ reason: problem, placement: 'settings' });
+      setError(emailProblemMessage(problem));
       return;
     }
-    await sendConfirmEmail(trimmed);
+    const clean = normalizeEmail(email).email;
+    setEmail(clean);
+    await sendConfirmEmail(clean);
   };
 
   const handleResend = async () => {
     if (resendCooldown > 0 || emailLoading) return;
-    const trimmed = email.trim().toLowerCase();
-    if (!trimmed) return;
-    await sendConfirmEmail(trimmed, { resend: true });
+    const clean = normalizeEmail(email).email;
+    if (!clean) return;
+    await sendConfirmEmail(clean, { resend: true });
   };
 
   const anyLoading = googleLoading || emailLoading || codeLoading;
@@ -3226,7 +3234,13 @@ function UnauthenticatedPanel() {
               className={styles.codeInput}
               placeholder="6-digit code"
               value={code}
-              onChange={(e) => { setCode(cleanCode(e.target.value)); if (codeError) setCodeError(''); }}
+              onChange={(e) => {
+                const v = cleanCode(e.target.value);
+                setCode(v);
+                if (codeError) setCodeError('');
+                // Six digits is a whole code (often tapped in from the keyboard's suggestion): send it.
+                if (v.length === 6 && v !== lastCodeTried.current) handleCodeSubmit(null, { auto: true, token: v });
+              }}
               disabled={codeLoading}
               aria-label="Confirmation code"
               aria-invalid={codeError ? 'true' : undefined}

@@ -136,7 +136,7 @@ function AnswerEmail({ guestPass, sent, onSent, onClose }) {
     return (
       <div className={`${a.limit} ${a.answerEmail}`} role="status">
         <p><b>Check your inbox.</b> Confirm your email and the NFL picks arrive every Thursday and Sunday.</p>
-        <ConfirmEmailBar email={guestPass.email} next="/nfl/ask" />
+        <ConfirmEmailBar email={guestPass.email} next="/nfl/ask" placement="ask_answer" />
       </div>
     );
   }

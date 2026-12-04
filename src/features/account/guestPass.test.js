@@ -42,6 +42,8 @@ describe('guest pass', () => {
 
   it('knows an email from a typo', () => {
     expect(isEmail('fan@example.com')).toBe(true);
-    for (const bad of ['', 'fan', 'fan@', 'fan@example', 'fan @example.com', null]) expect(isEmail(bad)).toBe(false);
+    for (const bad of ['', 'fan', 'fan@', 'fan@example', 'fan@@example.com', null]) expect(isEmail(bad)).toBe(false);
+    // A space from autofill or a stray tap is removed, not held against the reader.
+    expect(isEmail('fan @example.com ')).toBe(true);
   });
 });

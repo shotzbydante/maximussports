@@ -1,0 +1,77 @@
+.step {
+  width: 100%;
+  max-width: 360px;
+  padding: 14px;
+  text-align: left;
+  color: var(--color-text, #0b1b33);
+  background: rgba(22, 104, 227, 0.06);
+  border: 1px solid rgba(22, 104, 227, 0.25);
+  border-radius: 14px;
+}
+.bar { max-width: none; }
+.title { margin: 0 0 4px; font-size: 0.95rem; font-weight: 800; }
+.text { margin: 0; font-size: 0.84rem; line-height: 1.45; }
+.email { font-weight: 700; overflow-wrap: anywhere; }
+.form { display: flex; gap: 8px; margin-top: 10px; }
+/* 16px: anything smaller makes an iPhone zoom the page when the field is tapped. */
+.code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 11px 12px;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #0b1b33;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+}
+.code[aria-invalid='true'] { border-color: #b42318; }
+.go {
+  flex: 0 0 auto;
+  padding: 11px 18px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #fff;
+  background: #1d428a;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.go:disabled { opacity: 0.55; cursor: default; }
+.code:focus-visible, .go:focus-visible, .link:focus-visible, .skip:focus-visible { outline: 2px solid #1668e3; outline-offset: 2px; }
+.error { margin: 8px 0 0; font-size: 0.8rem; color: #b42318; }
+.note { margin: 8px 0 0; font-size: 0.8rem; color: var(--color-text-muted, #6b7a90); }
+.links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.link {
+  min-height: 32px;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: #1d5fc4;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.link:disabled { color: var(--color-text-muted, #6b7a90); text-decoration: none; cursor: default; }
+.skip {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text, #0b1b33);
+  background: transparent;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.skip:disabled { opacity: 0.6; cursor: default; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
