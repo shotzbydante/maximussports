@@ -234,7 +234,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           )}
           {/* Signed out: the ask sits under the first pick, where most visitors still are. Only a third scroll to the wall. */}
           {guest && board && total > 0 && (
-            <aside className={h.inlineCapture} aria-label="Unlock every game">
+            <aside className={h.inlineCapture} aria-label="Unlock every game" data-launcher-clear="">
               <div className={h.inlineCaptureText}>
                 <b className={h.proTitle}>
                   {locked.length > 0

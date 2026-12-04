@@ -161,7 +161,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
             ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" data-gate-loading="" />
             : (cards || (inPlay.length > 0 ? null : nothingYet))}
           {guest && board && total > 0 && (
-            <aside className={h.inlineCapture} aria-label="Get every call by email">
+            <aside className={h.inlineCapture} aria-label="Get every call by email" data-launcher-clear="">
               <div className={h.inlineCaptureText}>
                 <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game'}</b>
                 <p className={h.proBody}>Enter your email and the full board opens now: every spread and total, the reasons, and the graded record.</p>

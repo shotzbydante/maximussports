@@ -128,7 +128,7 @@ export default function GatedContent({
 
       {/* CTA card: not until the page's free part has loaded */}
       {!loading && <div className={`${styles.ctaFill} ${styles[`fill_${sport}`] || ''}`}>
-        <div className={styles.ctaCard} ref={wallRef}>
+        <div className={styles.ctaCard} ref={wallRef} data-launcher-clear="">
           {/* No padlock: a lock reads as a paywall before anyone reads the word free. */}
           <span className={styles.freeTag}>Free</span>
           <h3 className={styles.ctaTitle}>{copy.title}</h3>
