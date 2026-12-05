@@ -152,6 +152,12 @@ function teamRow(t) {
 </tr>`;
 }
 
+/** "One tap and you're in. We'll send one more before we stop." */
+export function leadNote(data = {}) {
+  const left = Math.max(0, (data.leadMaxSends || 2) - (data.leadSendNo || 1));
+  return `One tap and you're in, with every game on the site and these emails each Thursday and Sunday. ${left > 0 ? `We'll send ${left === 1 ? 'one more' : left} before we stop asking.` : 'This is the last one we send until you confirm.'}`;
+}
+
 export function renderHTML(data = {}) {
   const c = nflPicksContent(data);
   const { userId } = data;
@@ -180,6 +186,22 @@ export function renderHTML(data = {}) {
     </table>
   </td>
 </tr>`;
+
+  // An unconfirmed sign-up: they asked for these picks on the site but never confirmed.
+  const confirmBlock = data.confirmUrl ? `
+<tr>
+  <td style="padding:16px 24px 4px;" class="section-td">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:${COLOR.blueSoft};border-radius:${RADIUS.card}px;">
+      <tr>
+        <td style="padding:14px 16px;font-family:${F};">
+          <p style="margin:0;font-size:14px;font-weight:700;color:${NAVY};line-height:20px;font-family:${F};">You asked for the picks on maximussports.ai. Confirm your email to keep getting them.</p>
+          <p style="margin:4px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">${esc(leadNote(data))}</p>
+          <p style="margin:10px 0 0;font-family:${F};"><a href="${esc(data.confirmUrl)}" style="display:inline-block;background-color:${COLOR.blue};color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:6px;font-family:${F};">Confirm my email</a></p>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>` : '';
 
   const picksBlock = c.picks.length > 0
     ? `${sectionTitle('Recommended', c.picks.length === 1 ? 'The pick' : 'The picks')}${c.picks.map(pickCard).join('')}`
@@ -231,7 +253,7 @@ export function renderHTML(data = {}) {
 </tr>`;
 
   return EmailShell({
-    content: [hero, picksBlock, proBlock, teamsBlock, leansBlock, close].join('\n'),
+    content: [hero, confirmBlock, picksBlock, proBlock, teamsBlock, leansBlock, close].join('\n'),
     previewText: c.picks.length > 0
       ? `${c.picks.map((p) => p.pick).join(', ')}. Price, book and reason inside.`
       : `No bet clears the bar yet. ${plural(c.leans.length, 'lean')} on the games left.`,
@@ -248,6 +270,7 @@ export function renderText(data = {}) {
   const c = nflPicksContent(data);
   const wk = c.week ? `NFL Week ${c.week}` : 'NFL';
   const out = [`${wk}: ${headline(c)}`, ''];
+  if (data.confirmUrl) out.push('You asked for the picks on maximussports.ai. Confirm your email to keep getting them.', leadNote(data), `Confirm: ${data.confirmUrl}`, '');
   if (c.picks.length > 0) {
     out.push('RECOMMENDED');
     for (const p of c.picks) {

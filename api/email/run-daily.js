@@ -47,6 +47,7 @@ import { getSubject as getMlbBriefingSubject, renderHTML as renderMlbBriefingHTM
 import { getSubject as getMlbPicksSubject, renderHTML as renderMlbPicksHTML, renderText as renderMlbPicksText } from '../../src/emails/templates/mlbPicks.js';
 import { getSubject as getMlbDigestSubject, renderHTML as renderMlbDigestHTML, renderText as renderMlbDigestText } from '../../src/emails/templates/mlbTeamDigest.js';
 import { isAdminEmail } from '../_lib/admin.js';
+import { dueLeads, leadHistory, LEAD_TYPES, LEAD_MAX_SENDS } from '../_lib/emailLeads.js';
 import { getSubject as getGlobalSubject, renderHTML as renderGlobalHTML, renderText as renderGlobalText } from '../../src/emails/templates/theDailyBrief.js';
 import { getSubject as getNflPicksSubject, renderHTML as renderNflPicksHTML, renderText as renderNflPicksText, hasNflPicksContent } from '../../src/emails/templates/nflPicks.js';
 import { assembleTeamDigestPayload, TEAM_DIGEST_MAX_TEAMS } from '../_lib/teamDigest.js';
@@ -411,6 +412,21 @@ export default async function handler(req, res) {
       return subscribed;
     });
 
+    // ── 3b. Unconfirmed sign-ups who were promised this email (see emailLeads.js).
+    const leadIds = new Set();
+    if (LEAD_TYPES.includes(type) && !ownerTest) {
+      try {
+        const candidates = authUsers.filter((u) => !u.email_confirmed_at && !profileMap[u.id]);
+        const history = await leadHistory(sb, type, candidates.map((u) => u.id));
+        const leads = dueLeads(candidates, { profiles: profileMap, ...history });
+        for (const u of leads) { leadIds.add(u.id); subscribedUsers.push(u); }
+        for (const u of leads) u.__leadSendNo = (history.sends.get(u.id) || 0) + 1;
+        console.log(`[run-daily] ${leads.length} unconfirmed sign-ups added for '${type}'`);
+      } catch (err) {
+        console.warn(`[run-daily] unconfirmed sign-ups skipped: ${err.message}`);
+      }
+    }
+
     console.log(`[run-daily] Recipient filter for '${type}' (prefKey=${prefKey}): ${subscribedUsers.length} subscribed, ${skipCounts.opted_out} opted-out, ${skipCounts.no_profile} no-profile (skipped), ${skipCounts.no_email} no-email, ${authUsers.length} total`);
 
     if (subscribedUsers.length === 0) {
@@ -759,6 +775,24 @@ export default async function handler(req, res) {
       // One-tap unsubscribe for this account and this email, in the footer and the mail headers.
       const unsubUrl = buildUnsubscribeUrl(userId, prefKey);
       emailData.unsubscribeUrl = unsubUrl;
+
+      // An unconfirmed sign-up: a fresh confirm link on top, and which of their sends this is.
+      if (leadIds.has(userId)) {
+        const APP_URL = process.env.APP_URL || process.env.VITE_APP_URL || 'https://maximussports.ai';
+        const { data: link, error: linkErr } = await sb.auth.admin.generateLink({
+          type: 'magiclink',
+          email,
+          options: { redirectTo: `${APP_URL}/auth/callback?next=${encodeURIComponent('/nfl/insights')}` },
+        });
+        if (linkErr || !link?.properties?.action_link) {
+          failed++;
+          console.warn(`[run-daily] confirm link failed for lead ${userId}: ${linkErr?.message || 'no link'}`);
+          continue;
+        }
+        emailData.confirmUrl = link.properties.action_link;
+        emailData.leadSendNo = authUser.__leadSendNo || 1;
+        emailData.leadMaxSends = LEAD_MAX_SENDS;
+      }
       if (tplType === 'globalBriefing' || tplType === 'nflPicks') {
         Object.assign(emailData, teamsForReader(pinnedSlugs, followedNflTeams));
       }
