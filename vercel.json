@@ -212,6 +212,7 @@
     {"path": "/api/cron/nfl/build-scorecard",                      "schedule": "45 9 * * *"},
     {"path": "/api/cron/nfl/build-picks",                          "schedule": "*/10 * * * *"},
     {"path": "/api/cron/nfl/review-games",                         "schedule": "7,37 * * * *"},
+    {"path": "/api/cron/nfl/publish-max-heat",                     "schedule": "20 17,19,23 * * 5,6"},
     {"path": "/api/cron/ncaam/build-picks",                        "schedule": "3-59/10 * * * *"},
     {"path": "/api/cron/ncaam/settle-yesterday",                   "schedule": "30 10 * * *"},
     {"path": "/api/cron/ncaam/build-scorecard",                    "schedule": "45 10 * * *"},
