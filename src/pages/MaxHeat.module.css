@@ -167,6 +167,14 @@
 }
 .submit:disabled { opacity: 0.65; cursor: default; }
 .error { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; font-weight: 700; color: var(--lose); }
+.lockedList { list-style: none; margin: 0 0 14px; padding: 0; }
+.lockedRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--hair); font-size: 0.8125rem; color: var(--ink-2); min-width: 0; }
+.lockedGame { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.lockedWhen { color: var(--ink-3); white-space: nowrap; }
+.lockedCall { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border-radius: 999px; background: #eef2f7; color: var(--ink-3); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.lockedCall svg { width: 11px; height: 11px; }
+.lockedMore { padding: 9px 0 0; border-top: 1px solid var(--hair); font-size: 0.8125rem; color: var(--ink-3); }
+a.submit { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-bottom: 12px; }
 .emailFoot { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); }
 .emailFoot a { color: inherit; font-weight: 700; }
 @media (max-width: 520px) { .form { grid-template-columns: minmax(0, 1fr); } }

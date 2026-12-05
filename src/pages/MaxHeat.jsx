@@ -17,10 +17,15 @@ import AskChips from '../components/ask/AskChips';
 import { useAuth } from '../context/AuthContext';
 import { track } from '../analytics/index';
 import useEmailSignup from '../features/account/useEmailSignup';
+import { lockedGames } from '../components/nfl/home/pickHelpers';
+import { Matchup } from '../components/nfl/home/NflTeamTag';
+import { kickoffShort } from '../components/nfl/home/format';
 import { grantGuestPass, readGuestPass } from '../features/account/guestPass';
 import s from './MaxHeat.module.css';
 
 const CARD_URL = '/api/max-heat/card';
+const BOARD_URL = '/api/nfl/picks/built';
+const LOCKED_MAX = 4;
 const REFRESH_MS = 45000;
 const DWELL_MARKS = [5, 15, 30, 60];
 const HERE = '/max-heat';
@@ -48,6 +53,27 @@ function useCard() {
     return () => { off = true; clearTimeout(timer); };
   }, []);
   return card;
+}
+
+/**
+ * The rest of the week, for a signed-out reader: the NFL board's other games,
+ * so the email ask can show what it opens. Only fetched when it will be shown.
+ */
+function useRestOfWeek(card, wanted) {
+  const [slate, setSlate] = useState(null);
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let off = false;
+    fetch(BOARD_URL)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!off) setSlate(d?.fullSlatePicks || null); })
+      .catch(() => {});
+    return () => { off = true; };
+  }, [wanted]);
+  const shown = (card?.picks || []).map((p) => ({ gameId: p.game?.gameId }));
+  const locked = slate ? lockedGames(slate, shown) : [];
+  const total = slate ? new Set(slate.map((p) => String(p.gameId))).size : 0;
+  return { locked, total };
 }
 
 /** One view event, then time on screen at 5, 15, 30 and 60 seconds (only while the tab is showing). */
@@ -193,7 +219,20 @@ function summaryLine(sum) {
   return parts.join(' · ');
 }
 
-function EmailCard() {
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor">
+      <path d="M3.5 5V3.75a2.5 2.5 0 0 1 5 0V5h.25A1.25 1.25 0 0 1 10 6.25v3.5A1.25 1.25 0 0 1 8.75 11h-5.5A1.25 1.25 0 0 1 2 9.75v-3.5A1.25 1.25 0 0 1 3.25 5h.25Zm1.25 0h2.5V3.75a1.25 1.25 0 0 0-2.5 0V5Z" />
+    </svg>
+  );
+}
+
+/**
+ * The one email ask. Since December 2026 it sits under the first pick, not
+ * the third (1,780px down a phone, where 20 of 140 visitors ever saw it), and
+ * it names what the email opens: the rest of this week's games, call locked.
+ */
+function EmailCard({ locked = [], total = 0 }) {
   const { user } = useAuth();
   const [sentTo, setSentTo] = useState('');
   const { email, setEmail, sending, error, submit: onSubmit } = useEmailSignup({
@@ -207,28 +246,52 @@ function EmailCard() {
   useEffect(() => {
     if (!show || sentTo || !ref.current || typeof IntersectionObserver === 'undefined') return undefined;
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { track('max_heat_email_shown', { sport: 'nfl' }); io.disconnect(); }
+      if (entries.some((e) => e.isIntersecting)) { track('max_heat_email_shown', { sport: 'nfl', locked: locked.length }); io.disconnect(); }
     }, { threshold: 0.5 });
     io.observe(ref.current);
     return () => io.disconnect();
-  }, [show, sentTo]);
+  }, [show, sentTo, locked.length]);
 
   if (!show) return null;
 
   if (sentTo) {
     return (
-      <section className={s.email} role="status" id="get-the-picks">
-        <h2 className={s.emailTitle}>Check your inbox.</h2>
-        <p className={s.emailText}>Confirm your email and the NFL picks arrive every Thursday and Sunday.</p>
+      <section className={s.email} role="status" id="get-the-picks" data-launcher-clear="">
+        <h2 className={s.emailTitle}>The full board is open.</h2>
+        <p className={s.emailText}>Every game this week, with the call and the reasons. Confirm your email and the picks also arrive every Thursday and Sunday.</p>
+        <Link className={s.submit} to="/nfl/insights" onClick={() => track('max_heat_board_opened', { sport: 'nfl' })}>
+          {total > 1 ? `See all ${total} games` : 'See every game'}
+        </Link>
         <ConfirmEmailBar email={sentTo} next={HERE} placement="max_heat" />
       </section>
     );
   }
+  const label = total > 1 ? `Unlock all ${total} games` : 'Unlock every game';
   return (
-    <section className={s.email} ref={ref} id="get-the-picks">
-      <p className={s.emailKicker}>Free · No password</p>
-      <h2 className={s.emailTitle}>Get the picks every week.</h2>
-      <p className={s.emailText}>The NFL picks by email every Thursday and Sunday, with the price, the sportsbook and the reason. The daily brief tells you how they did.</p>
+    <section className={s.email} ref={ref} id="get-the-picks" data-launcher-clear="">
+      <p className={s.emailKicker}>Free · No password, no card</p>
+      <h2 className={s.emailTitle}>
+        {locked.length > 0 ? `${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this week` : 'Get the picks every week.'}
+      </h2>
+      <p className={s.emailText}>
+        {locked.length > 0
+          ? 'Enter your email and every call opens now: spread, total and moneyline, with the reasons. The picks also reach your inbox Thursday and Sunday.'
+          : 'The NFL picks by email every Thursday and Sunday, with the price, the sportsbook and the reason.'}
+      </p>
+      {locked.length > 0 && (
+        <ul className={s.lockedList}>
+          {locked.slice(0, LOCKED_MAX).map((g) => (
+            <li key={g.gameId} className={s.lockedRow}>
+              <span className={s.lockedGame}>
+                <Matchup away={g.matchup.awayTeam} home={g.matchup.homeTeam} size={14} />
+                <span className={s.lockedWhen}>{kickoffShort(g.matchup.startTime)}</span>
+              </span>
+              <span className={s.lockedCall}><LockIcon />Our call</span>
+            </li>
+          ))}
+          {locked.length > LOCKED_MAX && <li className={s.lockedMore}>{`and ${locked.length - LOCKED_MAX} more`}</li>}
+        </ul>
+      )}
       <form className={s.form} onSubmit={onSubmit} noValidate>
         <label className={s.srOnly} htmlFor="max-heat-email">Email address</label>
         <input
@@ -236,11 +299,12 @@ function EmailCard() {
           placeholder="you@example.com" value={email}
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'max-heat-email-error' : undefined}
+          data-email-capture="max_heat"
         />
-        <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : 'Send me the picks'}</button>
+        <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : (locked.length > 0 ? label : 'Send me the picks')}</button>
         {error && <p className={s.error} id="max-heat-email-error" role="alert">{error}</p>}
       </form>
-      <p className={s.emailFoot}>One field. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
+      <p className={s.emailFoot}>The page opens right away; confirm from your inbox later. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
     </section>
   );
 }
@@ -248,6 +312,8 @@ function EmailCard() {
 export default function MaxHeat() {
   const card = useCard();
   usePageMeasure(card);
+  const { user, loading: authLoading } = useAuth();
+  const { locked, total } = useRestOfWeek(card, !authLoading && !user && Boolean(card?.published));
   const picks = card?.picks || [];
   const hasLean = picks.some((p) => p.role === 'lean');
 
@@ -290,12 +356,13 @@ export default function MaxHeat() {
             </p>
             {/* One column on a phone; on a wide screen the lists dissolve into a two-column board. */}
             <div className={s.board}>
+              {/* Signed out, the ask follows the first pick: below the third it sat 1,780px down a phone. */}
               <ol className={s.list}>
-                {picks.slice(0, 3).map((p) => <PickCard key={p.id} pick={p} />)}
+                {picks.slice(0, 1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
-              <EmailCard />
-              <ol className={s.list} start={4}>
-                {picks.slice(3).map((p) => <PickCard key={p.id} pick={p} />)}
+              <EmailCard locked={locked} total={total} />
+              <ol className={s.list} start={2}>
+                {picks.slice(1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
             </div>
           </>
