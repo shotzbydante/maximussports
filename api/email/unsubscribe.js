@@ -8,6 +8,7 @@
  * No sign-in: the signature is the proof (see api/_lib/unsubscribe.js).
  */
 
+import { optoutType } from '../_lib/emailLeads.js';
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { verifyUnsubscribe } from '../_lib/unsubscribe.js';
 import { EMAIL_NAMES, COLOR, FONT, SITE, esc } from '../../src/emails/kit.js';
@@ -64,6 +65,10 @@ export default async function handler(req, res) {
       const preferences = { ...(profile.preferences || {}), [prefKey]: false };
       const { error: upErr } = await sb.from('profiles').update({ preferences }).eq('id', userId);
       if (upErr) throw new Error(upErr.message);
+    } else {
+      // An unconfirmed sign-up has no profile row; emailLeads.js reads this instead.
+      const { error: logErr } = await sb.from('email_send_log').insert({ user_id: userId, digest_type: optoutType(prefKey), sent_at: new Date().toISOString(), run_mode: 'unsubscribe', metadata: { lead: true } });
+      if (logErr) throw new Error(logErr.message);
     }
     console.log(`[unsubscribe] ${prefKey} off for user=${userId.slice(0, 8)}…`);
     return page({ title: `${name} is off`, body: p('You will not get it again. Changed your mind? Switch it back on any time.') + p(settingsLink) }, res);
