@@ -24,6 +24,9 @@ export const HEAT_SPREADS = 3;
 export const HEAT_TOTALS = 2;
 /** Where the strongest pick sits on the meter, out of 100. */
 export const HEAT_TOP = 92;
+/** A spread underdog getting this many points or more is a long shot to cover; the card takes at most MAX_BIG_DOGS of them. */
+export const BIG_DOG_POINTS = 10;
+export const MAX_BIG_DOGS = 1;
 
 const PICK_COLUMNS = 'id, game_id, market_type, selection_side, line_value, price_american, tier, book, locked_at, expected_value, bet_score, rationale, payload, start_time';
 const CACHE_KEY = 'max-heat:card';
@@ -34,6 +37,7 @@ const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 const isRecommended = (row) => !!row?.tier && row.tier !== 'tracking';
 const isHeldBack = (row) => /^held back/i.test(String(row?.rationale?.why || ''));
 const score = (row) => num(row?.bet_score) ?? 0;
+const isBigDog = (row) => row?.market_type === 'runline' && (num(row.line_value) ?? 0) >= BIG_DOG_POINTS;
 
 function stronger(a, b) {
   return (isRecommended(b) - isRecommended(a)) || (score(b) - score(a))
@@ -45,6 +49,7 @@ function stronger(a, b) {
  * strongest first. Only locked spread and total picks on games that have not
  * kicked off, and never a pick the engine is holding back.
  * If a market cannot fill its share, the other market makes up the five.
+ * At most MAX_BIG_DOGS spread underdogs of BIG_DOG_POINTS or more make the card.
  *
  * @param {Array} rows   locked rows from the picks table
  * @param {object} [opts]
@@ -61,17 +66,19 @@ export function selectMaxHeat(rows = [], { now = Date.now() } = {}) {
   const chosen = [];
   const games = new Set();
   const quota = { runline: HEAT_SPREADS, total: HEAT_TOTALS };
-  const take = (row) => { chosen.push(row); games.add(String(row.game_id)); };
+  let bigDogs = 0;
+  const take = (row) => { chosen.push(row); games.add(String(row.game_id)); if (isBigDog(row)) bigDogs += 1; };
+  const fits = (row) => !games.has(String(row.game_id)) && !(isBigDog(row) && bigDogs >= MAX_BIG_DOGS);
 
   for (const row of pool) {
     if (chosen.length >= HEAT_SIZE) break;
-    if (games.has(String(row.game_id)) || quota[row.market_type] <= 0) continue;
+    if (!fits(row) || quota[row.market_type] <= 0) continue;
     quota[row.market_type] -= 1;
     take(row);
   }
   for (const row of pool) {
     if (chosen.length >= HEAT_SIZE) break;
-    if (!games.has(String(row.game_id))) take(row);
+    if (fits(row)) take(row);
   }
   return chosen.sort(stronger);
 }

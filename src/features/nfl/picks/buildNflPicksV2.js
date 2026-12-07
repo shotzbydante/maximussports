@@ -11,45 +11,42 @@
  *
  * What a recommended pick is
  * --------------------------
- * A bet is recommended only when a specific book's posted line and price
- * beat the fair number by a fixed margin of expected value. The fair number
- * is the multi-book consensus, plus the one situational adjustment that has
- * held up in backtests (strong wind on totals). See v2/engine.js for why
- * the ratings do not move it.
+ * A pick is recommended on how likely it is to win: every spread and total
+ * gets the side the data favours and a calibrated win chance (v2/outcome.js),
+ * from how often games like it have gone that way since 2011. Tiers are
+ * fixed win-chance bars. One book having a better price than the others
+ * plays no part; the price shown is the best one at the market's own line.
  *
- * Everything else is a tracking pick: the model's lean on each market,
- * recorded and graded so the ratings keep an honest record, never promoted.
+ * What the data supports, and so what can be recommended: a projection 5+
+ * points off the spread, 5+ points off the total, and unders in 10+ mph
+ * wind outdoors. Smaller gaps are leans, recorded and graded, never promoted.
  *
  * Rules
- *   - Expected value is computed at the real price, with pushes.
- *   - Tiers are fixed EV thresholds, not percentiles of the slate.
- *   - One side bet per game: a recommended moneyline and spread are the
- *     same opinion, so only the better-priced one is the pick.
- *   - A moneyline is judged on value alone: the side whose best price pays
- *     the most against the fair price. Under the recommendation bar it is
- *     tracked as thin value (positive EV) or no value, and `ev` says which.
- *     The spread lean is still where the ratings sit against the line.
- *   - A quarterback in doubt, a stale or implausible price, or a missing
- *     feed holds the game to tracking.
+ *   - Tiers are fixed win-chance bars, not percentiles of the slate.
+ *   - The moneyline is the most likely straight-up winner, tracked for the
+ *     record and never a recommended pick.
+ *   - A quarterback in doubt, a missing feed or thin data holds the game to
+ *     tracking. An Over outdoors waits for a wind forecast.
  *
  * The spread market keeps the persisted key `runline` so the picks tables
  * and grader need no change. Pure and testable: no HTTP, no DB.
  */
 
-import { priceOffers, bestOffer } from './v2/market.js';
+import { priceOffers } from './v2/market.js';
 import { impliedProb, probToAmerican, spreadProbs, totalProbs, expectedValue } from './v2/distribution.js';
+import { spreadOutcome, totalOutcome, winnerOutcome, recordText } from './v2/outcome.js';
 import { UNIT_LABELS } from './v2/units.js';
 import { ENGINE_DEFAULTS } from './v2/engine.js';
 import { talentNote } from './v2/talent.js';
-import { windUnderRecord } from './v2/situations.js';
 import { cardPhase } from './v2/lockSchedule.js';
 
 // 2.2.0: the moneyline is judged on value (best price against the fair price), not the spread lean's side.
 // 2.3.0: an Over is not recommended outdoors in 10+ mph wind, or before there is a wind forecast.
-export const NFL_MODEL_VERSION = 'nfl-picks-v2.3.0';
+// 3.0.0: picks are chosen and tiered by calibrated win chance (v2/outcome.js), not by book price.
+export const NFL_MODEL_VERSION = 'nfl-picks-v3.0.0';
 
 export const NFL_DEFAULT_CONFIG = Object.freeze({
-  version: 'nfl-picks-v2-2026-11-22a',
+  version: 'nfl-picks-v3-2026-12-06a',
   sport: 'nfl',
   /**
    * Minimum expected value per unit staked for each tier. `thin` is the
@@ -57,6 +54,12 @@ export const NFL_DEFAULT_CONFIG = Object.freeze({
    * a recommendation. Below it an edge is rounding, not value.
    */
   evThresholds: Object.freeze({ tier1: 0.04, tier2: 0.025, tier3: 0.015, thin: 0.005 }),
+  /**
+   * Calibrated win chance each tier needs (v2/outcome.js). Tier 1: wind
+   * unders the projection agrees with (56.3%). Tier 2: totals 5+ points off
+   * (54.8%) and other wind unders (53.9%). Tier 3: spreads 5+ points off (52.6%).
+   */
+  probThresholds: Object.freeze({ tier1: 0.555, tier2: 0.535, tier3: 0.525 }),
   maxPerTier: Object.freeze({ tier1: 3, tier2: 5, tier3: 6 }),
   /** One side bet and one total at most. */
   maxPerGame: 2,
@@ -83,7 +86,8 @@ export const NFL_DEFAULT_CONFIG = Object.freeze({
 });
 
 const HOLD_REASONS = Object.freeze({
-  no_price_edge: 'No book is offering a price that beats the market’s fair number. Tracked, not recommended.',
+  // Kept under its old key, which locks.js shares: a pick demoted because its tier is full.
+  no_price_edge: 'The board already carries its limit of recommended picks at this level. Tracked, not recommended.',
   qb_uncertain: 'A starting quarterback is in doubt, so prices are moving and any gap between books is unreliable. Tracked, not recommended.',
   injury_feed_down: 'The injury report could not be loaded, so quarterback status is unconfirmed. Tracked, not recommended.',
   stale_price: 'The best price on the board has not updated with the rest of the market. Tracked, not recommended.',
@@ -97,6 +101,8 @@ const HOLD_REASONS = Object.freeze({
   same_side: 'The spread and moneyline are one opinion; the better-priced of the two is the pick.',
   wind_over: 'Wind of 10 mph or more is forecast, and overs in wind like that have won 44.9% against the closing total since 2003. Tracked, not recommended.',
   no_forecast: 'This game is outdoors and there is no wind forecast for it yet. An Over is not recommended until there is one.',
+  no_strong_signal: 'Our projection and the market are too close for the record to favour either side. A lean, tracked, not recommended.',
+  winner_only: 'The most likely straight-up winner, tracked for the record. Our picks are spreads and totals.',
 });
 
 /** The same reasons, as the opening of a pick's one-line "why". */
@@ -114,6 +120,8 @@ const HOLD_WHY = Object.freeze({
   same_side: 'Same opinion as the recommended side bet on this game, so it is tracked, not doubled up.',
   wind_over: 'Held back: wind of 10 mph or more is forecast, and overs lose more often than they win in it.',
   no_forecast: 'Too early for an Over: the game is outdoors and there is no wind forecast yet.',
+  no_strong_signal: 'Lean only, not a recommended pick:',
+  winner_only: 'Tracked for the record:',
 });
 
 /** A few words for the same reasons, for the short "why" on small tiles and in emails. */
@@ -131,6 +139,8 @@ const HOLD_SHORT = Object.freeze({
   same_side: 'Tracked, same side as the pick',
   wind_over: 'Held, wind against the Over',
   no_forecast: 'Held, no wind forecast yet',
+  no_strong_signal: 'Lean',
+  winner_only: 'Winner call',
 });
 
 
@@ -172,33 +182,31 @@ const SITUATIONAL_MAX = Object.freeze({ tier: 'tier2', score: 0.79 });
 export function convictionFromEv(ev) {
   return Math.min(MAX_CONVICTION, clamp01(0.5 + 8 * ev));
 }
-function leanScore(gap) {
-  return Math.min(0.49, 0.25 + 0.05 * Math.abs(isNum(gap) ? gap : 0));
+/** Conviction for a recommended pick, from its calibrated win chance: 52.5% is 65, 56% is 86, capped at 89. */
+export function convictionFromProb(p) {
+  return Math.min(MAX_CONVICTION, clamp01(0.5 + 6 * ((isNum(p) ? p : 0.5) - 0.5)));
 }
-/**
- * Conviction for a moneyline that is not a recommended pick: 25 when the
- * best price has no value, rising with expected value to 49 just under
- * the recommendation bar. Same 25-49 band as every lean, so nothing here
- * can outrank a recommended pick.
- */
-function valueLeanScore(ev, bar) {
-  if (!isNum(ev) || ev <= 0 || !isNum(bar) || bar <= 0) return 0.25;
-  return Math.min(0.49, 0.25 + 0.24 * (ev / bar));
+/** Conviction for a lean: 25 rising with the size of the gap and any win chance above 50%, always under 50. */
+function leanScore(gap, prob = 0.5) {
+  return Math.min(0.49, 0.25 + 0.04 * Math.abs(isNum(gap) ? gap : 0) + 2 * Math.max(0, (isNum(prob) ? prob : 0.5) - 0.5));
 }
-function convictionLabel(total) {
+function tierForProb(p, t) {
+  if (!isNum(p)) return null;
+  if (p >= t.tier1) return 'tier1';
+  if (p >= t.tier2) return 'tier2';
+  if (p >= t.tier3) return 'tier3';
+  return null;
+}
+function cap(t) { return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}` : t; }
+function convictionLabel(total, recommended = false) {
   if (total >= 0.9) return 'Elite';
   if (total >= 0.8) return 'Strong';
+  // A recommended pick has cleared the win-chance bar, so it never reads as a lean.
+  if (recommended) return 'Solid';
   if (total >= 0.7) return 'Solid';
   return 'Lean';
 }
 
-function tierForEv(ev, t) {
-  if (!isNum(ev)) return null;
-  if (ev >= t.tier1) return 'tier1';
-  if (ev >= t.tier2) return 'tier2';
-  if (ev >= t.tier3) return 'tier3';
-  return null;
-}
 
 function contextBullets(game, e) {
   const out = [];
@@ -250,16 +258,18 @@ function makePick({ game, e, kind, side, line, price, book, probs, ev, tier, rol
   const isHero = role === 'hero';
 
   const displayMetrics = {
-    edgeLabel: 'Expected value',
+    edgeLabel: 'Expected value at this price',
     edgeValue: isNum(ev) ? `${fmtSigned(ev * 100)}%` : null,
-    hitProbabilityLabel: kind === 'moneyline' ? 'Fair win %' : kind === 'total' ? 'Fair hit %' : 'Fair cover %',
+    hitProbabilityLabel: 'Win chance',
     hitProbabilityValue: pct(winShare),
-    hitProbabilityDescription: 'Chance this bet wins at this number, from the multi-book consensus, with pushes set aside.',
+    hitProbabilityDescription: kind === 'moneyline'
+      ? 'Chance this team wins the game, from the market with the vig removed.'
+      : 'How often picks like this have won since 2011 (4,096 games), shrunk toward 50% so a small sample cannot claim a big number. Pushes set aside.',
     signalQualityLabel: 'Price',
     signalQualityValue: priceLabel || '—',
     signalQualityDescription: isHero
-      ? 'The book and price this pick is graded at. Expected value assumes you get this number or better.'
-      : (HOLD_REASONS[reason] || HOLD_REASONS.no_price_edge),
+      ? 'The best price at the market’s line, and the one this pick is graded at.'
+      : (HOLD_REASONS[reason] || HOLD_REASONS.no_strong_signal),
     betScoreLabel: 'Conviction',
     betScoreValue: String(Math.round(score * 100)),
   };
@@ -271,7 +281,7 @@ function makePick({ game, e, kind, side, line, price, book, probs, ev, tier, rol
     week: game.week ?? null,
     tier: isHero ? tier : 'tracking',
     pickRole: role,
-    conviction: { label: convictionLabel(score), score: Math.round(score * 100) },
+    conviction: { label: convictionLabel(score, isHero), score: Math.round(score * 100) },
 
     market: { type: kind, line: isNum(line) ? line : null, priceAmerican: isNum(price) ? price : null },
     selection: { side, team: team?.shortName || null, label, priceLabel },
@@ -311,7 +321,7 @@ function makePick({ game, e, kind, side, line, price, book, probs, ev, tier, rol
     edgePoints: kind === 'total' ? e.modelGap?.total ?? null : e.modelGap?.side ?? null,
     expectedTotal: kind === 'total' ? (e.projection?.total ?? null) : null,
     isLowConviction: !isHero,
-    lowSignalReason: isHero ? null : (reason || 'no_price_edge'),
+    lowSignalReason: isHero ? null : (reason || 'no_strong_signal'),
     modelSource,
 
     result: null,
@@ -365,8 +375,7 @@ export function buildNflPicksV2({
   ratings = null, // eslint-disable-line no-unused-vars
 } = {}) {
   const cfg = { ...NFL_DEFAULT_CONFIG, ...(config || {}) };
-  const thresholds = { ...NFL_DEFAULT_CONFIG.evThresholds, ...(cfg.evThresholds || {}) };
-  const guards = { ...NFL_DEFAULT_CONFIG.guards, ...(cfg.guards || {}) };
+  const probBars = { ...NFL_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
   const nowMs = now.getTime();
   const meta = {
     totalCandidates: 0, qualifiedGames: 0, skippedGames: 0, picksPublished: 0, flags: [],
@@ -411,244 +420,143 @@ export function buildNflPicksV2({
 
     const picks = { moneyline: null, runline: null, total: null };
     const context = () => contextBullets(game, e);
-    const windTag = (e.situations || []).find((t) => t.key === 'windUnder' && t.weight !== 0);
 
-    // ── Value candidates: the best clean offer on each side of each market ──
-    const candidates = [];
-    for (const kind of ['runline', 'moneyline', 'total']) {
-      for (const side of Object.keys(offers[kind])) {
-        const list = offers[kind][side];
-        const top = list[0];
-        const clean = bestOffer(list);
-        let cand = clean || top;
-        if (!cand) continue;
-        let hold = gameHold;
-        // The best number on the board is flagged and nothing clean qualifies:
-        // show it, held, so the reader sees why it is not a pick.
-        const flagged = top && (top.flags.stale || top.flags.implausible);
-        if (flagged && tierForEv(top.ev, thresholds) && !(clean && tierForEv(clean.ev, thresholds))) {
-          cand = top;
-          hold = hold || (top.flags.implausible ? 'price_outlier' : 'stale_price');
-        }
-        if (kind === 'moneyline' && (cand.price < guards.mlMaxFavorite || cand.price > guards.mlMaxUnderdog)) hold = hold || 'price_guard';
-        // Wind works against an Over whatever the price says.
-        if (kind === 'total' && side === 'over' && e.env?.indoor === false) {
-          if (!isNum(e.env.wind)) hold = hold || 'no_forecast';
-          else if (e.env.wind >= guards.overMaxWindMph) hold = hold || 'wind_over';
-        }
-        candidates.push({ kind, side, offer: cand, hold, tier: tierForEv(cand.ev, thresholds) });
-      }
-    }
-    const qualifying = candidates.filter((c) => c.tier).sort((x, y) => y.offer.ev - x.offer.ev);
-    const bestSide = qualifying.find((c) => c.kind !== 'total') || null;
-    const bestTotal = qualifying.find((c) => c.kind === 'total') || null;
-
-    const valuePick = (c, shadowed = false) => {
-      const { kind, side, offer } = c;
-      const team = side === 'home' ? game.teams.home : side === 'away' ? game.teams.away : null;
-      const name = kind === 'total' ? `${side === 'over' ? 'Over' : 'Under'} ${offer.line}` : kind === 'runline' ? `${team.name} ${fmtLine(offer.line)}` : `${team.name} to win`;
-      const winShare = offer.probs.win / (offer.probs.win + offer.probs.lose);
-      const fairPrice = probToAmerican(winShare);
-      // A wind pick is an under that only clears the bar because of the wind
-      // shift. An under that qualifies on price alone is a price pick, with
-      // the wind as supporting context.
-      const windHelps = kind === 'total' && side === 'under' && windTag;
-      const evCalm = windHelps ? expectedValue(totalProbs(fair.total - windTag.weight, offer.line, 'under'), offer.price) : null;
-      const wind = windHelps && !tierForEv(evCalm, thresholds) ? windTag : null;
-      const bullets = [];
-      if (kind === 'total') {
-        bullets.push(`${e.consensus.counts.total} books put the fair total at ${e.consensus.fairTotal.toFixed(1)}${windHelps ? `, and wind takes it to ${fair.total.toFixed(1)}` : ''}. ${offer.title} has ${side === 'over' ? 'Over' : 'Under'} ${offer.line} at ${fmtOdds(offer.price)}.`);
-      } else if (kind === 'runline') {
-        bullets.push(`${e.consensus.counts.spread} books make this ${homeAbbr} ${fmtLine(e.consensus.spreadHome)}. ${offer.title} has ${team.abbrev} ${fmtLine(offer.line)} at ${fmtOdds(offer.price)}.`);
-      } else {
-        bullets.push(`${e.consensus.counts.moneyline} books put ${team.abbrev} at ${pct(winShare)} to win with the vig removed. ${offer.title} is paying ${fmtOdds(offer.price)}.`);
-      }
-      bullets.push(
-        `At that number the bet wins ${pct(offer.probs.win)}${offer.probs.push > 0.001 ? `, pushes ${pct(offer.probs.push)}` : ''}; ` +
-        `the price needs ${pct(offer.implied)}. Fair price ${fmtOdds(fairPrice)}, expected value ${fmtSigned(offer.ev * 100)}% per unit.`
-      );
-      if (windHelps) bullets.push(windTag.note);
-      bullets.push(...context(side).filter((b) => !windHelps || b !== windTag.note));
-      const hold = c.hold || (shadowed ? 'same_side' : null);
-      if (hold) bullets.unshift(HOLD_REASONS[hold]);
-      const evText = `${fmtSigned(offer.ev * 100)}% expected value`;
-      const consLine = kind === 'runline' ? (side === 'home' ? e.consensus.spreadHome : -e.consensus.spreadHome) : kind === 'total' ? e.consensus.total : null;
-      const offMarket = isNum(consLine) && offer.line !== consLine;
-      const what = kind === 'total' ? `${side === 'over' ? 'Over' : 'Under'} ${offer.line}` : kind === 'runline' ? `${team.abbrev} ${fmtLine(offer.line)}` : `${team.abbrev} to win`;
-      let why;
-      let whyShort;
-      if (wind) {
-        const rec = windUnderRecord(e.env.wind);
-        const pts = Math.abs(windTag.weight).toFixed(1);
-        why = `${Math.round(e.env.wind)} mph wind is forecast${e.env.venue ? ` at ${e.env.venue}` : ''}, which takes ${pts} points off our fair total. Unders have won ${rec.pct}% of games in ${rec.band} since ${rec.record.since}. ${offer.title}’s ${fmtOdds(offer.price)} on ${what} is ${evText}.`;
-        whyShort = `${Math.round(e.env.wind)} mph wind takes ${pts} points off the total; unders win ${rec.pct}% in wind like this`;
-      } else if (offMarket) {
-        const marketLine = kind === 'total' ? consLine : fmtLine(consLine);
-        why = `${offer.title} has ${what} while the market across ${e.consensus.counts[kind === 'total' ? 'total' : 'spread']} books is ${marketLine}. At ${fmtOdds(offer.price)} that is ${evText}.`;
-        whyShort = `${offer.title} is at ${kind === 'total' ? offer.line : fmtLine(offer.line)}; the market is ${marketLine}`;
-      } else {
-        why = `${offer.title} is paying ${fmtOdds(offer.price)} on ${what}; the market’s fair price is ${fmtOdds(fairPrice)}. That gap is ${evText}.`;
-        whyShort = `${offer.title} pays ${fmtOdds(offer.price)}; the fair price is ${fmtOdds(fairPrice)}`;
-      }
-      if (hold) {
-        why = `${HOLD_WHY[hold] || 'Tracked, not recommended.'} ${why}`;
-        whyShort = `${HOLD_SHORT[hold] || 'Tracked'}. ${whyShort}`;
-      }
-      const role = hold ? 'tracking' : 'hero';
-      let score = hold ? Math.min(0.49, convictionFromEv(offer.ev) - 0.2) : convictionFromEv(offer.ev);
-      if (wind && !hold) {
-        // The wind shift is an estimate, shrunk from a 23-year sample and
-        // applied to a forecast. It can make a pick; it cannot make a top play.
-        if (c.tier === 'tier1') c.tier = SITUATIONAL_MAX.tier;
-        score = Math.min(score, SITUATIONAL_MAX.score);
-      }
-      return Object.assign(makePick({
-        game, e, kind, side, line: kind === 'moneyline' ? null : offer.line, price: offer.price,
-        book: { key: offer.book, title: offer.title }, probs: offer.probs, ev: offer.ev,
-        tier: c.tier, role, reason: hold, score,
-        headline: wind
-          ? `${name}: ${Math.round(e.env.wind)} mph wind and ${fmtOdds(offer.price)} at ${offer.title}`
-          : `${name} at ${fmtOdds(offer.price)} (${offer.title}): the market’s fair price is ${fmtOdds(fairPrice)}`,
-        bullets,
-        components: {
-          edgeStrength: round3(clamp01(offer.ev / 0.06)),
-          modelConfidence: round3(clamp01((e.consensus.books || 0) / 10)),
-          situationalEdge: wind ? 1 : 0.5,
-          marketQuality: round3(clamp01((e.consensus.books || 0) / 10)),
-        },
-        modelSource: wind ? 'nfl_v2_wind' : 'nfl_v2_price',
-        why, whyShort,
-        // Where the edge is: the wind, a line that differs from the market's, or
-        // a better price on the market's own line. The review ledger tracks them apart.
-      }), { priceEdge: wind ? 'wind' : offMarket ? 'line' : 'price' });
+    // ── Outcome picks: the side the data says is likelier, on every market ──
+    // A pick is recommended on how likely it is to win, never on one book's
+    // price. The price shown is the best one at the market's own line, for
+    // grading and so readers know what to look for.
+    const holdFor = (kind, side) => {
+      if (gameHold) return gameHold;
+      if (e.flags?.dataGap) return 'data_gap';
+      if (e.flags?.thinMarket) return 'thin_market';
+      if (kind === 'total' && side === 'over' && e.env?.indoor === false && !isNum(e.env?.wind)) return 'no_forecast';
+      return null;
     };
+    const splitPush = (prob, push) => ({ win: prob * (1 - push), push, lose: (1 - prob) * (1 - push) });
+    const projText = (m) => (!isNum(m) ? '' : Math.abs(m) < 0.5 ? 'a pick’em'
+      : `${m > 0 ? homeAbbr : game.teams.away.abbrev} by ${Math.abs(m).toFixed(1)}`);
 
-    if (bestSide) picks[bestSide.kind] = valuePick(bestSide);
-    if (bestTotal) picks.total = valuePick(bestTotal);
-    // A qualifying price on the other side market is the same opinion; show it, do not double up.
-    const otherSide = bestSide && qualifying.find((c) => c.kind !== 'total' && c.kind !== bestSide.kind);
-    if (otherSide && !picks[otherSide.kind]) picks[otherSide.kind] = valuePick(otherSide, true);
-
-    // ── Model leans for every market without a value pick ──
-    const leanSideHome = isNum(e.modelGap?.side) ? e.modelGap.side > 0 : null;
-    const leanOver = isNum(e.modelGap?.total) ? e.modelGap.total > 0 : null;
-    const baseReason = gameHold === 'qb_uncertain' || gameHold === 'injury_feed_down' ? gameHold
-      : e.flags?.dataGap ? 'data_gap' : e.flags?.thinMarket ? 'thin_market' : 'no_price_edge';
-    const leanComponents = (gap) => ({
-      edgeStrength: round3(clamp01(Math.abs(gap ?? 0) / 10)),
-      modelConfidence: round3(clamp01((e.consensus?.books || 0) / 10)),
-      situationalEdge: 0.5,
-      marketQuality: round3(clamp01((e.consensus?.books || 0) / 10)),
-    });
-    const leanBullets = (reason, lead, side) => [HOLD_REASONS[reason], lead, ...context(side)].filter(Boolean);
-    const cap = (t) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-    const leanWhy = (reason, text) => (reason === 'no_price_edge'
-      ? `Lean only, not a recommended bet: ${text} No book’s price beats the market.`
-      : `${HOLD_WHY[reason] || 'Tracked, not recommended.'} ${cap(text)}`);
-    const leanShort = (reason, text) => (reason === 'no_price_edge' ? `Lean: ${text}` : `${HOLD_SHORT[reason] || 'Tracked'}. ${cap(text)}`);
-
-    if (!picks.runline && isNum(e.consensus?.spreadHome)) {
-      const sideIsHome = leanSideHome ?? ((offers.runline.home[0]?.ev ?? -1) >= (offers.runline.away[0]?.ev ?? -1));
-      const side = sideIsHome ? 'home' : 'away';
-      const line = sideIsHome ? e.consensus.spreadHome : -e.consensus.spreadHome;
-      const at = priceAtConsensus(offers.runline[side], line);
-      const probs = at?.probs || (isNum(fair.margin) ? spreadProbs(fair.margin, e.consensus.spreadHome, side) : null);
-      const price = at?.price ?? -110;
-      const team = sideIsHome ? game.teams.home : game.teams.away;
-      const gap = e.modelGap?.side;
-      picks.runline = makePick({
-        game, e, kind: 'runline', side, line, price, book: at ? { key: at.book, title: at.title } : null,
-        probs, ev: probs ? expectedValue(probs, price) : null, tier: null, role: 'tracking', reason: baseReason, score: leanScore(gap),
-        headline: e.projection
-          ? `Model lean: ${team.name} ${fmtLine(line)}. Ratings make it ${homeAbbr} ${fmtLine(e.projection.fairSpreadHome)} against a market of ${homeAbbr} ${fmtLine(e.consensus.spreadHome)}`
-          : `${team.name} ${fmtLine(line)}: no model lean available`,
-        bullets: leanBullets(baseReason, isNum(gap) ? `The ratings and the market are ${Math.abs(gap).toFixed(1)} points apart. Over 4,096 games since 2011, gaps like this have not predicted which side covers.` : null, side),
-        components: leanComponents(gap), modelSource: 'nfl_v2_lean',
-        why: leanWhy(baseReason, e.projection
-          ? `the ratings make it ${homeAbbr} ${fmtLine(e.projection.fairSpreadHome)} against a market of ${homeAbbr} ${fmtLine(e.consensus.spreadHome)}.`
-          : `no ratings projection is available for this game.`),
-        whyShort: leanShort(baseReason, e.projection
-          ? `ratings ${homeAbbr} ${fmtLine(e.projection.fairSpreadHome)}, market ${homeAbbr} ${fmtLine(e.consensus.spreadHome)}`
-          : 'no ratings projection'),
-      });
-    }
-    // The moneyline is judged on value alone: of the two sides, the one whose
-    // best price pays the most against the market's fair price. It is recorded
-    // for every game so the record stays honest, and `ev` says whether there is
-    // any value in it. Above the recommendation bar it was already handled as a
-    // value pick; here it is either thin value (positive, under the bar) or no
-    // value at all. It used to follow the spread lean's side, which made it the
-    // underdog in most games whatever the price.
-    if (!picks.moneyline) {
-      const best = candidates.filter((c) => c.kind === 'moneyline').sort((x, y) => y.offer.ev - x.offer.ev)[0];
-      if (best) {
-        const { side, offer } = best;
-        const team = side === 'home' ? game.teams.home : game.teams.away;
-        const win = offer.probs.win / (offer.probs.win + offer.probs.lose);
-        const fairPrice = probToAmerican(win);
-        const hasValue = offer.ev >= thresholds.thin;
-        const reason = best.hold
-          || (baseReason !== 'no_price_edge' ? baseReason : hasValue ? 'thin_value' : 'no_price_edge');
-        const books = e.consensus?.counts?.moneyline || e.consensus?.books || null;
-        const evText = `${fmtSigned(offer.ev * 100)}% expected value`;
-        const barText = `${(thresholds.tier3 * 100).toFixed(1)}%`;
-        const priceVsFair = `${offer.title} pays ${fmtOdds(offer.price)} on ${team.abbrev}; the fair price is ${fmtOdds(fairPrice)}`;
-        const text = hasValue
-          ? `${priceVsFair}. That is ${evText}${reason === 'thin_value' ? `, under the ${barText} we need to recommend a bet` : ''}.`
-          : offer.ev > 0
-            ? `no real moneyline value. The best price on either side, ${team.abbrev} ${fmtOdds(offer.price)} at ${offer.title}, is within rounding of the fair ${fmtOdds(fairPrice)} (${evText}).`
-            : `no moneyline value. The best price on either side is ${team.abbrev} ${fmtOdds(offer.price)} at ${offer.title}, short of the fair ${fmtOdds(fairPrice)} (${evText}).`;
-        const short = hasValue
-          ? `${priceVsFair}, ${fmtSigned(offer.ev * 100)}%`
-          : `no value: best price ${team.abbrev} ${fmtOdds(offer.price)} at ${offer.title}, fair ${fmtOdds(fairPrice)} (${fmtSigned(offer.ev * 100)}%)`;
-        const score = valueLeanScore(offer.ev, thresholds.tier3);
-        picks.moneyline = makePick({
-          game, e, kind: 'moneyline', side, line: null, price: offer.price, book: { key: offer.book, title: offer.title },
-          probs: offer.probs, ev: offer.ev, tier: null, role: 'tracking', reason, score,
-          headline: hasValue
-            ? `Moneyline value: ${team.name} at ${fmtOdds(offer.price)} (${offer.title}), fair price ${fmtOdds(fairPrice)}`
-            : `No moneyline value: best price ${team.name} ${fmtOdds(offer.price)}, fair price ${fmtOdds(fairPrice)}`,
-          bullets: leanBullets(reason, [
-            `${books ? `${books} books give` : 'The market gives'} ${team.abbrev} a ${pct(win)} chance to win with the vig removed, a fair price of ${fmtOdds(fairPrice)}.`,
-            `${offer.title} pays ${fmtOdds(offer.price)}, which needs ${pct(offer.implied)}. That is ${evText}.`,
-          ].join(' '), side),
-          components: {
-            edgeStrength: round3(clamp01(offer.ev / thresholds.tier3)),
-            modelConfidence: round3(clamp01((e.consensus?.books || 0) / 10)),
-            situationalEdge: 0.5,
-            marketQuality: round3(clamp01((e.consensus?.books || 0) / 10)),
-          },
-          modelSource: 'nfl_v2_ml_value',
-          why: reason === 'no_price_edge' && !hasValue
-            ? `Not a bet: ${text}`
-            : `${HOLD_WHY[reason] || 'Tracked, not recommended.'} ${cap(text)}`,
-          whyShort: reason === 'no_price_edge' ? cap(short) : `${HOLD_SHORT[reason] || 'Tracked'}. ${cap(short)}`,
-        });
+    const outcomePick = ({ kind, side, line, prob, gap, record, strong, driver, tier: fixedTier, bullets: lead, why, whyShort, headline, modelSource, components }) => {
+      const at = priceAtConsensus(offers[kind][side], kind === 'moneyline' ? null : line);
+      const price = at?.price ?? (kind === 'moneyline' ? null : -110);
+      const push = kind === 'runline' && isNum(fair.margin) ? spreadProbs(fair.margin, e.consensus.spreadHome, side).push
+        : kind === 'total' && isNum(fair.total) ? totalProbs(fair.total, line, side).push : 0;
+      const probs = splitPush(prob, push);
+      const tier = fixedTier === undefined ? tierForProb(prob, probBars) : fixedTier;
+      const hold = holdFor(kind, side);
+      const role = tier && !hold ? 'hero' : 'tracking';
+      const reason = hold || (role === 'hero' ? null : kind === 'moneyline' ? 'winner_only' : 'no_strong_signal');
+      let whyText = why;
+      let shortText = whyShort;
+      if (hold) {
+        whyText = `${HOLD_WHY[hold] || 'Tracked, not recommended.'} ${cap(why)}`;
+        shortText = `${HOLD_SHORT[hold] || 'Tracked'}. ${cap(whyShort)}`;
+      } else if (role !== 'hero' && kind !== 'moneyline') {
+        whyText = `Lean only, not a recommended pick: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
+        shortText = `Lean: ${whyShort.charAt(0).toLowerCase()}${whyShort.slice(1)}`;
       }
-    }
-    if (!picks.total && isNum(e.consensus?.total)) {
-      const over = leanOver ?? ((offers.total.over[0]?.ev ?? -1) >= (offers.total.under[0]?.ev ?? -1));
-      const side = over ? 'over' : 'under';
-      const line = e.consensus.total;
-      const at = priceAtConsensus(offers.total[side], line);
-      const probs = at?.probs || (isNum(fair.total) ? totalProbs(fair.total, line, side) : null);
-      const price = at?.price ?? -110;
-      const gap = e.modelGap?.total;
-      picks.total = makePick({
-        game, e, kind: 'total', side, line, price, book: at ? { key: at.book, title: at.title } : null,
-        probs, ev: probs ? expectedValue(probs, price) : null, tier: null, role: 'tracking', reason: baseReason, score: leanScore(gap),
-        headline: e.projection
-          ? `Model lean: ${over ? 'Over' : 'Under'} ${line}. Ratings project ${e.projection.total.toFixed(1)} against a market of ${line}`
-          : `${over ? 'Over' : 'Under'} ${line}: no model lean available`,
-        bullets: leanBullets(baseReason, e.projection ? `Ratings project ${e.projection.awayPoints.toFixed(1)} to ${e.projection.homePoints.toFixed(1)}. Since 2011 the ratings’ disagreements with the closing total have not reliably predicted overs or unders.` : null, null),
-        components: leanComponents(gap), modelSource: 'nfl_v2_lean',
-        why: leanWhy(baseReason, e.projection
-          ? `the ratings project ${e.projection.total.toFixed(1)} points against a market of ${line}${e.env?.label ? ` (${e.env.label.charAt(0).toLowerCase()}${e.env.label.slice(1)})` : ''}.`
-          : `no ratings projection is available for this game.`),
-        whyShort: leanShort(baseReason, e.projection ? `ratings project ${e.projection.total.toFixed(1)}, market ${line}` : 'no ratings projection'),
+      const bullets = [hold || (role !== 'hero' && reason) ? HOLD_REASONS[reason] : null, ...lead, ...context()].filter(Boolean);
+      const score = role === 'hero' ? convictionFromProb(prob) : leanScore(gap, prob);
+      return Object.assign(makePick({
+        game, e, kind, side, line: kind === 'moneyline' ? null : line, price,
+        book: at ? { key: at.book, title: at.title } : null,
+        probs, ev: isNum(price) ? expectedValue(probs, price) : null,
+        tier: role === 'hero' ? tier : null, role, reason, score,
+        headline, bullets, components, modelSource, why: whyText, whyShort: shortText,
+      }), {
+        outcome: { prob, gap: isNum(gap) ? gap : null, record: record || null, driver: driver || null, strong: !!strong },
+        // Points between our projection (flatness undone on sides) and the market.
+        edgePoints: kind === 'moneyline' ? null : (isNum(gap) ? gap : null),
+      });
+    };
+    const componentsFor = ({ prob, gap, record, wind }) => ({
+      // How far the projection is from the market, in points (10+ = 1).
+      edgeStrength: round3(clamp01(Math.abs(gap ?? 0) / 10)),
+      // The calibrated chance to win, scaled: 50% = 0, 60% = 1.
+      modelConfidence: round3(clamp01((prob - 0.5) / 0.1)),
+      // Wind is the one situational signal with a long record behind it.
+      situationalEdge: wind ? 1 : 0,
+      // How many past games stand behind the number (1,000+ = 1).
+      marketQuality: round3(clamp01(record ? (record.won + record.lost) / 1000 : 0)),
+    });
+
+    const so = spreadOutcome(e);
+    if (so && isNum(e.consensus?.spreadHome)) {
+      const side = so.side;
+      const line = side === 'home' ? e.consensus.spreadHome : -e.consensus.spreadHome;
+      const team = side === 'home' ? game.teams.home : game.teams.away;
+      const marketText = `${homeAbbr} ${fmtLine(e.consensus.spreadHome)}`;
+      const rec = recordText(so.record);
+      picks.runline = outcomePick({
+        kind: 'runline', side, line, prob: so.prob, gap: so.gap, record: so.record, strong: so.strong,
+        headline: `${team.name} ${fmtLine(line)}: our projection makes it ${projText(so.margin)}, the line is ${marketText}`,
+        bullets: [
+          `Projection ${projText(so.margin)} (ratings, quarterbacks, rest and home field) against a market of ${marketText}: ${Math.abs(so.gap).toFixed(1)} points apart.`,
+          so.strong
+            ? `Since 2011, when our projection and the line are 5+ points apart, our side has covered ${rec}. Win chance ${pct(so.prob)} after shrinking that toward 50%.`
+            : `Since 2011, gaps under 5 points have been a coin flip (${rec}), so this is a lean.`,
+        ],
+        why: so.strong
+          ? `Our projection makes it ${projText(so.margin)} against a line of ${marketText}. Gaps of 5+ points have covered ${rec} since 2011.`
+          : `our projection makes it ${projText(so.margin)} against a line of ${marketText}.`,
+        whyShort: `Projection ${projText(so.margin)}, line ${marketText}`,
+        modelSource: 'nfl_v2_outcome',
+        components: componentsFor({ prob: so.prob, gap: so.gap, record: so.record }),
       });
     }
 
+    const to = totalOutcome(e);
+    if (to && isNum(e.consensus?.total)) {
+      const line = e.consensus.total;
+      const what = `${to.side === 'over' ? 'Over' : 'Under'} ${line}`;
+      const rec = recordText(to.record);
+      const proj = isNum(e.projection?.total) ? e.projection.total.toFixed(1) : null;
+      const wind = to.driver === 'wind';
+      const where = e.env?.venue ? ` at ${e.env.venue}` : '';
+      picks.total = outcomePick({
+        kind: 'total', side: to.side, line, prob: to.prob, gap: to.gap, record: to.record, strong: to.strong, driver: to.driver,
+        headline: wind
+          ? `${what}: ${Math.round(to.wind)} mph wind forecast${where}`
+          : `${what}: our projection is ${proj} points`,
+        bullets: wind
+          ? [
+            `${Math.round(to.wind)} mph wind is forecast${where}. Since 2011, unders in 10+ mph wind have won ${rec} when our projection ${to.modelAgrees ? 'also says under' : 'leans over'}. Win chance ${pct(to.prob)}.`,
+            proj ? `Our projection is ${proj} points against a market of ${line}.` : null,
+          ].filter(Boolean)
+          : [
+            `Our projection is ${proj} points (ratings, quarterbacks, roof and weather) against a market of ${line}: ${Math.abs(to.gap).toFixed(1)} points apart.`,
+            to.strong
+              ? `Since 2011, totals where we are ${Math.abs(to.gap) >= 5 ? '5+' : '4+'} points off the market have gone our way ${rec}. Win chance ${pct(to.prob)}.`
+              : `Since 2011, gaps under 4 points have been a coin flip (${rec}), so this is a lean.`,
+          ],
+        why: wind
+          ? `${Math.round(to.wind)} mph wind is forecast${where}. Unders in wind like that have won ${rec} since 2011${to.modelAgrees ? ', and our projection also says under' : ''}.`
+          : to.strong
+            ? `Our projection is ${proj} points against a total of ${line}. Totals that far off have gone our way ${rec} since 2011.`
+            : `our projection is ${proj} points against a total of ${line}.`,
+        whyShort: wind
+          ? `${Math.round(to.wind)} mph wind; unders win ${rec.match(/\((.*)\)/)?.[1] || ''} in wind like this`
+          : `Projection ${proj}, total ${line}`,
+        modelSource: wind ? 'nfl_v2_wind' : 'nfl_v2_outcome',
+        components: componentsFor({ prob: to.prob, gap: to.gap, record: to.record, wind }),
+      });
+    }
+
+    // The moneyline is the straight-up winner: tracked so the record shows how
+    // often we call the winner, never a recommended bet on its own.
+    const wo = winnerOutcome(e);
+    if (wo) {
+      const team = wo.side === 'home' ? game.teams.home : game.teams.away;
+      picks.moneyline = outcomePick({
+        kind: 'moneyline', side: wo.side, line: null, prob: wo.prob, gap: null, record: null, tier: null,
+        headline: `Most likely winner: ${team.name}, ${pct(wo.prob)} to win`,
+        bullets: [`${e.consensus?.counts?.moneyline || e.consensus?.books || 'The'} books, with the vig removed, give ${team.abbrev} a ${pct(wo.prob)} chance to win.`],
+        why: `Most likely winner: ${team.name}, ${pct(wo.prob, 0)} to win. We call the winner for the record; our picks are spreads and totals.`,
+        whyShort: `${team.abbrev} to win, ${pct(wo.prob, 0)}`,
+        modelSource: 'nfl_v2_winner',
+        components: componentsFor({ prob: wo.prob, gap: null, record: null }),
+      });
+    }
     for (const p of Object.values(picks)) {
       if (!p) continue;
       all.push(p);
@@ -703,7 +611,7 @@ export function buildNflPicksV2({
   const caps = { ...NFL_DEFAULT_CONFIG.maxPerTier, ...(cfg.maxPerTier || {}) };
   const tiers = { tier1: [], tier2: [], tier3: [] };
   const perGame = new Map();
-  for (const p of [...heroCandidates].sort((a, b) => (b.ev ?? 0) - (a.ev ?? 0))) {
+  for (const p of [...heroCandidates].sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0) || Math.abs(b.edgePoints ?? 0) - Math.abs(a.edgePoints ?? 0))) {
     const n = perGame.get(p.gameId) || 0;
     const room = tiers[p.tier].length < caps[p.tier] && n < cfg.maxPerGame;
     if (!room) {
@@ -750,7 +658,7 @@ export function buildNflPicksV2({
     meta: {
       ...meta,
       model: {
-        evThresholds: thresholds,
+        probThresholds: probBars,
         modelWeight: cfg.modelWeight,
         lockWindowHours: cfg.lockWindowHours,
       },

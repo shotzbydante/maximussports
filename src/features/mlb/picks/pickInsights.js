@@ -34,6 +34,8 @@ const NFL_DRIVERS = {
   nfl_v2_price: { key: 'edgeStrength', bucket: 'edge', label: 'price beats the market' },
   nfl_v2_wind: { key: 'situationalEdge', bucket: 'situation', label: 'wind and the total' },
   nfl_v2_lean: { key: 'modelConfidence', bucket: 'confidence', label: 'ratings lean' },
+  nfl_v2_outcome: { key: 'modelConfidence', bucket: 'confidence', label: 'projection vs the line' },
+  nfl_v2_winner: { key: 'modelConfidence', bucket: 'confidence', label: 'most likely winner' },
 };
 
 export function primaryDriver(pick) {

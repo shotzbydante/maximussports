@@ -17,7 +17,7 @@ export const NOW = new Date('2026-11-22T12:00:00Z');
 const asOf = { season: 2026, week: 9 };
 
 function engineModel() {
-  const data = league({ strengths: { KC: 6, BUF: 4, SF: 2, DET: 0, CHI: -2, LV: -4, NYJ: -6, MIA: 0 }, weeks: 8 });
+  const data = league({ strengths: { KC: 6, BUF: 4, SF: 2, DET: 8, CHI: -2, LV: -4, NYJ: -6, MIA: 0 }, weeks: 8 });
   return {
     ok: true, version: 'v2', asOf,
     ratings: buildRatings({ ...data, asOf }),
