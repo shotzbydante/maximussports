@@ -21,6 +21,7 @@ import { lockedGames } from '../components/nfl/home/pickHelpers';
 import { Matchup } from '../components/nfl/home/NflTeamTag';
 import { kickoffShort } from '../components/nfl/home/format';
 import { grantGuestPass, readGuestPass } from '../features/account/guestPass';
+import PlatformTour from '../components/marketing/PlatformTour';
 import s from './MaxHeat.module.css';
 
 const CARD_URL = '/api/max-heat/card';
@@ -382,6 +383,8 @@ export default function MaxHeat() {
             />
           </section>
         )}
+
+        {card !== undefined && !authLoading && !user && <PlatformTour page="max_heat" next={HERE} />}
 
         <footer className={s.foot}>
           <p>Prices are as locked. Lines move, so check before you bet. Every pick and every result is on <Link to="/record">the record</Link>.</p>
