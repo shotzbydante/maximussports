@@ -899,3 +899,6 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
 .teamBrowse { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .teamBrowseHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
 .teamBrowseHead a { font-weight: 600; color: var(--color-primary, #1668e3); text-decoration: none; }
+
+/* In-page jump target (CalledPick "See this week's picks"): clears the sticky header. */
+.anchor { scroll-margin-top: 72px; display: flex; flex-direction: column; gap: 30px; min-width: 0; }
