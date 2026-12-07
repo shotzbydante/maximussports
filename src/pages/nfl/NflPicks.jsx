@@ -16,7 +16,8 @@ import { useAuth } from '../../context/AuthContext';
 import h from '../../components/nfl/home/home.module.css';
 
 export default function NflPicks() {
-  // Signed out, most readers arrive from an ad on a phone: every line above the first pick costs them a pick on the first screen.
+  // Signed out, most readers arrive from an ad on a phone: every line above the first pick costs them a pick on the first screen,
+  // so the guest gets one line on what this is, and the tour of the rest of the app waits below the picks (RouteGate).
   const { user } = useAuth();
   return (
     <div className={h.page}>
@@ -27,7 +28,9 @@ export default function NflPicks() {
       <header className={h.header}>
         <div>
           <h1 className={h.title}>NFL picks</h1>
-          {user && <p className={h.meta}>Recommended only when a book’s price beats the market.</p>}
+          {user
+            ? <p className={h.meta}>Recommended only when a book’s price beats the market.</p>
+            : <p className={h.meta}>Every game, graded in public. <a href="#whats-inside" className={h.metaLink}>What else is here?</a></p>}
         </div>
       </header>
       <NflSectionTabs />

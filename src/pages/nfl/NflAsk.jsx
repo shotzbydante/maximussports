@@ -8,12 +8,14 @@
  */
 
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { track } from '../../analytics/index';
 import AskThread from '../../components/ask/AskThread';
 import { useAsk } from '../../components/ask/askState';
 import NflSectionTabs from '../../components/nfl/home/NflSectionTabs';
 import SEOHead from '../../components/seo/SEOHead';
+import PlatformTour from '../../components/marketing/PlatformTour';
+import { useAuth } from '../../context/AuthContext';
 import h from '../../components/nfl/home/home.module.css';
 import a from '../../components/ask/ask.module.css';
 
@@ -50,6 +52,8 @@ function usePageMeasure(ready, enabled) {
 export default function NflAsk() {
   const { enabled, status } = useAsk();
   const [params] = useSearchParams();
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
   usePageMeasure(status !== null, enabled);
   return (
     <div className={`${h.page} ${a.askPage}`}>
@@ -69,6 +73,7 @@ export default function NflAsk() {
         : enabled
           ? <AskThread variant="page" seed={params.get('q') || ''} />
           : <div className={h.empty}><b>Ask Maximus is not open yet</b>The picks, the lines and the record are on the NFL pages.</div>}
+      {status !== null && !loading && !user && <PlatformTour page="ask" next={pathname} />}
     </div>
   );
 }
