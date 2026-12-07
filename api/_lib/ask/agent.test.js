@@ -54,15 +54,15 @@ function run(responses, { limits = PRO(), connector, history = [], text = 'Who d
 
 describe('reply', () => {
   it('reads, then answers in one display call: words streamed, cards built by the server', async () => {
-    const answer = 'Two spreads beat the market. LV +3.5 at -110 is the cleaner one.';
+    const answer = 'Two spreads clear the bar this week. KC -3 at -110 is the stronger of the two calls.';
     const { promise, calls, stream, words } = run([
       turn(thought(), use('get_picks')),
-      turn(thought(), use('show_picks', { say: answer, ids: ['g1-runline-away', 'g3-runline-home'], followups: ['Why LV?'] })),
+      turn(thought(), use('show_picks', { say: answer, ids: ['g1-runline-home', 'g3-runline-home'], followups: ['Why LV?'] })),
     ]);
     const out = await promise;
     expect(out.text).toBe(answer);
     expect(out.cards.map((c) => c.type)).toEqual(['pick', 'pick', 'chips']);
-    expect(out.cards[0]).toMatchObject({ label: 'LV +3.5', price: -110, book: 'betmgm' });
+    expect(out.cards[0]).toMatchObject({ label: 'KC -3', price: -110, book: 'draftkings' });
     expect(out.meta).toMatchObject({ rounds: 2, tools: ['get_picks', 'show_picks'], corrections: 0 });
     expect(out.meta.usage.input).toBe(20);
     // The display call ended the turn: no third model call.
@@ -135,20 +135,20 @@ describe('reply', () => {
   it('lets the words in the display call win over loose text beside it', async () => {
     const { promise, words } = run([
       turn(use('get_picks')),
-      turn(say('Here you go.'), use('show_picks', { say: 'LV +3.5 at -110.', ids: ['g1-runline-away'] })),
+      turn(say('Here you go.'), use('show_picks', { say: 'KC -3 at -110.', ids: ['g1-runline-home'] })),
     ]);
-    expect((await promise).text).toBe('LV +3.5 at -110.');
-    expect(words()).toBe('LV +3.5 at -110.');
+    expect((await promise).text).toBe('KC -3 at -110.');
+    expect(words()).toBe('KC -3 at -110.');
   });
 
   it('does not let an invented number stand: one rewrite, then the answer, with the cards kept once', async () => {
     const { promise, calls, words } = run([
       turn(use('get_picks')),
-      turn(use('show_picks', { say: 'LV +3.5 hits 62% of the time.', ids: ['g1-runline-away'] })),
-      turn(use('show_picks', { say: 'LV +3.5 at -110 is worth +3.5% in expected value.', ids: ['g1-runline-away'] })),
+      turn(use('show_picks', { say: 'KC -3 hits 62% of the time.', ids: ['g1-runline-home'] })),
+      turn(use('show_picks', { say: 'KC -3 at -110 is worth +0.4% in expected value.', ids: ['g1-runline-home'] })),
     ]);
     const out = await promise;
-    expect(out.text).toBe('LV +3.5 at -110 is worth +3.5% in expected value.');
+    expect(out.text).toBe('KC -3 at -110 is worth +0.4% in expected value.');
     expect(out.meta.corrections).toBe(1);
     expect(out.cards.filter((c) => c.type === 'pick')).toHaveLength(1);
     expect(calls[2].messages.at(-1).content.at(-1).text).toMatch(/not in any tool result: 62.*calling the display tool again/s);
@@ -158,24 +158,24 @@ describe('reply', () => {
   it('keeps the cards when the rewrite comes back as plain text', async () => {
     const { promise } = run([
       turn(use('get_picks')),
-      turn(use('show_picks', { say: 'LV covers 62% of the time.', ids: ['g1-runline-away'] })),
-      turn(say('LV +3.5 at -110 is the pick.')),
+      turn(use('show_picks', { say: 'LV covers 62% of the time.', ids: ['g1-runline-home'] })),
+      turn(say('KC -3 at -110 is the pick.')),
     ]);
     const out = await promise;
-    expect(out.text).toBe('LV +3.5 at -110 is the pick.');
-    expect(out.cards.map((c) => c.label)).toEqual(['LV +3.5']);
+    expect(out.text).toBe('KC -3 at -110 is the pick.');
+    expect(out.cards.map((c) => c.label)).toEqual(['KC -3']);
   });
 
   it('falls back to a safe line when the rewrite is wrong too', async () => {
     const { promise, words } = run([
       turn(use('get_picks')),
-      turn(use('show_picks', { say: 'LV covers 62% of the time.', ids: ['g1-runline-away'] })),
-      turn(use('show_picks', { say: 'Make that 64%.', ids: ['g1-runline-away'] })),
+      turn(use('show_picks', { say: 'LV covers 62% of the time.', ids: ['g1-runline-home'] })),
+      turn(use('show_picks', { say: 'Make that 64%.', ids: ['g1-runline-home'] })),
     ]);
     const out = await promise;
     expect(out.text).toBe('Here is what the board shows.');
     expect(out.meta.fellBack).toBe(true);
-    expect(out.cards[0].label).toBe('LV +3.5');
+    expect(out.cards[0].label).toBe('KC -3');
     expect(words()).toBe('Here is what the board shows.');
   });
 
@@ -201,7 +201,7 @@ describe('reply', () => {
     const { promise, calls, fake } = run([
       turn(use('get_picks')),
       turn(thought(), cut),
-      turn(use('show_picks', { say: 'Two spreads beat the market.', ids: ['g1-runline-away'] })),
+      turn(use('show_picks', { say: 'Two spreads beat the market.', ids: ['g1-runline-home'] })),
     ]);
     const out = await promise;
     expect(out.cards.filter((c) => c.type === 'pick')).toHaveLength(1);
@@ -215,7 +215,7 @@ describe('reply', () => {
   it('keeps a guest to the calls they have been shown, even when the model asks for more', async () => {
     const { promise } = run([
       turn(use('get_picks')),
-      turn(use('show_picks', { say: 'Three calls are open to you.', ids: ['g1-runline-away', 'g3-moneyline-home'] })),
+      turn(use('show_picks', { say: 'Three calls are open to you.', ids: ['g1-runline-home', 'g3-moneyline-home'] })),
     ], { limits: GUEST() });
     const out = await promise;
     expect(out.cards.map((c) => c.type)).toEqual(['pick', 'locked']);

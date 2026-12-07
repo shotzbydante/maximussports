@@ -48,6 +48,17 @@ describe('selectMaxHeat', () => {
     const spreadsOnly = ['a', 'b', 'c', 'd', 'e', 'f'].map((g, i) => row({ id: `s${i}`, game_id: g, bet_score: String(0.6 - i * 0.05) }));
     expect(selectMaxHeat(spreadsOnly, { now: NOW })).toHaveLength(5);
   });
+  it('takes at most one spread underdog of 10 or more points', () => {
+    const dogs = [
+      row({ id: 'd1', game_id: 'a', line_value: '16.5', bet_score: '0.6' }),
+      row({ id: 'd2', game_id: 'b', line_value: '10', bet_score: '0.55' }),
+      row({ id: 'fav', game_id: 'c', line_value: '-3', bet_score: '0.5' }),
+      row({ id: 'd3', game_id: 'd', line_value: '9.5', bet_score: '0.45' }),
+      row({ id: 't1', game_id: 'e', market_type: 'total', selection_side: 'over', line_value: '43', bet_score: '0.4' }),
+      row({ id: 't2', game_id: 'f', market_type: 'total', selection_side: 'under', line_value: '41', bet_score: '0.35' }),
+    ];
+    expect(selectMaxHeat(dogs, { now: NOW }).map((r) => r.id)).toEqual(['d1', 'fav', 'd3', 't1', 't2']);
+  });
   it('returns what there is when the board is thin', () => {
     expect(selectMaxHeat([row({ game_id: 'a' }), row({ game_id: 'a' })], { now: NOW })).toHaveLength(1);
   });

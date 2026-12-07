@@ -32,13 +32,13 @@ describe('pickCard', () => {
   it('copies every fact from the pick, with the nickname for display', () => {
     const card = pickCard(hero, { asOf: NOW.getTime() });
     expect(card).toMatchObject({
-      type: 'pick', id: hero.id, gameId: 'g1', market: 'runline', label: 'LV +3.5',
-      price: -110, book: 'betmgm', recommended: true, conviction: 78, ev: '+3.5%',
+      type: 'pick', id: hero.id, gameId: 'g1', market: 'runline', label: 'KC -3',
+      price: -110, book: 'draftkings', recommended: true, conviction: 66, ev: '+0.4%',
       away: { slug: 'raiders', abbrev: 'LV', name: 'Raiders' },
       home: { slug: 'chiefs', abbrev: 'KC', name: 'Chiefs' },
       asOf: NOW.getTime(), stale: false,
     });
-    expect(card.why).toContain('+3.5');
+    expect(card.why).toContain('KC -3');
   });
 
   it('shows a locked pick at the ticket it was locked at, not the current price', () => {
@@ -167,7 +167,7 @@ describe('text renderers', () => {
   };
 
   it('writes a pick as one line with its price and book', () => {
-    expect(cardLine(pickCard(hero))).toBe('LV +3.5 (-110 at betmgm), LV at KC, Mon 7:00 AM ET, conviction 78, +3.5% expected value');
+    expect(cardLine(pickCard(hero))).toBe('KC -3 (-110 at draftkings), LV at KC, Mon 7:00 AM ET, conviction 66, +0.4% expected value');
   });
 
   it('writes a live pick with the score and its standing', () => {
@@ -177,7 +177,7 @@ describe('text renderers', () => {
   it('gives the model its words plus what was shown, tagged by id, without the chips', () => {
     const text = asPlainText(message);
     expect(text.startsWith('Two spreads beat the market this week.')).toBe(true);
-    expect(text).toContain(`- [${hero.id}] LV +3.5 (-110 at betmgm)`);
+    expect(text).toContain(`- [${hero.id}] KC -3 (-110 at draftkings)`);
     expect(text).toContain('- [locked] 2 more calls are open with a free account');
     expect(text).toMatch(/Prices and scores may have moved since/);
     expect(text).not.toContain('Why LV?');
@@ -190,7 +190,7 @@ describe('text renderers', () => {
   it('lays an answer out as two phone bubbles with a link back to the thread', () => {
     const [words, options] = asTexts(message, { link: 'https://maximussports.ai/nfl/ask' });
     expect(words).toBe('Two spreads beat the market this week.');
-    expect(options.split('\n')[0]).toMatch(/^1\. LV \+3\.5/);
+    expect(options.split('\n')[0]).toMatch(/^1\. KC -3/);
     expect(options).toMatch(/Full breakdown: https:\/\/maximussports\.ai\/nfl\/ask$/);
     expect(`${words}${options}`).not.toMatch(/[*_#`]/);
   });

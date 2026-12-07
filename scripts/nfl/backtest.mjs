@@ -5,10 +5,14 @@
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --download
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --from 2011 --to 2025
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --situations
+ *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --calibrate
  *
  * Replays every game in the range, rating each week only on games already
  * played, and asks one question: when the ratings disagree with the
  * closing line, who is right? The answer sets `modelWeight` in the engine.
+ *
+ * --calibrate prints the records behind src/features/nfl/picks/v2/outcome.js:
+ * how often the side the data favours has won, by gap size and wind.
  *
  * --situations measures the schedule, travel, coaching and weather spots in
  * src/features/nfl/picks/v2/situations.js against closing lines.
@@ -22,6 +26,7 @@ import { loadData, replay, marketTest, mean, slope } from './backtest-lib.mjs';
 import { parseCsv, csvNum } from '../../src/features/nfl/data/csv.js';
 import { NFLVERSE_BASE } from '../../src/features/nfl/data/nflverse.js';
 import { RATING_PARAMS } from '../../src/features/nfl/picks/v2/ratings.js';
+import { CALIBRATION, SHRINK_GAMES, shrunkProbability } from '../../src/features/nfl/picks/v2/outcome.js';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -182,4 +187,40 @@ if (!fs.existsSync(path.join(dir, 'games.csv'))) {
   console.error(`No data in ${dir}. Run with --download.`);
   process.exit(1);
 }
-if (flag('situations')) situations(); else report();
+function calibrate() {
+  const data = loadData(dir, { fromSeason: from - lookback, toSeason: to });
+  const rows = replay(data, { fromSeason: from, toSeason: to });
+  const fitLine = (arr, x, y) => {
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const r of arr) { sx += x(r); sy += y(r); sxx += x(r) ** 2; sxy += x(r) * y(r); }
+    const n = arr.length, b = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    return { intercept: (sy - b * sx) / n, slope: b };
+  };
+  const S = rows.filter((r) => r.closeMargin != null);
+  const T = rows.filter((r) => r.closeTotal != null);
+  const scale = fitLine(S, (r) => r.closeMargin, (r) => r.modelMargin);
+  const record = (arr, gapOf, resultOf) => {
+    let won = 0, lost = 0;
+    for (const r of arr) { const c = Math.sign(gapOf(r)) * resultOf(r); if (c > 0) won += 1; else if (c < 0) lost += 1; }
+    return { won, lost };
+  };
+  const sideGap = (r) => (r.modelMargin - scale.intercept) / scale.slope - r.closeMargin;
+  const totalGap = (r) => r.modelTotal - r.closeTotal;
+  const bucket = (arr, gapOf, resultOf, min, max) => ({ min, ...record(arr.filter((r) => Math.abs(gapOf(r)) >= min && Math.abs(gapOf(r)) < max), gapOf, resultOf) });
+  const side = [bucket(S, sideGap, (r) => r.margin - r.closeMargin, 5, 999), bucket(S, sideGap, (r) => r.margin - r.closeMargin, 0, 5)];
+  const total = [5, 4, 0].map((min, i, a) => bucket(T, totalGap, (r) => r.total - r.closeTotal, min, i ? a[i - 1] : 999));
+  const windy = T.filter((r) => (r.roof === 'outdoors' || r.roof === 'open') && r.wind >= CALIBRATION.windUnder.minMph);
+  const under = (arr) => record(arr, () => -1, (r) => r.total - r.closeTotal);
+  const show = (b) => `${JSON.stringify(b)}  -> ${shrunkProbability(b)}`;
+  console.log(`\nOutcome calibration, ${from} to ${to} (${rows.length} games), shrunk by ${SHRINK_GAMES} games.\n`);
+  console.log(`SIDE_SCALE: { intercept: ${f(scale.intercept, 2)}, slope: ${f(scale.slope, 3)} }`);
+  console.log('side:'); for (const b of side) console.log(`  ${show(b)}`);
+  console.log('total:'); for (const b of total) console.log(`  ${show(b)}`);
+  console.log(`windUnder (${CALIBRATION.windUnder.minMph}+ mph, outdoors):`);
+  console.log(`  modelAgrees    ${show(under(windy.filter((r) => totalGap(r) < 0)))}`);
+  console.log(`  modelDisagrees ${show(under(windy.filter((r) => totalGap(r) >= 0)))}`);
+  console.log('');
+}
+
+if (flag('calibrate')) calibrate();
+else if (flag('situations')) situations(); else report();

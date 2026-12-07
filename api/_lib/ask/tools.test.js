@@ -27,8 +27,8 @@ describe('get_picks', () => {
     expect(out.week).toBe('Week 12');
     expect(out.picks).toHaveLength(2);
     expect(out.picks[0]).toMatchObject({
-      id: 'g1-runline-away', pick: 'LV +3.5', market: 'Spread', price: '-110', book: 'betmgm',
-      status: 'recommended', conviction: '78 of 100', expected_value: '+3.5%',
+      id: 'g1-runline-home', pick: 'KC -3', market: 'Spread', price: '-110', book: 'draftkings',
+      status: 'recommended', conviction: '66 of 100', expected_value: '+0.4%',
     });
     expect(out.picks[0].why).toBeTruthy();
     expect(out.already_kicked_off[0]).toMatchObject({ id: 'live-row-1', standing: 'ahead', score: 'KC 14, SF 10' });
@@ -47,7 +47,7 @@ describe('get_picks', () => {
   it('gives a guest the three calls the signed-out page shows and nothing else', async () => {
     const { connector, board } = fakeConnector();
     const out = await runTool('get_picks', {}, newCtx(connector, GUEST()));
-    expect(out.picks.map((p) => p.id)).toEqual(['g1-runline-away', 'g3-runline-home', 'g1-total-under']);
+    expect(out.picks.map((p) => p.id)).toEqual(['g1-runline-home', 'g3-runline-home', 'g3-total-over']);
     expect(out.account_note).toMatch(/6 more calls across 3 games/);
     const text = JSON.stringify(out);
     const open = new Set(out.picks.map((p) => p.id));
@@ -63,7 +63,7 @@ describe('get_picks', () => {
     expect(totals.picks.every((p) => /^lean/.test(p.status))).toBe(true);
     expect(totals.leans_only).toMatch(/Lead with the strongest/);
     expect(totals.none).toBeUndefined();
-    expect((await runTool('get_picks', { team: 'the Lions' }, ctx)).picks.map((p) => p.pick)).toEqual(['DET -2.5']);
+    expect((await runTool('get_picks', { team: 'the Lions' }, ctx)).picks.map((p) => p.pick)).toEqual(['DET -3']);
     expect((await runTool('get_picks', { team: 'Chiefs' }, ctx)).already_kicked_off).toHaveLength(1);
     expect(await runTool('get_picks', { team: 'Gotham Rogues' }, ctx)).toEqual({ error: 'No NFL team matches "Gotham Rogues".' });
   });
@@ -107,7 +107,7 @@ describe('get_game', () => {
     const out = await runTool('get_game', { team: 'Lions' }, newCtx(connector, GUEST()));
     expect(out.maximus_projection).toBeUndefined();
     expect(out.roster_talent).toBeUndefined();
-    expect(out.picks_on_this_game.map((p) => p.pick)).toEqual(['DET -2.5']);
+    expect(out.picks_on_this_game.map((p) => p.pick)).toEqual(['DET -3', 'Over 44.5']);
     expect(out.account_note).toMatch(/free account opens them/);
     expect(out.spread).toBe('DET -3');
   });
@@ -223,9 +223,9 @@ describe('display tools', () => {
   it('takes the words, builds cards from ids and reports ids it does not know', async () => {
     const { connector } = fakeConnector();
     const ctx = newCtx(connector, PRO());
-    const out = await runTool('show_picks', { say: 'Two spreads beat the market.', ids: ['g1-runline-away', 'live-row-1', 'made-up'], followups: ['Why LV?'] }, ctx);
-    expect(out).toEqual({ shown: ['g1-runline-away', 'live-row-1'], unknown_ids: ['made-up'] });
-    expect(ctx.cards.map((c) => c.id)).toEqual(['g1-runline-away', 'live-row-1']);
+    const out = await runTool('show_picks', { say: 'Two spreads beat the market.', ids: ['g1-runline-home', 'live-row-1', 'made-up'], followups: ['Why LV?'] }, ctx);
+    expect(out).toEqual({ shown: ['g1-runline-home', 'live-row-1'], unknown_ids: ['made-up'] });
+    expect(ctx.cards.map((c) => c.id)).toEqual(['g1-runline-home', 'live-row-1']);
     expect(ctx.say).toBe('Two spreads beat the market.');
     expect(ctx.chips.items).toEqual(['Why LV?']);
   });
@@ -233,8 +233,8 @@ describe('display tools', () => {
   it('will not build a card for a call a guest has not been shown, even when asked by id', async () => {
     const { connector } = fakeConnector();
     const ctx = newCtx(connector, GUEST());
-    const out = await runTool('show_picks', { say: 'x', ids: ['g1-runline-away', 'g3-moneyline-home'] }, ctx);
-    expect(out).toEqual({ shown: ['g1-runline-away'], needs_account: 1 });
+    const out = await runTool('show_picks', { say: 'x', ids: ['g1-runline-home', 'g3-moneyline-home'] }, ctx);
+    expect(out).toEqual({ shown: ['g1-runline-home'], needs_account: 1 });
     expect(ctx.cards.map((c) => c.type)).toEqual(['pick', 'locked']);
     expect(ctx.cards[1]).toEqual({ type: 'locked', id: 'locked', count: 6, games: 3 });
   });
@@ -242,7 +242,7 @@ describe('display tools', () => {
   it('never shows an account a locked card', async () => {
     const { connector } = fakeConnector();
     const ctx = newCtx(connector, FREE());
-    await runTool('show_picks', { say: 'x', ids: ['g1-runline-away', 'g3-moneyline-home'] }, ctx);
+    await runTool('show_picks', { say: 'x', ids: ['g1-runline-home', 'g3-moneyline-home'] }, ctx);
     expect(ctx.cards.map((c) => c.type)).toEqual(['pick', 'pick']);
   });
 
