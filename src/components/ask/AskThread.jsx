@@ -155,8 +155,9 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const { pinnedTeams } = usePinnedTeams({ sport: SPORT });
   const ctx = useMemo(() => pageContext(pathname), [pathname]);
   const college = ctx.league === 'ncaam';
-  // Maximus holds a basketball on a college page.
-  const mascot = mascotFor(college ? 'ncaam' : SPORT).flat;
+  const nba = ctx.league === 'nba';
+  // Maximus holds a basketball on a college or NBA page.
+  const mascot = mascotFor(ctx.league || SPORT).flat;
   const { messages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, askedKey, ask, clear, want, tier, userId, guestPass, maxChars } = t;
 
   const [confirmClear, setConfirmClear] = useState(false);
@@ -322,7 +323,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
             ) : (
               <>
                 {variant === 'page' && <img className={a.hero} src={mascot} alt="" width="72" height="72" />}
-                <h2 className={a.hello}>{college ? 'I’m Maximus. I’ve done the math on today’s college games.' : 'I’m Maximus. I’ve done the math on this week.'}</h2>
+                <h2 className={a.hello}>{college ? 'I’m Maximus. I’ve done the math on today’s college games.' : nba ? 'I’m Maximus. I’ve done the math on tonight’s NBA games.' : 'I’m Maximus. I’ve done the math on this week.'}</h2>
                 <p className={a.sub}>
                   {college ? 'Ask about a game, a price or a team.' : 'Ask about a pick, a price or a matchup.'} I’ll give you my call and the reason, and say how strong it is.
                   {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
@@ -403,7 +404,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
               className={a.input}
               rows={1}
               value={draft}
-              placeholder={college ? 'Ask about a college game, a price or a team' : 'Ask about a pick, a price or a matchup'}
+              placeholder={college ? 'Ask about a college game, a price or a team' : nba ? 'Ask about an NBA game, a pick or a team' : 'Ask about a pick, a price or a matchup'}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               disabled={off || loading}

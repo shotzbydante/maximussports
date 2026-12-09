@@ -1,6 +1,6 @@
 # Ask Maximus
 
-A conversational agent inside Maximus Sports. Anyone on the landing page, an NFL page or a college basketball page can ask about this week's picks, prices, matchups, injuries, teams, news and the record, and gets a short answer with cards built from the same data the pages use. Built on the blueprint from the Wally project: one agent function, one thread per account, structured answers, policy in code. The audit behind this version is `docs/ask-maximus-full-audit-v1.md`.
+A conversational agent inside Maximus Sports. Anyone on the landing page, an NFL page, an NBA page or a college basketball page can ask about this week's picks, prices, matchups, injuries, teams, news and the record, and gets a short answer with cards built from the same data the pages use. Built on the blueprint from the Wally project: one agent function, one thread per account, structured answers, policy in code. The audit behind this version is `docs/ask-maximus-full-audit-v1.md`.
 
 ## The rules
 
@@ -93,6 +93,24 @@ Added Nov 30, 2026. The agent loop, the checks and the display tools are shared;
 - There is no injury, roster or player data for college basketball. The tools say so in their results and the prompt forbids filling the gap.
 - A page tells the agent its sport (`context.page.league`). The game or team name in the prompt is written by the server from the day's slate, never taken from the browser.
 - The launcher shows on `/ncaam` pages. The ideas page and starter questions switch to college ones there (`askContext.js`).
+
+## NBA
+
+Added Dec 9, 2026. Same pattern as college basketball: its own connector, read tools and cards in `api/_lib/ask/nba.js`, over the builders the NBA pages use (the picks board, ESPN's scoreboard with consensus odds, standings, headlines, and `picks_daily_scorecards` for the record).
+
+| Tool | What it gives |
+|---|---|
+| `get_nba_picks` | Tonight's recommended picks (with win chance) and leans; the most likely winner of each game when asked about moneylines or one game; calls already tipped off |
+| `get_nba_slate` | Tonight's games with consensus lines and scores |
+| `get_nba_game` | One game: lines, both teams' standings, the calls on it |
+| `get_nba_team`, `get_nba_standings` | A team's standing and game tonight; East and West standings |
+| `get_nba_record`, `get_nba_news` | The graded record this season and last 7 days, recommended and leans apart; headlines |
+
+- NBA ids are namespaced (`nba-pick-` picks, `live-nba-pick-` picks in play, `nba-game-` games, `nba-news-` headlines). `show_record` takes `league: "nba"`.
+- NBA prices are the consensus across books, so there is no price-shopping tool.
+- A visitor with no account sees the recommended picks, topped up to three calls with the strongest leans, and no calls in play.
+- No injury or player data in chat; the tools and the prompt say so.
+- The launcher shows on `/nba` pages, with NBA starters and ideas. The Follow offer on an NBA team page is for the NBA team (NBA slugs overlap NFL ones, so NBA questions never match an NFL team).
 
 ## Where it lives
 

@@ -130,7 +130,7 @@ describe('Ask Maximus: college basketball', () => {
     expect(HOUSE_RULES).toMatch(/men's college basketball/);
     expect(HOUSE_RULES).toMatch(/get_cbb_picks/);
     expect(HOUSE_RULES).toMatch(/no injury report, roster or player data for college basketball/);
-    expect(HOUSE_RULES).toMatch(/the NBA, baseball/);
+    expect(HOUSE_RULES).toMatch(/other sports for now \(baseball/);
   });
 
   it('only lets a known college page through, and labels it on the server', () => {
