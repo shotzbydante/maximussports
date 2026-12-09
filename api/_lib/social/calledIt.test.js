@@ -168,3 +168,38 @@ describe('league mark', () => {
     for (const s of slidesFor(deck, assets, SPORTS.ncaam)) expect(s.html).toContain('data:ncaa');
   });
 });
+
+describe('daily variety', () => {
+  it('rotates the headline by day and keeps sports apart', async () => {
+    const { headlineFor } = await import('./calledIt.js');
+    const a = headlineFor('nba', '2026-12-09');
+    expect(headlineFor('nba', '2026-12-10')).not.toEqual(a);
+    expect(headlineFor('ncaam', '2026-12-09')).not.toEqual(a);
+  });
+
+  it('writes a subtitle, highlights teams and lists where they stand', async () => {
+    const { buildDeck: bd, highlightedTeams, buildCaption: bc, buildXText: bx, textProblems: tp } = await import('./calledIt.js');
+    const tm = new Map([
+      ['h1', { away: { id: '1', name: 'Wisconsin', abbr: 'WIS', color: '#c5050c', logo: null }, home: { id: '2', name: 'Marquette', abbr: 'MARQ', color: '#003366', logo: null } }],
+      ['h2', { away: { id: '3', name: "Hawai'i", abbr: 'HAW', color: '#024731', logo: null }, home: { id: '4', name: 'Columbia', abbr: 'CLMB', color: '#9bcbeb', logo: null } }],
+    ]);
+    const picks = [
+      pick({ game: 'h1', market: 'runline', side: 'home', line: -5.5, as: 52, hs: 85 }),
+      pick({ game: 'h2', market: 'total', side: 'under', line: 146, as: 61, hs: 56 }),
+      pick({ market: 'total' }), pick({ market: 'total' }), pick({ market: 'total', status: 'lost' }),
+      pick({ market: 'runline', side: 'home', line: -2 , as: 70, hs: 80 }), pick({ market: 'runline', side: 'home', line: -2, as: 70, hs: 80 }),
+    ];
+    const deck = bd({ sport: 'ncaam', slateDate: '2026-12-07', picks, teams: tm, days: 1 });
+    expect(deck.skip).toBeUndefined();
+    expect(deck.subtitle).toMatch(/Best call: /);
+    const ids = highlightedTeams(deck.rows).map((t) => t.id);
+    expect(ids).toContain('2');
+    deck.teamSheet = [{ name: 'Marquette', record: '8-1', standing: '1st in Big East', seed: 'AP No. 7', ats: '6-3' }];
+    const c = bc(deck);
+    expect(c).toMatch(/📋 Where they stand:\nMarquette: 8-1 · 1st in Big East · AP No. 7 · 6-3 ATS/);
+    expect(tp(c, bx(deck))).toEqual([]);
+    const three = bd({ sport: 'ncaam', slateDate: '2026-12-07', picks, teams: tm, days: 3 });
+    expect(bx(three)).toMatch(/last 3 days/);
+    expect(bx(three)).toMatch(/_3d/);
+  });
+});

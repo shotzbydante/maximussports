@@ -37,7 +37,7 @@
 .segOn { background: #0b1b33; color: #fff !important; }
 
 /* Daily */
-.dailyHead, .dailyRow { display: grid; grid-template-columns: 120px 135px 120px 125px 135px 120px 1fr; gap: 10px; align-items: center; }
+.dailyHead, .dailyRow { display: grid; grid-template-columns: 110px 125px 160px 220px 125px 115px 1fr; gap: 10px; align-items: center; }
 .dailyHead { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #5d6f8a; margin-top: 12px; }
 .dailyRow { padding: 8px 0; border-top: 1px solid #eef2f7; }
 .dailySport { display: inline-flex; align-items: center; gap: 8px; }

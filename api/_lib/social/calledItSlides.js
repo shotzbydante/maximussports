@@ -109,19 +109,27 @@ function gameRow(r, i, logos, compact) {
   ${r.won ? check(46) : r.push ? push(46) : cross(46)}</div>`;
 }
 
+function fitTitle(lead, accent) {
+  // Width at Manrope 800 is about 0.6em a character; keep inside 944px.
+  const n = `${lead} ${accent}`.length;
+  return Math.max(72, Math.min(124, Math.floor(944 / (n * 0.6))));
+}
+
 function coverSlide(deck, a, cfg) {
+  const [lead, accent] = deck.headline ?? ['Called', 'it.'];
   const others = deck.stats.slice(1, 4);
   const heroSub = deck.hero.id === 'top' ? 'our highest-confidence tier' : `${deck.hero.units > 0 ? '+' : ''}${deck.hero.units.toFixed(1)} units`;
   const heroLine2 = deck.hero.id === 'top' ? `${deck.hero.units > 0 ? '+' : ''}${deck.hero.units.toFixed(1)} units · ${heroSub}` : heroSub;
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 40%, rgba(255,120,31,.22), transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : 'The receipts'}</span></span></div>
-    <div class="m" style="margin-top:18px;font-size:124px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg)">Called <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">it.</span></div>
+    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts'}</span></span></div>
+    <div class="m" style="margin-top:18px;font-size:${fitTitle(lead, accent)}px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg);white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
     <div class="line" style="width:460px;margin-top:22px"></div>
+    ${deck.subtitle ? `<div class="m" style="margin-top:22px;width:${a.mascot ? 560 : 944}px;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div>` : ''}
   </div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 200 : 150}px;height:${a.flat ? 480 : 560}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
-  <div style="position:absolute;left:68px;top:380px;width:600px">
+  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 330 : 300}px;height:${a.flat ? 440 : 500}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
+  <div style="position:absolute;left:68px;top:${deck.subtitle ? 470 : 380}px;width:600px">
     <div class="m gt" style="font-size:${fitHero(deck.hero.record)}px;line-height:.82;letter-spacing:-.05em;filter:drop-shadow(0 14px 40px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
     <div class="m" style="font-size:46px;line-height:1.05;margin-top:20px">on ${esc(deck.sportLabel)} ${esc(deck.hero.label)}</div>
     <div class="m" style="font-size:30px;color:var(--green);margin-top:10px">${esc(heroLine2)}</div>
@@ -133,7 +141,7 @@ function coverSlide(deck, a, cfg) {
         <div class="m" style="font-size:24px;margin-top:12px;text-transform:capitalize">${esc(st.label)}</div>
         <div style="font-size:19px;color:#6b7b93;margin-top:6px">${st.units > 0 ? '+' : ''}${st.units.toFixed(1)} units</div></div>`).join('')}
   </div>` : ''}
-  <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:var(--muted);line-height:1.45">${deck.days === 7 ? 'Seven days of picks. ' : ''}Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
+  <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:var(--muted);line-height:1.45">${deck.days === 7 ? 'Seven days of picks. ' : deck.days > 1 ? `${deck.days} days of picks. ` : ''}Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
   ${foot(a, 'Swipe for every result', true)}`);
 }
 
@@ -188,6 +196,30 @@ function spotlightSlide(deck, a, cfg, r) {
   ${foot(a, `${deck.sportLabel} · ${deck.day}`)}`);
 }
 
+function teamsSlide(deck, a, cfg) {
+  const sheet = deck.teamSheet ?? [];
+  const many = sheet.length > 3;
+  const h = many ? 212 : 250;
+  const fact = (label, value) => value ? `<div style="min-width:0"><div class="lab">${esc(label)}</div><div class="m" style="font-size:30px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(value)}</div></div>` : '';
+  return page(a, cfg.field, `${header('Where they stand')}
+  <div class="m" style="font-size:${many ? 44 : 58}px;line-height:1.02;letter-spacing:-.02em;margin-top:${many ? 26 : 34}px">The teams${many ? ' ' : '<br>'}behind the calls</div>
+  <div style="margin-top:${many ? 22 : 30}px;display:grid;gap:${many ? 14 : 18}px">
+    ${sheet.map((t) => `
+    <div class="card" style="height:${h}px;padding:${many ? '18px 30px' : '26px 34px'};display:flex;flex-direction:column;justify-content:center;gap:${many ? 12 : 18}px">
+      <div class="row" style="gap:22px">${badge(t, many ? 70 : 84, a.logos)}
+        <div style="flex:1;min-width:0"><div class="m" style="font-size:40px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</div>
+        ${t.standing ? `<div style="font-size:23px;color:#6b7b93;margin-top:4px">${esc(t.standing)}</div>` : ''}</div>
+        ${t.record ? `<div style="text-align:right"><div class="lab">Record</div><div class="m hc" style="font-size:56px;line-height:1">${esc(t.record)}</div></div>` : ''}
+      </div>
+      ${t.seed || t.ats || cfg.key === 'ncaam' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:2px solid #eef2f7;padding-top:${many ? 12 : 16}px">
+        ${fact(cfg.key === 'ncaam' ? 'AP poll' : 'Playoff seed', t.seed || (cfg.key === 'ncaam' ? 'Unranked' : null))}
+        ${fact('Against the spread', t.ats)}
+      </div>` : ''}
+    </div>`).join('')}
+  </div>
+  ${foot(a, 'ATS vs closing line · DraftKings')}`);
+}
+
 function ctaSlide(deck, a, cfg) {
   const host = deck.link.replace(/^https?:\/\//, '');
   return page(a, cfg.field, `
@@ -218,12 +250,13 @@ export function slidesFor(deck, rawAssets, cfg) {
     out.push({ name: `list${i + 1}`, html: listSlide(deck, assets, cfg, rows, i, pages, extra) });
   }
   deck.spotlights.forEach((r, i) => out.push({ name: `spotlight${i + 1}`, html: spotlightSlide(deck, assets, cfg, r) }));
+  if ((deck.teamSheet ?? []).length) out.push({ name: 'teams', html: teamsSlide(deck, assets, cfg) });
   out.push({ name: 'cta', html: ctaSlide(deck, assets, cfg) });
   return out;
 }
 
 /** The four slides for X: cover, first results page, then spotlights, then whatever is left. */
 export function pickXSlides(names) {
-  const wanted = ['cover', 'list1', 'spotlight1', 'spotlight2', 'list2', 'cta'];
+  const wanted = ['cover', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'cta'];
   return wanted.filter((n) => names.includes(n)).slice(0, 4);
 }

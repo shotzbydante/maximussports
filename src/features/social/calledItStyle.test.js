@@ -8,7 +8,8 @@ describe('Called It looks', () => {
     expect(normalizeStyle({ theme: 'nope', mascot: 'x' })).toEqual({ theme: 'midnight', mascot: '3d', ink: 'auto' });
     expect(normalizeStyle({ theme: '#0f766e', mascot: 'none' })).toEqual({ theme: '#0f766e', mascot: 'none', ink: 'auto' });
     expect(normalizeDays('7')).toBe(7);
-    expect(normalizeDays(3)).toBe(1);
+    expect(normalizeDays(3)).toBe(3);
+    expect(normalizeDays(5)).toBe(1);
   });
   it('uses navy text on pale themes and light text on dark ones', () => {
     expect(palette('ice').light).toBe(true);
@@ -68,5 +69,23 @@ describe('text colour (ink)', () => {
     expect(inkOptions('midnight')).toContain('gold');
     expect(inkOptions('midnight')).not.toContain('navy');
     expect(inkIsFaint('dune', 'white')).toBe(true);
+  });
+});
+
+describe('daily rotation', () => {
+  it('never gives two sports the same colour on a day, and changes every day', async () => {
+    const { rotationTheme, resolveDailyStyle, normalizeWindow } = await import('./calledItStyle.js');
+    let prev = null;
+    for (let d = 1; d <= 28; d++) {
+      const day = `2026-12-${String(d).padStart(2, '0')}`;
+      const t = ['nba', 'ncaam', 'nfl'].map((s) => rotationTheme(s, day));
+      expect(new Set(t).size).toBe(3);
+      if (prev) expect(t[0]).not.toBe(prev);
+      prev = t[0];
+    }
+    expect(resolveDailyStyle({ theme: 'rotate', mascot: '2d', ink: 'gold' }, 'nba', '2026-12-09')).toEqual({ theme: rotationTheme('nba', '2026-12-09'), mascot: '2d', ink: 'auto' });
+    expect(resolveDailyStyle({ theme: 'heat' }, 'nba', '2026-12-09').theme).toBe('heat');
+    expect(normalizeWindow('auto')).toBe('auto');
+    expect(normalizeWindow('3')).toBe(3);
   });
 });
