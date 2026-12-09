@@ -116,7 +116,7 @@ export async function instagramStatus(fetcher = fetch, { latest = false } = {}) 
 
 // ── Connection report (both dashboards) ────────────────────────────────────
 
-const ATTEMPT_FIELDS = 'id, title, lifecycle_status, response_stage, error_message, status_detail, origin, kind, created_at, posted_at, ig_permalink, x_status, x_error, x_posted_at, x_post_id';
+const ATTEMPT_FIELDS = 'id, title, lifecycle_status, response_stage, error_message, status_detail, origin, kind, created_at, updated_at, posted_at, ig_permalink, x_status, x_error, x_posted_at, x_post_id';
 
 /**
  * Live Instagram check plus what the app's own records say: the last post the
