@@ -34,7 +34,7 @@ function mkGame(i, overrides = {}) {
 describe('v10 hero curation — cross-market underdog guardrail', () => {
   it('NBA_MODEL_VERSION is bumped past v2.0.0', () => {
     expect(NBA_MODEL_VERSION).not.toBe('nba-picks-v2.0.0');
-    expect(NBA_MODEL_VERSION.startsWith('nba-picks-v2.')).toBe(true);
+    expect(NBA_MODEL_VERSION).toMatch(/^nba-picks-v[2-9]\./);
   });
 
   it('cross-market dog with rawEdge < 0.10 is NOT promoted to hero', () => {

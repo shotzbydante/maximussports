@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { selectBriefingPicks } from './selectBriefingPicks.js';
-import { buildNbaPicksV2, NBA_DEFAULT_CONFIG } from './buildNbaPicksV2.js';
+import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_LEGACY_CONFIG } from './buildNbaPicksV2.js';
 
 function pick({ market='moneyline', side='home', line=null, price=null, role='hero',
                 modelSource='spread', rawEdge=0.05, betScore=0.65,
@@ -130,7 +130,7 @@ describe('end-to-end: production fixture (PHI/MIN/CLE/LAL + MIN@SAS anomaly)', (
       // Moderate dog cross-market
       mkGame(3, { aS: 'phi', hS: 'nyk', aMl: +220, hMl: -270, spread: -7, total: 215 }),
     ];
-    const r = buildNbaPicksV2({ games: slate, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games: slate, config: NBA_LEGACY_CONFIG });
 
     // No ML/ATS pick should make briefing
     const briefingMlAts = r.briefingPicks.filter(p =>

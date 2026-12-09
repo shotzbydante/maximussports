@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildNbaPicksV2, NBA_DEFAULT_CONFIG } from './buildNbaPicksV2.js';
+import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_LEGACY_CONFIG } from './buildNbaPicksV2.js';
 
 /**
  * Build a synthetic enriched-game payload that mimics the shape produced by
@@ -66,7 +66,7 @@ describe('replay-2026-05-02 — disciplined NBA build', () => {
   };
 
   it('publishes no Top Play (≥0.85 conviction) for any pick on this slate', () => {
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG, gameContext, injuryDataAvailable: false });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG, gameContext, injuryDataAvailable: false });
     const all = [...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3, ...(r.coverage || [])];
     for (const p of all) {
       expect(p.conviction.score, p.id).toBeLessThan(85);
@@ -75,7 +75,7 @@ describe('replay-2026-05-02 — disciplined NBA build', () => {
   });
 
   it('does NOT publish a BOS −8 Game 7 spread pick', () => {
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG, gameContext, injuryDataAvailable: false });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG, gameContext, injuryDataAvailable: false });
     const all = [...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3, ...(r.coverage || [])];
     const bosSpread = all.find(p =>
       p.gameId === 'phi-bos'
@@ -86,7 +86,7 @@ describe('replay-2026-05-02 — disciplined NBA build', () => {
   });
 
   it('any heavy spread (|line| ≥ 12) that survives is capped to "Lean"', () => {
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG, gameContext, injuryDataAvailable: false });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG, gameContext, injuryDataAvailable: false });
     const all = [...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3, ...(r.coverage || [])];
     const heavy = all.filter(p =>
       p.market.type === 'runline' && Math.abs(p.market.line ?? 0) >= 12
@@ -97,7 +97,7 @@ describe('replay-2026-05-02 — disciplined NBA build', () => {
   });
 
   it('every published pick has a flags object reflecting the discipline pass', () => {
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG, gameContext, injuryDataAvailable: false });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG, gameContext, injuryDataAvailable: false });
     const all = [...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3, ...(r.coverage || [])];
     for (const p of all) {
       expect(p.flags, p.id).toBeDefined();
@@ -115,7 +115,7 @@ describe('replay — coverage quality', () => {
       mkEnriched({ id: 'a-b', awaySlug: 'a', homeSlug: 'b',
         spread: -14, ml: { away: +1200, home: -2500 }, edge: 0.1, confidence: 0.20 }),
     ];
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG, injuryDataAvailable: false });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG, injuryDataAvailable: false });
     expect(Array.isArray(r.tiers.tier1)).toBe(true);
     expect(Array.isArray(r.coverage)).toBe(true);
     // The exact count isn't asserted; what matters is no exception + valid shape.

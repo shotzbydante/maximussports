@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_MODEL_VERSION } from './buildNbaPicksV2.js';
+import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_MODEL_VERSION, NBA_LEGACY_CONFIG } from './buildNbaPicksV2.js';
 import { pickSpreadSide } from './nbaModelEdge.js';
 import {
   SEASON_RATINGS, shrunkMargin, projectHomeMarginFromRatings, ratingsAgainstSpread, parseStandingsRatings,
@@ -115,11 +115,11 @@ describe('pickSpreadSide with ratings', () => {
 
 describe('team-pick floor', () => {
   it('is on engine 2.7.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v2.7.0');
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.0.0');
   });
 
   it('adds ratings-backed spreads when no side made the list on its own', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, teamRatings: RATINGS });
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG, teamRatings: RATINGS });
     const heroes = maximusPicks(r);
     const sides = heroes.filter(isSide);
     expect(sides.length).toBeGreaterThanOrEqual(1);
@@ -139,14 +139,14 @@ describe('team-pick floor', () => {
   });
 
   it('adds nothing without ratings: a moneyline-derived lean is never promoted', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG });
     expect(maximusPicks(r).filter((p) => p.teamPickFloor).length).toBe(0);
     expect(r.meta.flags).not.toContain('team_pick_floor');
   });
 
   it('does not promote a side the ratings guard held back', () => {
     const wild = { ...RATINGS, okc: { pointDiff: 25, games: 17 }, ind: { pointDiff: -20, games: 17 } };
-    const r = buildNbaPicksV2({ games: [SLATE[1]], config: NBA_DEFAULT_CONFIG, teamRatings: wild });
+    const r = buildNbaPicksV2({ games: [SLATE[1]], config: NBA_LEGACY_CONFIG, teamRatings: wild });
     const spread = r.fullSlatePicks.find((p) => p.market.type === 'runline');
     expect(spread.lowSignalReason).toBe('data_gap');
     expect(spread.pickRole).toBe('tracking');
@@ -155,7 +155,7 @@ describe('team-pick floor', () => {
   it('never makes a guarded side a pick, on a slate shaped like Nov 23 (MEM -3 with an 9.7-point gap)', () => {
     const mem = { ...SLATE[1], gameId: 'g-mem', market: { moneyline: { away: -155, home: +130 }, pregameSpread: +3, pregameTotal: 224 } };
     const wide = { ...RATINGS, okc: { pointDiff: 9.06, games: 17 }, ind: { pointDiff: -10.53, games: 15 } };
-    const r = buildNbaPicksV2({ games: [mem, SLATE[0], SLATE[2], SLATE[3], SLATE[4]], config: NBA_DEFAULT_CONFIG, teamRatings: wide });
+    const r = buildNbaPicksV2({ games: [mem, SLATE[0], SLATE[2], SLATE[3], SLATE[4]], config: NBA_LEGACY_CONFIG, teamRatings: wide });
     const spread = r.fullSlatePicks.find((p) => p.gameId === 'g-mem' && p.market.type === 'runline');
     expect(spread.lowSignalReason).toBe('data_gap');
     expect(spread.rawEdge).toBe(0);
@@ -164,7 +164,7 @@ describe('team-pick floor', () => {
   });
 
   it('writes the reason from the season margins, not the moneyline', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, teamRatings: RATINGS });
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG, teamRatings: RATINGS });
     const side = maximusPicks(r).find(isSide);
     const text = nbaPickSummary(side);
     expect(text).toMatch(/a game/);

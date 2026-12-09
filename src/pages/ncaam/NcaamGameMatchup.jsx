@@ -244,8 +244,8 @@ export default function NcaamGameMatchup() {
               <h2 className={s.sectionTitle}>Our {calls.length === 1 ? 'call' : 'calls'} on this game</h2>
               <p className={s.sectionSub}>
                 {calls.some(isRecommended)
-                  ? 'A recommended pick is a sportsbook price that beats the market. A lean is the ratings’ side, at lower conviction.'
-                  : 'No price beats the market here by enough to recommend. These are leans: the ratings’ side, at lower conviction, tracked and graded.'}
+                  ? 'A recommended pick is a number one sportsbook is hanging that wins more often than not, by the consensus of every book. A lean is the ratings’ side, at lower conviction.'
+                  : 'No number here is likely enough to win to recommend. These are leans: the ratings’ side, at lower conviction, tracked and graded.'}
               </p>
             </div>
           </div>
@@ -261,7 +261,7 @@ export default function NcaamGameMatchup() {
       {!detail && (
         <p className={s.note}>
           We write a call for games with a ranked team or a team we cover, and for any game where a sportsbook’s
-          price beats the market. This one has neither right now.
+          number is likely enough to win to recommend. This one has neither right now.
         </p>
       )}
       <p className={s.note}>For entertainment only. Please bet responsibly. 21+.</p>

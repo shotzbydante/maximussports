@@ -60,7 +60,7 @@ function LeanTile({ pick, to }) {
       <div className={h.pickTop}>
         <span className={h.chipRow}>
           <span className={h.chip}>{MARKET[pick.market?.type] || 'Pick'}</span>
-          <span className={h.chip}>Lean</span>
+          <span className={h.chip}>{pick.lowSignalReason === 'winner_only' ? 'Most likely winner' : 'Lean'}</span>
           {HELD_BACK[pick.lowSignalReason] && <span className={`${h.chip} ${h.chipWarn}`}>{HELD_BACK[pick.lowSignalReason]}</span>}
         </span>
         <ScoreRing value={score(pick)} small />
@@ -135,7 +135,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
       <b>{total === 0 ? 'No picks yet for tonight' : 'No picks right now'}</b>
       {total === 0
         ? 'Picks appear once books have posted lines for the next slate, usually by late morning Eastern.'
-        : 'Nothing on tonight’s board clears the bar for a pick. The leans are still tracked and graded.'}
+        : 'Nothing on tonight’s board is likely enough to win to be a pick. The leans are still tracked and graded.'}
     </div>
   );
 

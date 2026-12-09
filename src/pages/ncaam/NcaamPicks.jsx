@@ -37,16 +37,19 @@ export default function NcaamPicks() {
         <SectionHead title="How picks are made" />
         <div className={h.card}>
           <p className={h.prose}>
-            The fair price for a game is the market’s own. Every sportsbook’s spread, total and moneyline is read,
-            and the middle of them is the consensus. A pick is recommended only when one book’s line and price beat
-            that consensus by a set margin of expected value. That is why each pick names its book: the edge is
-            the price, and it is only there at that number or better.
+            Picks are ranked by how likely they are to win, not by which book pays the most. The best estimate of
+            how a game ends is the market’s own: every sportsbook’s spread and total, with the vig removed, and the
+            middle of them is the consensus. When one book hangs a better number than that consensus, the ticket at
+            that number wins more often than not, and a pick is recommended when that chance clears a set bar. That
+            is why each pick names its book and its number. Moneylines are never recommended: a better price on the
+            same team does not make it likelier to win. They are listed as the most likely winner, for the record.
           </p>
           <p className={h.prose}>
             A lean is different. Maximus ratings score every Division I team from this season’s results, adjusted
-            for who the games were against and where they were played. When the ratings and the line disagree, the
-            side the ratings prefer is the lean. Leans carry a conviction of 25 to 49 and can never outrank a
-            recommended pick, which starts at 62. Conviction is a ranking, not a chance of winning.
+            for who the games were against and where they were played. Replayed on two seasons of closing lines,
+            they run flat (they make favorites too small), so their side is read with that undone. Even then they
+            beat the closing line only when they sit 8 or more points from it (139-110), too few games to bet on, so
+            their side is a lean. Leans carry a conviction of 25 to 49 and can never outrank a recommended pick.
           </p>
           <p className={h.prose}>
             What the ratings do not have: injuries, suspensions, or who sat out last week. When they sit far from

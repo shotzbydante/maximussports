@@ -112,8 +112,6 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
   const q = quoteFor(pick, detail, game);
   const stamp = stampShort(q?.at || asOf);
   const lock = pick.lock || null;
-  const evPct = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  const evMoved = lock && typeof lock.evNow === 'number' && typeof lock.evAtLock === 'number' && Math.abs(lock.evNow - lock.evAtLock) >= 0.005;
   const held = HELD_BACK[pick.lowSignalReason];
   const why = whyOf(pick);
 
@@ -157,8 +155,8 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
 
       <div className={h.pickFoot}>
         <span className={h.footFacts}>
-          {recommended && pick.displayMetrics?.edgeValue && <b>{lock?.evAtLock != null ? evPct(lock.evAtLock) : pick.displayMetrics.edgeValue} expected value{lock ? ' at lock' : ''}</b>}
-          {recommended && lock?.lockedAt && <span>Locked {lockStamp(lock.lockedAt)}{evMoved ? `, now ${evPct(lock.evNow)}` : ''}</span>}
+          {recommended && pick.displayMetrics?.hitProbabilityValue && <b>{pick.displayMetrics.hitProbabilityValue} to win at this number</b>}
+          {recommended && lock?.lockedAt && <span>Locked {lockStamp(lock.lockedAt)}</span>}
           {!recommended && <span>{compact ? 'A lean, still graded.' : 'Lower conviction. Tracked and graded, not a recommended bet.'}</span>}
         </span>
         {to && (

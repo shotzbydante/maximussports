@@ -16,7 +16,7 @@ import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_MODEL_VERSION } from './buildN
 describe('v14 model version', () => {
   it('bumped past v2.4.1 (v14 line or later)', () => {
     // v14 was v2.4.2; v15 bumped to v2.5.0. Accept any forward bump.
-    expect(NBA_MODEL_VERSION).toMatch(/^nba-picks-v2\.([4-9]|\d{2,})\./);
+    expect(NBA_MODEL_VERSION).toMatch(/^nba-picks-v(2\.([4-9]|\d{2,})|[3-9])\./);
   });
 });
 

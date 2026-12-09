@@ -40,9 +40,9 @@ describe('v12 model version', () => {
     expect(NBA_MODEL_VERSION).not.toBe('nba-picks-v2.0.0');
     expect(NBA_MODEL_VERSION).not.toBe('nba-picks-v2.2.0');
     // Accept any v2.3.x (v12 line) or v2.4.x (v13 line) or later
-    const m = NBA_MODEL_VERSION.match(/^nba-picks-v2\.(\d+)/);
+    const m = NBA_MODEL_VERSION.match(/^nba-picks-v(\d+)\.(\d+)/);
     expect(m).toBeTruthy();
-    expect(parseInt(m[1], 10)).toBeGreaterThanOrEqual(3);
+    expect(Number(m[1]) * 100 + Number(m[2])).toBeGreaterThanOrEqual(203);
   });
 });
 

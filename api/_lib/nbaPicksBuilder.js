@@ -24,6 +24,7 @@
 
 import { normalizeEvent, ESPN_SCOREBOARD, FETCH_TIMEOUT_MS } from '../nba/live/_normalize.js';
 import { enrichGamesWithOdds } from '../nba/live/_odds.js';
+import { restFor } from '../../src/features/nba/picks/v2/outcome.js';
 import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_MODEL_VERSION } from '../../src/features/nba/picks/v2/buildNbaPicksV2.js';
 import { buildNbaPlayoffContext, findSeriesForGame } from '../../src/data/nba/playoffContext.js';
 import { getJson, setJson, tryAcquireLock, isKvAvailable } from '../_globalCache.js';
@@ -422,6 +423,13 @@ export async function buildNbaPicksBoard(opts = {}) {
     const gameContext = buildPicksGameContext(enriched, windowGames);
     if (Object.keys(gameContext).length > 0) {
       console.log(`[nbaPicksBuilder] playoff context attached to ${Object.keys(gameContext).length} game(s)`);
+    }
+    // v3.0.0: who played last night. The engine's one tested spread spot
+    // (src/features/nba/picks/v2/outcome.js) is a home team on the second
+    // night of a back-to-back against a road team that did not play.
+    for (const g of enriched) {
+      const rest = restFor(g, windowGames);
+      if (rest) gameContext[g.gameId] = { ...(gameContext[g.gameId] || {}), rest };
     }
 
     // Season scoring margins for the spread side (best effort; {} on failure).

@@ -114,6 +114,15 @@ export function totalSample(pick) {
  */
 export function nbaPickSummary(pick) {
   if (!pick) return '';
+  // v3.0.0: a recommended pick or a winner call carries its own sentence from
+  // the outcome stage; a lean gets the engine's numbers plus how often reads
+  // like it have won.
+  if (pick.outcome?.why) return pick.outcome.why;
+  const base = engineSummary(pick);
+  return pick.outcome?.note && base ? `${base} ${pick.outcome.note}` : base || pick.outcome?.note || '';
+}
+
+function engineSummary(pick) {
   const type = pick.market?.type;
   const m = pick.matchup || {};
   const away = nbaNickname(m.awayTeam?.slug) || m.awayTeam?.shortName || 'road team';

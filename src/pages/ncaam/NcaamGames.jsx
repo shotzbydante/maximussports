@@ -138,8 +138,8 @@ export default function NcaamGames() {
       )}
 
       <p className={s.note}>
-        Lines are the consensus across sportsbooks. A call marked “Maximus’s pick” is a sportsbook price that beats
-        the market; a “lean” is the side Maximus ratings prefer, tracked and graded but not a recommended bet. The
+        Lines are the consensus across sportsbooks. A call marked “Maximus’s pick” is a sportsbook’s number that wins
+        more often than not, by the consensus of every book; a “lean” is the side Maximus ratings prefer, tracked and graded but not a recommended bet. The
         ratings know nothing about injuries, so check the lineup before acting on a lean.
       </p>
     </div>

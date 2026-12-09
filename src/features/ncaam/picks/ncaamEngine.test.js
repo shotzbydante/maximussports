@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { spreadProbs, totalProbs, homeWinProb, fairMarginFromSpread, fairTotalFromLine, expectedValue } from './distribution.js';
 import { buildConsensus, priceOffers, bestOffer } from './market.js';
 import { buildRatings, projectGame } from './ratings.js';
-import { buildNcaamPicks, convictionFromEv, leanScore, NCAAM_DEFAULT_CONFIG } from './buildNcaamPicks.js';
+import { buildNcaamPicks, convictionFromProb, leanScore, NCAAM_DEFAULT_CONFIG } from './buildNcaamPicks.js';
+import { ratingsSideOutcome, calibratedMargin, shrunkProbability, winChance } from './outcome.js';
 import { team, book, game, roundRobin } from './fixtures.js';
 
 const NOW = new Date('2026-11-30T20:05:00Z');
@@ -156,8 +157,12 @@ describe('buildNcaamPicks', () => {
     expect(spread.conviction.score).toBeGreaterThanOrEqual(25);
     expect(spread.conviction.score).toBeLessThanOrEqual(49);
     expect(spread.why).toMatch(/Maximus ratings make Duke/);
-    // No moneyline is listed without value.
-    expect(board.fullSlatePicks.some((p) => p.market.type === 'moneyline')).toBe(false);
+    // The moneyline is the most likely winner, tracked and never recommended.
+    const ml = board.fullSlatePicks.find((p) => p.market.type === 'moneyline');
+    expect(ml.pickRole).toBe('tracking');
+    expect(ml.lowSignalReason).toBe('winner_only');
+    expect(ml.selection.side).toBe('home');
+    expect(ml.why).toMatch(/^Most likely winner: Duke/);
   });
 
   it('recommends the book that is off the market, with its price and book', () => {
@@ -169,11 +174,12 @@ describe('buildNcaamPicks', () => {
     expect(p.selection.label).toBe('Kansas +8');
     expect(p.book.title).toBe('SLOWBOOK');
     expect(p.market.priceAmerican).toBe(-110);
-    expect(p.ev).toBeGreaterThanOrEqual(NCAAM_DEFAULT_CONFIG.evThresholds.tier3);
+    expect(p.modelProb).toBeGreaterThanOrEqual(NCAAM_DEFAULT_CONFIG.probThresholds.tier3);
+    expect(p.displayMetrics.hitProbabilityLabel).toBe('Win chance');
     expect(p.conviction.score).toBeGreaterThanOrEqual(62);
-    expect(p.why).toMatch(/SLOWBOOK has Kansas \+8 at -110; the market across seven books is at \+6\.5/);
-    // The recommended side bet is the only side call on the game.
-    expect(board.fullSlatePicks.filter((x) => x.gameId === '1' && x.market.type !== 'total')).toHaveLength(1);
+    expect(p.why).toMatch(/SLOWBOOK has Kansas \+8 at -110; the market across seven books is at \+6\.5\. At this number it wins 5\d\.\d% of the time/);
+    // The recommended side bet is the only spread call on the game.
+    expect(board.fullSlatePicks.filter((x) => x.gameId === '1' && x.market.type === 'runline')).toHaveLength(1);
   });
 
   it('holds a game that tips off more than a day out', () => {
@@ -185,10 +191,36 @@ describe('buildNcaamPicks', () => {
   });
 
   it('holds a price that is too good to be true', () => {
-    const books = [...flat, book('typo', { ml: [-260, 600] })];
+    const books = [...flat, book('typo', { spread: -8, sp: [-150, 130] })];
     const board = buildNcaamPicks({ games: [game(1, duke, kansas, books)], ratings, now: NOW });
     expect(board.heroPicks).toHaveLength(0);
     expect(board.meta.heldByReason.price_outlier).toBe(1);
+  });
+
+  it('never recommends a moneyline, however good the price', () => {
+    const books = [...flat, book('generous', { ml: [-260, 260] })];
+    const board = buildNcaamPicks({ games: [game(1, duke, kansas, books)], ratings, now: NOW });
+    expect(board.heroPicks).toHaveLength(0);
+    expect(board.fullSlatePicks.find((p) => p.market.type === 'moneyline').selection.side).toBe('home');
+  });
+
+  it('does not buy a better number with a steep price', () => {
+    const books = [...flat, book('steep', { spread: -8, sp: [-105, -135] })];
+    const board = buildNcaamPicks({ games: [game(1, duke, kansas, books)], ratings, now: NOW });
+    expect(board.heroPicks).toHaveLength(0);
+    expect(board.meta.heldByReason.juice).toBe(1);
+  });
+
+  it('ranks recommended picks by win chance, not by price', () => {
+    // Game 1: a full point better at -110. Game 2: half a point better at +100 (more value, less likely).
+    const g1 = game(1, duke, kansas, [...flat, book('slowbook', { spread: -7.5 })]);
+    const g2 = game(2, team('x', 'X'), team('y', 'Y'), [...flat, book('plus', { spread: -7, sp: [-110, 100] })]);
+    const board = buildNcaamPicks({ games: [g2, g1], ratings, now: NOW });
+    const ids = board.heroPicks.map((p) => p.id);
+    expect(ids[0]).toBe('ncaam-1-runline-away');
+    for (let i = 1; i < board.heroPicks.length; i += 1) {
+      expect(board.heroPicks[i - 1].modelProb).toBeGreaterThanOrEqual(board.heroPicks[i].modelProb);
+    }
   });
 
   it('writes leans for featured games only, but looks for value everywhere', () => {
@@ -214,8 +246,31 @@ describe('buildNcaamPicks', () => {
   });
 
   it('keeps every lean under every recommended pick', () => {
-    expect(Math.round(leanScore(40) * 100)).toBe(49);
-    expect(Math.round(convictionFromEv(NCAAM_DEFAULT_CONFIG.evThresholds.tier3) * 100)).toBe(62);
-    expect(convictionFromEv(0.5)).toBe(0.89);
+    expect(Math.round(leanScore(40, 0.6) * 100)).toBe(49);
+    expect(Math.round(convictionFromProb(NCAAM_DEFAULT_CONFIG.probThresholds.tier3) * 100)).toBeGreaterThanOrEqual(62);
+    expect(convictionFromProb(0.9)).toBe(0.89);
+  });
+});
+
+describe('ncaam outcome', () => {
+  it('undoes the ratings\' flatness before taking a side', () => {
+    // Ratings say home by 7.8 on a 10-point line: raw, that is the underdog side; rescaled, it is the favourite.
+    expect(calibratedMargin(6.5)).toBeCloseTo(8.4, 1);
+    const o = ratingsSideOutcome(7.8, -10);
+    expect(o.side).toBe('home');
+    expect(o.prob).toBe(0.5);
+    expect(o.strong).toBe(false);
+  });
+
+  it('gives a big rescaled gap its shrunk record, and nothing else more than a coin flip', () => {
+    const big = ratingsSideOutcome(12, -2);
+    expect(big.strong).toBe(true);
+    expect(big.prob).toBeCloseTo(shrunkProbability({ won: 139, lost: 110 }), 3);
+    expect(big.prob).toBeLessThan(0.545);
+    expect(shrunkProbability({ won: 40, lost: 60 })).toBe(0.5);
+  });
+
+  it('sets pushes aside in the win chance', () => {
+    expect(winChance({ win: 0.5, push: 0.04, lose: 0.46 })).toBeCloseTo(0.521, 3);
   });
 });
