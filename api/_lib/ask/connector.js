@@ -39,6 +39,7 @@ import { getNflTeamBySlug } from '../../../src/sports/nfl/teams.js';
 import { getMaxHeat } from '../maxHeat.js';
 import { getNflModelData } from '../nflModelData.js';
 import { createNcaamConnector } from './ncaam.js';
+import { createNbaConnector } from './nba.js';
 
 /** A stored board newer than this is used as is, without building. */
 const BOARD_FRESH_MS = 15 * 60 * 1000;
@@ -193,9 +194,10 @@ export function createNflConnector(deps = {}) {
   };
 }
 
-/** The connector for a league: the NFL, or men's college basketball ('ncaam', in ./ncaam.js). */
+/** The connector for a league: the NFL, men's college basketball ('ncaam', in ./ncaam.js) or the NBA ('nba', in ./nba.js). */
 export function getConnector(league = 'nfl') {
   if (league === 'ncaam') return createNcaamConnector();
+  if (league === 'nba') return createNbaConnector();
   if (league !== 'nfl') throw new Error(`No Ask Maximus connector for ${league}`);
   return createNflConnector();
 }

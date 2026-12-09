@@ -64,7 +64,7 @@ const offeredBefore = (history = []) => history.some((m) => (m?.cards || []).som
 
 /**
  * The team this answer is about, or null when there is no single one.
- * @returns {{ sport: 'nfl'|'ncaam', slug: string, name: string } | null}
+ * @returns {{ sport: 'nfl'|'ncaam'|'nba', slug: string, name: string } | null}
  */
 export function subjectTeam({ cards = [], page = null, text = '' }) {
   const teamCards = cards.filter((c) => c?.type === 'team' && c.team?.slug);
@@ -76,9 +76,13 @@ export function subjectTeam({ cards = [], page = null, text = '' }) {
   if (page?.kind === 'team' && page.teams?.length === 1) {
     const slug = page.teams[0];
     if (page.league === 'ncaam' && CBB_BY_SLUG.has(slug)) return { sport: 'ncaam', slug, name: schoolName(CBB_BY_SLUG.get(slug).name) };
-    if (page.league !== 'ncaam' && NFL_BY_SLUG.has(slug)) return { sport: 'nfl', slug, name: NFL_BY_SLUG.get(slug).nickname };
+    if (!page.league && NFL_BY_SLUG.has(slug)) return { sport: 'nfl', slug, name: NFL_BY_SLUG.get(slug).nickname };
   }
-  if (page?.league === 'ncaam') return null; // college questions name schools too loosely to match here
+  if (page?.kind === 'team' && page.league === 'nba' && page.teams?.length === 1 && NBA_SLUGS.has(page.teams[0])) {
+    return { sport: 'nba', slug: page.teams[0], name: nbaNickname(page.teams[0]) };
+  }
+  // College and NBA questions name teams too loosely to match here, and NBA slugs overlap NFL ones.
+  if (page?.league === 'ncaam' || page?.league === 'nba') return null;
   const named = nflTeamsNamed(text);
   if (named.length === 1) return { sport: 'nfl', slug: named[0], name: NFL_BY_SLUG.get(named[0]).nickname };
   return null;

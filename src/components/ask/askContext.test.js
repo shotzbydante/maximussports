@@ -22,7 +22,7 @@ describe('launcherAllowed', () => {
   });
 
   it('stays off sign-up, account, admin, other sports and its own full page', () => {
-    for (const p of ['/settings', '/auth/callback', '/nba', '/mlb/games', '/content-studio', '/ask', '/nfl/ask', '/nfl/ask/']) expect(launcherAllowed(p)).toBe(false);
+    for (const p of ['/settings', '/auth/callback', '/mlb/games', '/content-studio', '/ask', '/nfl/ask', '/nfl/ask/']) expect(launcherAllowed(p)).toBe(false);
   });
 });
 
@@ -128,5 +128,22 @@ describe('the ATS angle', () => {
   it('lists ATS questions on the ideas page', () => {
     const titles = ideas(pageContext('/ask')).map((s) => s.title);
     expect(titles).toContain('Against the spread');
+  });
+});
+
+describe('NBA pages', () => {
+  it('reads NBA pages as NBA context and offers NBA starters', async () => {
+    const { pageContext, pagePayload, launcherAllowed, starters, ideas, peekLine } = await import('./askContext.js');
+    expect(launcherAllowed('/nba')).toBe(true);
+    expect(launcherAllowed('/nba/insights')).toBe(true);
+    const team = pageContext('/nba/teams/bos');
+    expect(team).toMatchObject({ league: 'nba', kind: 'team', teams: ['bos'] });
+    expect(pagePayload(team)).toEqual({ kind: 'team', teams: ['bos'], league: 'nba' });
+    expect(starters(team)[0]).toBe('How do the Celtics look tonight?');
+    expect(pageContext('/nba/insights')).toMatchObject({ league: 'nba', kind: 'picks' });
+    expect(starters(pageContext('/nba'))[0]).toMatch(/NBA bets tonight/);
+    expect(ideas(pageContext('/nba'))[0].title).toMatch(/NBA/);
+    expect(peekLine(pageContext('/nba/insights')).question).toMatch(/NBA/);
+    expect(pageContext('/nba/teams/zzz')).toMatchObject({ league: 'nba', kind: 'home' });
   });
 });

@@ -102,7 +102,8 @@ describe('callJsonHandler and getConnector', () => {
   });
 
   it('has no connector for a league that is not built', () => {
-    expect(() => getConnector('nba')).toThrow(/No Ask Maximus connector/);
+    expect(() => getConnector('mlb')).toThrow(/No Ask Maximus connector/);
+    expect(getConnector('nba').league).toBe('nba');
   });
 });
 

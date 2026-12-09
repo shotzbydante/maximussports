@@ -39,8 +39,7 @@ export default function AskPanel() {
   const { close, expanded, setExpanded, ideasOpen, setIdeasOpen } = useAsk();
   const phone = usePhone();
   const { pathname } = useLocation();
-  const college = pageContext(pathname).league === 'ncaam';
-  const sport = college ? 'ncaam' : 'nfl';
+  const sport = pageContext(pathname).league || 'nfl';
   const panelRef = useRef(null);
   const titleRef = useRef(null);
   const drag = useRef(null);
@@ -132,7 +131,7 @@ export default function AskPanel() {
         <img src={mascotFor(sport).flat} alt="" width="32" height="32" />
         <p className={a.panelName}>
           <b id="ask-panel-title" ref={titleRef} tabIndex={-1}>Maximus</b>
-          <span>{college ? 'College basketball picks and prices' : 'NFL picks, prices and matchups'}</span>
+          <span>{{ ncaam: 'College basketball picks and prices', nba: 'NBA picks, games and standings' }[sport] || 'NFL picks, prices and matchups'}</span>
         </p>
         <button
           type="button"

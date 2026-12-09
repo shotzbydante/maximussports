@@ -39,6 +39,7 @@ import { captureEvent } from '../_lib/posthogServer.js';
 import { NFL_SLUGS } from '../../src/sports/nfl/teams.js';
 import { TEAMS as CBB_TEAMS } from '../../data/teams.js';
 import { schoolName } from '../../src/features/ncaam/schoolName.js';
+import { NBA_TEAMS } from '../../src/sports/nba/teams.js';
 import { canAsk, canUse, limitsFor, guestCeilings, rolloutMode, TIERS, MAX_MESSAGE_CHARS } from '../_lib/ask/policy.js';
 import { beginTurn, saveReply, undoTurn, listThread, usedToday, clearThread } from '../_lib/ask/thread.js';
 import { takeGuestTurn, refundGuestTurn, guestUsed, cleanDeviceId, clientIp } from '../_lib/ask/guestLimit.js';
@@ -105,6 +106,7 @@ function parseBody(req) {
 const CBB_SLUGS = new Set(CBB_TEAMS.map((t) => t.slug));
 // "Duke Blue Devils" is "Duke" in a sentence.
 const CBB_NAMES = new Map(CBB_TEAMS.map((t) => [t.slug, schoolName(t.name)]));
+const NBA_NAMES = new Map(NBA_TEAMS.map((t) => [t.slug, t.name]));
 
 /**
  * The page the visitor opened chat from. Only known kinds, real NFL team
@@ -119,6 +121,12 @@ export function cleanPage(raw) {
     const gameId = /^\d{6,12}$/.test(String(raw.gameId || '')) ? String(raw.gameId) : null;
     const slug = String(raw.teams?.[0] || '').toLowerCase();
     return { league: 'ncaam', kind, teams: CBB_SLUGS.has(slug) ? [slug] : [], gameId };
+  }
+  if (raw.league === 'nba') {
+    if (kind === 'heat') return null;
+    const slug = String(raw.teams?.[0] || '').toLowerCase();
+    const teams = NBA_NAMES.has(slug) ? [slug] : [];
+    return { league: 'nba', kind, teams, label: teams.length ? NBA_NAMES.get(slug) : null };
   }
   const teams = (Array.isArray(raw.teams) ? raw.teams : []).map((s) => String(s).toLowerCase()).filter((s) => NFL_SLUGS.has(s)).slice(0, 2);
   return { kind, teams };
@@ -205,6 +213,7 @@ export default async function handler(req, res) {
 
   const started = Date.now();
   const ncaam = getConnector('ncaam');
+  const nba = getConnector('nba');
   const page = await labelCollegePage(cleanPage(body.context?.page), ncaam);
   // File the server's events under the same visitor as the browser's: the account id, or the browser's analytics id.
   const who = guest ? (cleanVisitorId(body.visitor) || device || 'guest') : user.id;
@@ -257,7 +266,7 @@ export default async function handler(req, res) {
       limits,
       context: { teams, page, follows: followsBySport(followed), signedIn: !guest },
       connector: getConnector('nfl'),
-      connectors: { ncaam },
+      connectors: { ncaam, nba },
       onText: (delta) => send({ type: 'text', delta }),
       onReset: () => send({ type: 'reset' }),
       onStatus: (label) => send({ type: 'status', label }),

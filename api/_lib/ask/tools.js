@@ -33,6 +33,10 @@ import {
   NCAAM_TOOL_DEFS, NCAAM_EXECUTORS, NCAAM_TOOL_STATUS,
   isCbbPickId, isCbbGameId, showCbbPicks, showCbbGames, showCbbPrices, showCbbRecord, cbbHeadlines,
 } from './ncaam.js';
+import {
+  NBA_TOOL_DEFS, NBA_EXECUTORS, NBA_TOOL_STATUS,
+  isNbaPickId, isNbaGameId, showNbaPicks, showNbaGames, showNbaRecord, nbaHeadlines,
+} from './nba.js';
 
 const MARKET_ARG = { spread: 'runline', moneyline: 'moneyline', total: 'total' };
 const MAX_CARDS = 8;
@@ -135,9 +139,11 @@ export const TOOL_DEFS = [
   },
   // Men's college basketball read tools (api/_lib/ask/ncaam.js).
   ...NCAAM_TOOL_DEFS,
+  // NBA read tools (api/_lib/ask/nba.js).
+  ...NBA_TOOL_DEFS,
   display({
     name: 'show_picks',
-    description: 'Answer with picks shown as cards. Pass ids from get_picks, get_game, get_cbb_picks or get_cbb_game, best first. Each card carries the teams, line, price, book and reason. Ends your turn.',
+    description: 'Answer with picks shown as cards. Pass ids from get_picks, get_game, get_cbb_picks, get_cbb_game, get_nba_picks or get_nba_game, best first. Each card carries the teams, line, price, book and reason. Ends your turn.',
     input_schema: {
       type: 'object',
       properties: { say, ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_CARDS }, followups },
@@ -146,7 +152,7 @@ export const TOOL_DEFS = [
   }),
   display({
     name: 'show_games',
-    description: 'Answer with games shown as cards: score or kickoff and the consensus lines. Pass game_id values from get_slate, get_game, get_cbb_slate or get_cbb_game. Ends your turn.',
+    description: 'Answer with games shown as cards: score or kickoff and the consensus lines. Pass game_id values from get_slate, get_game, get_cbb_slate, get_cbb_game, get_nba_slate or get_nba_game. Ends your turn.',
     input_schema: {
       type: 'object',
       properties: { say, game_ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_CARDS }, followups },
@@ -164,8 +170,8 @@ export const TOOL_DEFS = [
   }),
   display({
     name: 'show_record',
-    description: 'Answer with the graded record card. Pass league "ncaam" for the college basketball record. Ends your turn.',
-    input_schema: { type: 'object', properties: { say, league: { type: 'string', enum: ['nfl', 'ncaam'] }, followups }, required: ['say'] },
+    description: 'Answer with the graded record card. Pass league "ncaam" for the college basketball record and "nba" for the NBA record. Ends your turn.',
+    input_schema: { type: 'object', properties: { say, league: { type: 'string', enum: ['nfl', 'ncaam', 'nba'] }, followups }, required: ['say'] },
   }),
   display({
     name: 'show_team',
@@ -178,7 +184,7 @@ export const TOOL_DEFS = [
   }),
   display({
     name: 'show_news',
-    description: 'Answer with headlines shown as links to their outlets. Pass ids from get_news or get_cbb_news. Ends your turn.',
+    description: 'Answer with headlines shown as links to their outlets. Pass ids from get_news, get_cbb_news or get_nba_news. Ends your turn.',
     input_schema: {
       type: 'object',
       properties: { say, ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 5 }, followups },
@@ -203,6 +209,7 @@ export const TOOL_STATUS = {
   get_max_heat: 'Checking the heat',
   get_ats: 'Reading the ATS ledger',
   ...NCAAM_TOOL_STATUS,
+  ...NBA_TOOL_STATUS,
 };
 
 // ── Fact shaping ────────────────────────────────────────────────────────────
@@ -770,9 +777,13 @@ function finishDisplay(input, ctx) {
 async function showPicks(input, ctx) {
   const every = [...new Set((input?.ids || []).map(String))].slice(0, MAX_CARDS);
   const college = every.filter(isCbbPickId);
-  const ids = every.filter((id) => !isCbbPickId(id));
-  // College ids are answered from the college board; the NFL board is only read when an NFL id was passed.
+  const pro = every.filter(isNbaPickId);
+  const ids = every.filter((id) => !isCbbPickId(id) && !isNbaPickId(id));
+  // College and NBA ids are answered from their own boards; the NFL board is only read when an NFL id was passed.
   const cbb = college.length && ctx.ncaam ? await showCbbPicks(college, ctx) : { shown: [], unknown: college };
+  const nba = pro.length && ctx.nba ? await showNbaPicks(pro, ctx) : { shown: [], unknown: pro };
+  cbb.shown.push(...nba.shown);
+  cbb.unknown.push(...nba.unknown);
   if (ids.length === 0) {
     finishDisplay(input, ctx);
     return { shown: cbb.shown, unknown_ids: cbb.unknown.length ? cbb.unknown : undefined };
@@ -807,7 +818,11 @@ async function showGames(input, ctx) {
   const every = [...new Set((input?.game_ids || []).map(String))].slice(0, MAX_CARDS);
   const college = every.filter(isCbbGameId);
   const cbb = college.length && ctx.ncaam ? await showCbbGames(college, ctx) : { shown: [], unknown: college };
-  const ids = every.filter((id) => !isCbbGameId(id)).map((id) => id.replace(/^game-/, ''));
+  const pro = every.filter(isNbaGameId);
+  const nba = pro.length && ctx.nba ? await showNbaGames(pro, ctx) : { shown: [], unknown: pro };
+  cbb.shown.push(...nba.shown);
+  cbb.unknown.push(...nba.unknown);
+  const ids = every.filter((id) => !isCbbGameId(id) && !isNbaGameId(id)).map((id) => id.replace(/^game-/, ''));
   const { games, asOf } = ids.length ? await ctx.connector.games() : { games: [], asOf: null };
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
   const shownIds = [...cbb.shown];
@@ -836,6 +851,11 @@ async function showPrices(input, ctx) {
 }
 
 async function showRecord(input, ctx) {
+  if (input?.league === 'nba') {
+    finishDisplay(input, ctx);
+    const nba = ctx.nba ? await showNbaRecord(ctx) : null;
+    return nba ? { shown: [nba.id] } : { shown: [], note: 'No graded NBA record to show yet.' };
+  }
   if (input?.league === 'ncaam') {
     finishDisplay(input, ctx);
     const cbb = ctx.ncaam ? await showCbbRecord(ctx) : null;
@@ -864,7 +884,9 @@ async function showNews(input, ctx) {
   const found = [];
   const college = [...ids].filter((id) => id.startsWith('cbb-news-'));
   if (college.length && ctx.ncaam) found.push(...await cbbHeadlines(college, ctx));
-  for (const slug of college.length === ids.size ? [] : slugs) {
+  const pro = [...ids].filter((id) => id.startsWith('nba-news-'));
+  if (pro.length && ctx.nba) found.push(...await nbaHeadlines(pro, ctx));
+  for (const slug of college.length + pro.length === ids.size ? [] : slugs) {
     const { headlines } = await ctx.connector.news(slug || undefined);
     found.push(...headlines.filter((h) => ids.has(h.id)));
   }
@@ -886,6 +908,7 @@ const EXECUTORS = {
   get_max_heat: getMaxHeat,
   get_ats: getAts,
   ...NCAAM_EXECUTORS,
+  ...NBA_EXECUTORS,
   show_picks: showPicks,
   show_games: showGames,
   show_prices: showPrices,
@@ -902,6 +925,7 @@ export async function runTool(name, input, ctx) {
   const fn = EXECUTORS[name];
   if (!fn) return { error: `Unknown tool ${name}.` };
   if (name in NCAAM_EXECUTORS && !ctx.ncaam) return { error: 'College basketball is not available in this conversation.' };
+  if (name in NBA_EXECUTORS && !ctx.nba) return { error: 'The NBA is not available in this conversation.' };
   try {
     return await fn(input || {}, ctx);
   } catch (err) {

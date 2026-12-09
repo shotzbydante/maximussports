@@ -47,6 +47,7 @@ function Team({ team, size = 18 }) {
 
 function matchupPath(card) {
   if (card.league === 'ncaam') return card.gameId ? `/ncaam/games/${card.gameId}` : null;
+  if (card.league === 'nba') return '/nba/games';
   return card.away?.slug && card.home?.slug ? `/nfl/games/${card.away.slug}-at-${card.home.slug}` : null;
 }
 

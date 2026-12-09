@@ -143,7 +143,7 @@ describe('ncaam page text and Ask context', () => {
     expect(pageContext('/ncaam/teams/duke-blue-devils')).toMatchObject({ league: 'ncaam', kind: 'team', teams: ['duke-blue-devils'] });
     expect(pageContext('/nfl/insights').league).toBeUndefined();
     expect(launcherAllowed('/ncaam/games')).toBe(true);
-    expect(launcherAllowed('/nba')).toBe(false);
+    expect(launcherAllowed('/mlb')).toBe(false);
   });
 
   it('offers college questions on a college page', () => {
