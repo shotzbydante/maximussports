@@ -78,13 +78,16 @@ async function fetchBytes(url, fetcher = fetch) {
 }
 
 /** Fonts, the white and navy wordmarks and a mascot: from the deployment's files, else from the live site. */
-export async function loadBrandAssets(mascot, site = 'https://maximussports.ai', fetcher = fetch) {
+export async function loadBrandAssets(mascot, site = 'https://maximussports.ai', fetcher = fetch, leagueLogo = null) {
   const font = (w) => dataUri(readFirst([join(here, 'assets', `manrope-latin-${w}-normal.woff2`)]), 'font/woff2');
   const local = (rel) => readFirst([join(process.cwd(), 'public', rel), join(here, '../../../public', rel)]);
   const logo = local('brand/logo-white.png') ?? (await fetchBytes(`${site}/brand/logo-white.png`, fetcher));
   const logoNavy = local('brand/logo-navy.png') ?? (await fetchBytes(`${site}/brand/logo-navy.png`, fetcher));
   const m = mascot ? local(`brand/mascots/${mascot}`) ?? (await fetchBytes(`${site}/brand/mascots/${mascot}`, fetcher)) : null;
-  return { font500: font(500), font700: font(700), font800: font(800), logo: dataUri(logo, 'image/png'), logoNavy: dataUri(logoNavy, 'image/png'), mascot: dataUri(m, 'image/webp') };
+  // A league mark (the NCAA disc for college hoops), shrunk so it does not bloat every page.
+  const leagueRaw = leagueLogo ? local(leagueLogo) ?? (await fetchBytes(`${site}/${leagueLogo}`, fetcher)) : null;
+  const league = leagueRaw ? await sharp(leagueRaw).resize(200, 200, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer().catch(() => null) : null;
+  return { font500: font(500), font700: font(700), font800: font(800), logo: dataUri(logo, 'image/png'), logoNavy: dataUri(logoNavy, 'image/png'), mascot: dataUri(m, 'image/webp'), league: dataUri(league, 'image/png') };
 }
 
 /** Team logos as data URIs, keyed by their URL. Only ESPN's CDN is fetched. */

@@ -158,3 +158,13 @@ describe('7-day recaps and looks', () => {
     expect(cover).not.toContain('data:mascot');
   });
 });
+
+describe('league mark', () => {
+  it('college hoops slides carry the NCAA logo when it is loaded', () => {
+    const picks = [pick({ status: 'won' }), pick({ status: 'won' }), pick({ status: 'won' }), pick({ status: 'lost' })];
+    const deck = buildDeck({ sport: 'ncaam', slateDate: '2026-12-08', picks, teams: new Map() });
+    const assets = { font500: '', font700: '', font800: '', logo: 'data:white', mascot: null, league: 'data:ncaa', logos: {} };
+    expect(SPORTS.ncaam.leagueLogo).toBe('ncaa-logo.png');
+    for (const s of slidesFor(deck, assets, SPORTS.ncaam)) expect(s.html).toContain('data:ncaa');
+  });
+});

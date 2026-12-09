@@ -24,3 +24,19 @@ describe('Called It looks', () => {
     expect(windowStart('2026-03-03', 7)).toBe('2026-02-25');
   });
 });
+
+describe('accent colours fit the background', () => {
+  it('dune gets deep green records and a navy label, not pale green', () => {
+    const p = palette('dune');
+    expect(p.win).toContain('#166534');
+    expect(p.units).toBe('#14532d');
+    expect(p.kick).toBe('#0b1b33');
+  });
+  it('no green records on green, no orange "it." on red, no blue label on blue', () => {
+    expect(palette('#15803d').win).not.toContain('#22c55e');
+    expect(palette('#dc2626').it).not.toContain('#ff781f');
+    expect(palette('#dc2626').win).not.toContain('#22c55e');
+    expect(palette('#2563eb').kick).toBe('#dcecff');
+    expect(palette('heat').it).toContain('#fcd34d');
+  });
+});

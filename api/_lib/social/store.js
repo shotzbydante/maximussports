@@ -286,7 +286,7 @@ async function drawSlides(db, deck, fetcher) {
   const cfg = SPORTS[deck.sport];
   const style = normalizeStyle(deck.style);
   const [assets, logos] = await Promise.all([
-    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher),
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, cfg.leagueLogo ?? null),
     loadLogos(deck.rows.flatMap((r) => [r.away.logo, r.home.logo]), fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
