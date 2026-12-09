@@ -51,6 +51,8 @@ function localInput(date) {
   return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
 }
 const yesterday = () => localInput(new Date(Date.now() - 86_400_000)).slice(0, 10);
+// The slate the next daily draw (3 AM Pacific) will recap: today's, until 3 AM tomorrow.
+const nextDailySlate = () => localInput(new Date(Date.now() - 3 * 3_600_000)).slice(0, 10);
 const clock = (h, m) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h ?? 0, m ?? 0)));
 
 function xCount(text) {
@@ -277,7 +279,7 @@ function DailyRow({ sportKey, label, value, saved, onChange }) {
         {WINDOW_DAYS.map((d) => <option key={d} value={d}>{WINDOWS[d].label}</option>)}
       </select>
       <select className={styles.input} aria-label={`${label} colour`} value={value.theme === ROTATE ? ROTATE : THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: e.target.value === ROTATE ? 'auto' : value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
-        <option value={ROTATE}>Rotate (next: {THEMES[rotationTheme(sportKey, yesterday())].label})</option>
+        <option value={ROTATE}>Rotate (next: {THEMES[rotationTheme(sportKey, nextDailySlate())].label})</option>
         {THEME_KEYS.map((t) => <option key={t} value={t}>{THEMES[t].label}</option>)}
         {value.theme !== ROTATE && !THEME_KEYS.includes(value.theme) && <option value="custom">{themeLabel(value.theme)}</option>}
       </select>
