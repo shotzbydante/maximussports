@@ -415,7 +415,7 @@ export default function SocialQueue() {
         <p className={styles.dim}>
           Drawn from 3 AM Pacific for each sport, in the window and look set here. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
         </p>
-        <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Colour</span><span>Mascot</span><span>Status</span></div>
+        <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
         {daily && Object.entries(sports).map(([k, label]) => (
           <DailyRow key={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
         ))}
