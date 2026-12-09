@@ -203,3 +203,9 @@ describe('daily variety', () => {
     expect(bx(three)).toMatch(/_3d/);
   });
 });
+
+describe('pick em lines', () => {
+  it('writes a 0 spread as PK', () => {
+    expect(pickLabel(pick({ game: 'g-spot', market: 'runline', side: 'away', line: 0 }), teams)).toBe('Grizzlies PK');
+  });
+});

@@ -181,7 +181,8 @@ export const unitsText = (u) => `${u > 0 ? '+' : ''}${u.toFixed(1)}u`;
 
 function fmtLine(v) {
   const n = Number(v);
-  return Number.isFinite(n) ? `${n > 0 ? '+' : ''}${n}` : '';
+  if (!Number.isFinite(n)) return '';
+  return n === 0 ? 'PK' : `${n > 0 ? '+' : ''}${n}`;
 }
 
 /** "Under 224", "Grizzlies +4.5", "Bulls ML +136". */
@@ -262,12 +263,13 @@ function whenLabel(cfg, slateDate, span) {
 export function subtitleFor(cfg, slateDate, span, rows) {
   const graded = rows.filter((r) => !r.push);
   const w = graded.filter((r) => r.won).length;
+  const pushes = rows.length - graded.length;
   const best = rows.find((r) => r.won && r.margin > 0);
   const when = whenLabel(cfg, slateDate, span);
   const lead = [
     `${when}: ${w} of ${graded.length} cashed.`,
     `${plural(w, 'winner', 'winners')} from ${span === 1 ? when : `the last ${span} days`}.`,
-    `${when} went ${w}-${graded.length - w}.`,
+    `${when} went ${w}-${graded.length - w}${pushes ? `-${pushes}` : ''}.`,
   ][((dayNumber(slateDate) % 3) + 3) % 3];
   if (!best) return lead;
   const tail = best.market === 'total' ? best.reason.replace(/^\d+ total, /, '').replace(/\.$/, '') : best.reason.replace(/\.$/, '').toLowerCase();
