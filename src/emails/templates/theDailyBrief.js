@@ -3,8 +3,10 @@
  *
  * Football first: what happened yesterday and how our calls did, then what
  * kicks off today. The NBA second: last night's scores and picks, then
- * tonight's card. The content is worked out in ../dailyBrief/model.js; this
- * file only lays it out.
+ * tonight's card. College basketball third, in the same two parts. Each
+ * sport's picks are shown the same way as football's: what the pick is, the
+ * game and tip time, the price, why, and last night's results graded. The
+ * content is worked out in ../dailyBrief/model.js; this file only lays it out.
  *
  * The look follows the app's brief card: an ink panel with the headline,
  * white cards with hairline borders, numbers set large, and the take in a
@@ -35,6 +37,8 @@ const UTM = 'utm_source=email&utm_medium=email&utm_campaign=daily_brief';
 const NFL_URL = `${SITE}/nfl?${UTM}`;
 const NFL_PICKS_URL = `${SITE}/nfl/insights?${UTM}`;
 const NBA_URL = `${SITE}/nba?${UTM}`;
+const NBA_PICKS_URL = `${SITE}/nba/insights?${UTM}`;
+const NCAAM_PICKS_URL = `${SITE}/ncaam/insights?${UTM}`;
 const RECORD_URL = `${SITE}/record?${UTM}`;
 const CAMPAIGN = 'daily_brief';
 
@@ -227,23 +231,76 @@ function teamsBlock(data) {
   return out.join('');
 }
 
+/** A pick still to play, laid out like football's: the pick and its price, the game and tip, and why. */
+function pickCard(p, { kicker = 'Our pick' } = {}) {
+  const price = [p.price, p.book ? `at ${p.book}` : ''].filter(Boolean).join(' ');
+  return row(card(`
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
+      <td style="font-size:12px;font-weight:700;color:${UP};font-family:${F};">${esc(kicker)}</td>
+      <td align="right" style="font-size:13px;color:${INK3};white-space:nowrap;font-family:${F};">${esc(p.tip || '')}</td>
+    </tr></table>
+    <p style="margin:2px 0 0;font-size:19px;line-height:24px;font-weight:800;letter-spacing:-0.02em;color:${INK};font-family:${F};">${esc(p.label)}${price ? ` <span style="font-size:14px;font-weight:600;color:${INK2};letter-spacing:0;">${esc(price)}</span>` : ''}</p>
+    ${p.matchup ? `<p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${esc(p.matchup)}</p>` : ''}
+    ${p.why ? `<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${INK2};font-family:${F};">${esc(p.why)}</p>` : ''}`,
+  { border: '#bfe3d3' }), '0 24px 10px');
+}
+
+/** A sport's evening card: last night graded (record tiles, up to three results), then up to three picks tonight. */
+function nightBlock({ name, lastNight, tonight, season, dek, results, recordTiles, url, linkLabel }) {
+  const out = [sportHead(name, tonight?.pickCount ? `${tonight.pickCount} ${tonight.pickCount === 1 ? 'pick' : 'picks'} tonight` : '')];
+  if (recordTiles.length) {
+    out.push(row(`<p style="margin:0 0 6px;font-size:13px;font-weight:700;color:${INK3};font-family:${F};">Last night, graded</p>`, '0 24px 4px'));
+    out.push(tiles(recordTiles));
+  }
+  for (const r of results) {
+    out.push(resultCard({ status: r.status, label: r.label, meta: [r.matchup, r.final, [r.price, r.book ? `at ${r.book}` : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ') }));
+  }
+  if (season) out.push(nflSeasonLine(season));
+  const picks = tonight?.picks || [];
+  if (picks.length) {
+    out.push(row(`<p style="margin:6px 0 6px;font-size:13px;font-weight:700;color:${INK3};font-family:${F};">Tonight</p>`, '4px 24px 4px'));
+    picks.forEach((p, i) => out.push(pickCard(p, { kicker: i === 0 ? 'Tonight’s strongest pick' : 'Our pick' })));
+  } else if (dek) {
+    out.push(para(dek));
+  }
+  if (!lastNight && !picks.length && !dek) return '';
+  out.push(link(linkLabel, url));
+  return out.join('');
+}
+
 function nbaBlock(nba) {
   if (!nba) return '';
-  const out = [sportHead('NBA', nba.lastNight?.record ? `Last night: ${recordText(nba.lastNight.record)} on our picks` : '')];
-  const picks = nba.tonight?.picks || [];
+  const graded = nba.lastNight?.picks || [];
   const count = nba.tonight?.pickCount || 0;
-  if (picks.length) {
-    const p = picks[0];
-    out.push(row(card(`
-      <p style="margin:0;font-size:12px;font-weight:700;color:${INK3};font-family:${F};">Tonight&rsquo;s strongest call</p>
-      <p style="margin:3px 0 0;font-size:17px;font-weight:800;letter-spacing:-0.01em;color:${INK};font-family:${F};">${esc(p.label)}</p>
-      <p style="margin:3px 0 0;font-size:13px;color:${INK3};font-family:${F};">${esc([p.matchup, p.tip, p.conviction != null ? `conviction ${p.conviction}` : ''].filter(Boolean).join(' · '))}</p>
-      ${p.why ? `<p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${INK2};font-family:${F};">${esc(p.why)}</p>` : ''}`), '0 24px 10px'));
-  } else {
-    out.push(para(nba.dek));
-  }
-  out.push(link(count > 1 ? `All ${count} NBA picks tonight, and last night’s scores` : 'Tonight’s NBA board and last night’s scores', `${NBA_URL}&utm_content=nba_link`));
-  return out.join('');
+  return nightBlock({
+    name: 'NBA',
+    lastNight: nba.lastNight,
+    tonight: nba.tonight,
+    dek: nba.dek,
+    recordTiles: nba.lastNight?.record && played(nba.lastNight.record) ? [{ big: recordText(nba.lastNight.record), small: 'Our NBA picks' }] : [],
+    results: graded.slice(0, 3),
+    url: `${NBA_PICKS_URL}&utm_content=nba_link`,
+    linkLabel: count > 3 ? `All ${count} NBA picks tonight` : 'Tonight’s NBA board and last night’s scores',
+  });
+}
+
+function ncaamBlock(c) {
+  if (!c) return '';
+  const l = c.lastNight;
+  const count = c.tonight?.pickCount || 0;
+  return nightBlock({
+    name: 'College basketball',
+    lastNight: l,
+    tonight: c.tonight,
+    season: c.season,
+    recordTiles: [
+      l && played(l.picks) ? { big: recordText(l.picks), small: 'Recommended picks' } : null,
+      l && played(l.leans) ? { big: recordText(l.leans), small: 'Leans on every other market' } : null,
+    ].filter(Boolean),
+    results: l?.results || [],
+    url: `${NCAAM_PICKS_URL}&utm_content=ncaam_link`,
+    linkLabel: count > 3 ? `All ${count} college basketball picks tonight` : 'The college basketball board',
+  });
 }
 
 /** A question worth asking today, from what is on the board. */
@@ -255,7 +312,7 @@ function askQuestion(b) {
 
 /* ── Public API ──────────────────────────────────────────────────────────── */
 
-const FALLBACK = { date: '', headline: 'The morning brief', dek: 'Today’s board is on the site.', subject: 'The Daily Brief', nfl: null, nba: null, empty: true };
+const FALLBACK = { date: '', headline: 'The morning brief', dek: 'Today’s board is on the site.', subject: 'The Daily Brief', nfl: null, nba: null, ncaam: null, empty: true };
 
 export function getSubject(data = {}) {
   return data.dailyBrief?.subject || 'The Daily Brief';
@@ -281,6 +338,7 @@ ${b.empty ? '' : teamsBlock(data)}
 ${b.empty ? '' : proBand({ campaign: CAMPAIGN, lead: followsTeams ? 'teams' : 'picks', isPro: data.isPro })}
 ${nflYesterday(b.nfl)}
 ${nbaBlock(b.nba)}
+${ncaamBlock(b.ncaam)}
 ${b.empty ? '' : askLine({ campaign: CAMPAIGN, question: askQuestion(b) })}
 ${row(`<p style="margin:0;font-size:11px;line-height:17px;color:${INK3};font-family:${F};">21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.</p>`, '8px 24px 8px')}`;
 
@@ -336,15 +394,23 @@ export function renderText(data = {}) {
     for (const g of y.games) out.push(`  ${g.away.abbrev} ${g.away.score}, ${g.home.abbrev} ${g.home.score}: ${g.calls.map((c) => `${c.label} ${c.status}`).join('; ')}`);
     out.push(`Every call graded: ${RECORD_URL}`, '');
   }
-  const nba = b.nba;
-  if (nba) {
-    out.push('NBA', '-'.repeat(32));
-    if (nba.lastNight?.record) out.push(`Last night, our picks: ${recordText(nba.lastNight.record)}`);
-    const p = nba.tonight?.picks?.[0];
-    if (p) out.push(`Tonight's strongest call: ${p.label} (${p.matchup}, ${p.tip}). ${p.why}`);
-    else if (nba.dek) out.push(nba.dek);
-    out.push(`Tonight's NBA board: ${NBA_URL}`, '');
-  }
+  const night = (name, part, url) => {
+    if (!part) return;
+    out.push(name, '-'.repeat(32));
+    const l = part.lastNight;
+    const rec = l?.record || l?.picks;
+    if (rec && played(rec)) out.push(`Last night, our picks: ${recordText(rec)}`);
+    for (const r of (l?.results || l?.picks || []).slice(0, 3)) {
+      if (r.status) out.push(`  ${r.status.toUpperCase()}: ${r.label} (${[r.matchup, r.final].filter(Boolean).join('; ')})`);
+    }
+    for (const p of part.tonight?.picks || []) {
+      out.push(`Tonight: ${p.label}${p.price ? ` ${p.price}` : ''}${p.book ? ` at ${p.book}` : ''} (${[p.matchup, p.tip].filter(Boolean).join(', ')})${p.why ? `. ${p.why}` : ''}`);
+    }
+    if (!part.tonight?.picks?.length && part.dek) out.push(part.dek);
+    out.push(`The board: ${url}`, '');
+  };
+  night('NBA', b.nba, NBA_PICKS_URL);
+  night('COLLEGE BASKETBALL', b.ncaam, NCAAM_PICKS_URL);
   if (!b.empty) out.push(askLineText({ campaign: CAMPAIGN }), '');
   out.push('21+. For entertainment only. Gambling problem? Call 1-800-GAMBLER.', data.unsubscribeUrl ? `Unsubscribe from The Daily Brief: ${data.unsubscribeUrl}` : `${SITE}/settings to manage emails.`);
   return out.filter((l) => l != null).join('\n');

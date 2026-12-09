@@ -27,6 +27,7 @@
  * teamDigest) are transparently migrated at read-time via resolvePreferences().
  */
 
+import { internalBaseUrl } from '../_lib/siteUrl.js';
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { sendEmailThrottled } from '../_lib/sendEmail.js';
 import { splitFollows, buildFollowedNflTeams, teamsForReader } from '../_lib/emailTeams.js';
@@ -191,6 +192,27 @@ function classifyGameStatus(status) {
  * Pulls from the same KV cache as the Home page briefing when available,
  * falling back to structured data-driven generation.
  */
+/**
+ * Today's NCAAM calls from the scorecard (the same picks /ncaam/insights
+ * shows), for the college team digest. Missing or slow data leaves the
+ * digest as it was: the game, the line and where to watch.
+ */
+async function fetchNcaamCallsToday(req) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
+  try {
+    const r = await fetch(`${internalBaseUrl(req)}/api/ncaam/picks/scorecard?days=1`, { signal: ctrl.signal, headers: { accept: 'application/json' } });
+    if (!r.ok) return [];
+    const body = await r.json();
+    return (body?.slates || []).flatMap((s) => s.picks || []);
+  } catch (err) {
+    console.warn(`[run-daily] ncaam calls unavailable: ${err?.name === 'AbortError' ? 'timeout' : err?.message}`);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function buildEmailBriefingContext(atsLeaders, rankingsTop25, scoresToday, modelSignals) {
   const showTournament = isTournamentWeek();
   const best = atsLeaders?.best || [];
@@ -479,6 +501,8 @@ export default async function handler(req, res) {
     let mlbNarrativeParagraph = '';
     let picksBoard = null;
     let mlbData = null;
+    // The college team digest: today's NCAAM calls, so a team's card can say what we have on its game.
+    let ncaamCalls = [];
     // Canonical assembled payload — stored for globalBriefing so we can
     // pass it UNCHANGED to buildEmailData() (no field extraction/reconstruction).
     let canonicalAssembled = null;
@@ -549,6 +573,8 @@ export default async function handler(req, res) {
         : { best: [], worst: [] };
       const headlinesRaw = newsData.status === 'fulfilled' ? (newsData.value?.items || []) : [];
       headlines = dedupeNewsItems(headlinesRaw);
+
+      if (tplType === 'pinned') ncaamCalls = await fetchNcaamCallsToday(req);
 
       oddsGames = (oddsRaw.status === 'fulfilled' && oddsRaw.value?.games)
         ? oddsRaw.value.games.map(g => ({
@@ -753,6 +779,7 @@ export default async function handler(req, res) {
           atsLeaders,
           headlines,
           pinnedTeams,
+          ncaamCalls,
           botIntelBullets,
           maximusNote,
           oddsGames,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { digestModel, findExactGame, exactAts, hasTeamDigestContent, getSubject, renderHTML, renderText } from './pinnedTeamsAlerts.js';
+import { callsForGame, digestModel, findExactGame, exactAts, hasTeamDigestContent, getSubject, renderHTML, renderText } from './pinnedTeamsAlerts.js';
 
 const DUKE = { name: 'Duke Blue Devils', slug: 'duke-blue-devils' };
 const MICH = { name: 'Michigan Wolverines', slug: 'michigan-wolverines' };
@@ -52,5 +52,34 @@ describe('College Basketball Team Digest', () => {
     expect(html).not.toContain('Michigan State');
     expect(renderHTML({ ...data, isPro: true })).not.toContain('See Maximus Pro');
     expect(renderText(data)).toContain('Purdue Boilermakers: Won 81-70 at Iowa Hawkeyes');
+  });
+});
+
+describe('our call on a followed team’s game', () => {
+  const calls = [
+    { gameId: '2', label: 'Kansas +4.5', pickRole: 'hero', market: 'runline', price: -108, book: 'FanDuel', conviction: 70, status: 'pending' },
+    { gameId: '2', label: 'Duke -4.5', pickRole: 'tracking', market: 'runline', price: -112, conviction: 40 },
+    { gameId: '2', label: 'Under 151.5', pickRole: 'tracking', market: 'total', price: 100, conviction: 30 },
+    { gameId: '9', label: 'Other game', pickRole: 'hero', market: 'runline' },
+  ];
+
+  it('matches on the game id, recommended first, one per market', () => {
+    const out = callsForGame('2', calls);
+    expect(out.map((c) => c.label)).toEqual(['Kansas +4.5', 'Under 151.5']);
+    expect(out[0]).toMatchObject({ recommended: true, price: '-108', book: 'FanDuel' });
+    expect(out[1]).toMatchObject({ recommended: false, price: '+100' });
+    expect(callsForGame(null, calls)).toEqual([]);
+    expect(callsForGame('3', calls)).toEqual([]);
+  });
+
+  it('shows the pick on the card and in the text', () => {
+    const data = { pinnedTeams: [DUKE], scoresToday: scores, ncaamCalls: calls };
+    const html = renderHTML(data);
+    expect(html).toContain('Our pick');
+    expect(html).toContain('Kansas +4.5');
+    expect(html).toContain('Our lean, not a bet:');
+    expect(html).toContain('our call on the game');
+    expect(renderText(data)).toContain('Our pick: Kansas +4.5 -108 at FanDuel');
+    expect(renderHTML({ pinnedTeams: [DUKE], scoresToday: scores })).not.toContain('Our pick');
   });
 });

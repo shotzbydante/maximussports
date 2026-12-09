@@ -8,6 +8,7 @@
  *        and the home-page brief
  *   NBA  last night's finals, the picks ledger for that night, tonight's
  *        board and the home-page brief
+ *   NCAAM the scorecard (last night's graded picks, tonight's picks)
  *
  * Each source is optional. One that is slow or down leaves its part of the
  * email out; it never holds up or fails the send.
@@ -49,23 +50,26 @@ export async function assembleDailyBrief(baseUrl, { nbaResults = [], nbaBoard = 
   try { host = new URL(baseUrl).host; } catch { /* keep empty */ }
   baseUrl = internalBaseUrl({ headers: { host } });
   const yesterday = shiftYmd(ymdET(now), -1);
-  const [scorecard, nflBrief, nbaBrief, ledger] = await Promise.all([
+  const [scorecard, nflBrief, nbaBrief, ledger, ncaamScorecard] = await Promise.all([
     getJsonUrl(`${baseUrl}/api/nfl/picks/scorecard?days=3`, SCORECARD_WAIT_MS, 'nfl scorecard'),
     getJsonUrl(`${baseUrl}/api/nfl/chat/homeSummary`, BRIEF_WAIT_MS, 'nfl brief'),
     getJsonUrl(`${baseUrl}/api/nba/chat/homeSummary`, BRIEF_WAIT_MS, 'nba brief'),
     getJson(`nba:picks:slate:${yesterday}`).catch(() => null),
+    getJsonUrl(`${baseUrl}/api/ncaam/picks/scorecard?days=3`, SCORECARD_WAIT_MS, 'ncaam scorecard'),
   ]);
 
   const brief = buildDailyBrief({
     now,
     nfl: { scorecard: scorecard && !scorecard._error ? scorecard : null, brief: nflBrief?.brief || null },
     nba: { results: nbaResults, ledger, board: nbaBoard, brief: nbaBrief?.brief || null },
+    ncaam: { scorecard: ncaamScorecard && !ncaamScorecard._error ? ncaamScorecard : null },
   });
   console.log('[dailyBrief]', JSON.stringify({
     subject: brief.subject,
     nfl: brief.nfl ? { yesterday: !!brief.nfl.yesterday, today: !!brief.nfl.today } : null,
     nba: brief.nba ? { lastNight: brief.nba.lastNight?.games?.length || 0, picksTonight: brief.nba.tonight?.pickCount || 0 } : null,
-    sources: { scorecard: !!scorecard, nflBrief: !!nflBrief?.brief, nbaBrief: !!nbaBrief?.brief, ledger: !!ledger, nbaBoard: !!nbaBoard },
+    ncaam: brief.ncaam ? { lastNight: brief.ncaam.lastNight?.results?.length || 0, picksTonight: brief.ncaam.tonight?.pickCount || 0 } : null,
+    sources: { scorecard: !!scorecard, nflBrief: !!nflBrief?.brief, nbaBrief: !!nbaBrief?.brief, ledger: !!ledger, nbaBoard: !!nbaBoard, ncaamScorecard: !!ncaamScorecard },
   }));
   return brief;
 }
