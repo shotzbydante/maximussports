@@ -13,6 +13,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { fetchPostHistory } from '../../lib/socialPosts';
+import { failureCause } from '../../lib/socialFailure';
 import styles from './PostHistory.module.css';
 
 // ── Status badge config ────────────────────────────────────────────────────
@@ -20,7 +21,8 @@ const STATUS_META = {
   draft:   { label: 'Draft',   color: 'neutral' },
   pending: { label: 'Pending', color: 'blue'    },
   posted:  { label: 'Posted',  color: 'green'   },
-  failed:  { label: 'Failed',  color: 'red'     },
+  failed:  { label: 'Did not post', color: 'red' },
+  skipped: { label: 'Skipped', color: 'neutral' },
 };
 
 const PLATFORM_META = {
@@ -30,7 +32,8 @@ const PLATFORM_META = {
 const STATUS_FILTER_OPTIONS = [
   { value: '',        label: 'All statuses' },
   { value: 'posted',  label: 'Posted'       },
-  { value: 'failed',  label: 'Failed'       },
+  { value: 'failed',  label: 'Did not post' },
+  { value: 'skipped', label: 'Skipped'      },
   { value: 'pending', label: 'Pending'      },
   { value: 'draft',   label: 'Draft'        },
 ];
@@ -101,8 +104,10 @@ function SummaryStats({ posts }) {
   const counts = posts.reduce((acc, p) => {
     const status = getEffectiveStatus(p);
     acc[status] = (acc[status] ?? 0) + 1;
+    if (status === 'failed') acc[`cause_${failureCause(p).cause}`] = (acc[`cause_${failureCause(p).cause}`] ?? 0) + 1;
     return acc;
   }, {});
+  const otherFailed = (counts.failed ?? 0) - (counts.cause_connection ?? 0);
 
   return (
     <div className={styles.stats}>
@@ -117,8 +122,13 @@ function SummaryStats({ posts }) {
       </div>
       <div className={styles.statDivider} />
       <div className={styles.statItem}>
-        <span className={`${styles.statNum} ${styles.statRed}`}>{counts.failed ?? 0}</span>
-        <span className={styles.statLabel}>Failed</span>
+        <span className={`${styles.statNum} ${(counts.cause_connection ?? 0) > 0 ? styles.statRed : styles.statMuted}`}>{counts.cause_connection ?? 0}</span>
+        <span className={styles.statLabel}>Connection failures</span>
+      </div>
+      <div className={styles.statDivider} />
+      <div className={styles.statItem}>
+        <span className={`${styles.statNum} ${styles.statMuted}`}>{otherFailed}</span>
+        <span className={styles.statLabel}>Other failures</span>
       </div>
       <div className={styles.statDivider} />
       <div className={styles.statItem}>
@@ -196,7 +206,7 @@ function PostCard({ post }) {
   const requestId = post.asset_version ?? detail?.request_id ?? null;
 
   return (
-    <div className={`${styles.card} ${styles[`card_${effectiveStatus}`] ?? ''}`}>
+    <div className={`${styles.card} ${styles[`card_${effectiveStatus}`] ?? ''} ${effectiveStatus === 'failed' && failureCause(post).cause !== 'connection' ? styles.card_failedSoft : ''}`}>
       {/* Thumbnail */}
       <div className={styles.thumb}>
         {post.image_snapshot_url ? (
@@ -253,17 +263,25 @@ function PostCard({ post }) {
         )}
 
         {/* Row 4: failure detail — human-readable stage + message */}
-        {effectiveStatus === 'failed' && (
-          <div className={styles.errorDetail} role="alert">
-            {post.response_stage && (
-              <span className={styles.failStageLabel}>
-                {humanizeFailureStage(post.response_stage)}
-              </span>
-            )}
-            {post.error_message && (
-              <p className={styles.errorMsg}>{post.error_message}</p>
-            )}
-          </div>
+        {effectiveStatus === 'failed' && (() => {
+          const c = failureCause(post);
+          return (
+            <div className={`${styles.errorDetail} ${c.cause === 'connection' ? '' : styles.errorDetailSoft}`}>
+              <span className={`${styles.causeChip} ${styles[`cause_${c.cause}`] ?? ''}`}>{c.label}</span>
+              {c.summary && <p className={styles.errorMsg}>{c.summary}</p>}
+              {c.hint && <p className={styles.causeHint}>{c.hint}</p>}
+              {post.response_stage && (
+                <details className={styles.techDetail}>
+                  <summary>Technical detail</summary>
+                  <span className={styles.failStageLabel}>{humanizeFailureStage(post.response_stage)}</span>
+                  {post.error_message && <p className={styles.errorMsg}>{post.error_message}</p>}
+                </details>
+              )}
+            </div>
+          );
+        })()}
+        {effectiveStatus === 'skipped' && post.error_message && (
+          <p className={styles.causeHint}>{failureCause(post).summary}</p>
         )}
 
         {/* Row 5: permalink or media ID */}
@@ -355,7 +373,7 @@ export default function PostHistory({ refreshKey = 0 }) {
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <h2 className={styles.title}>Post History</h2>
+          <h2 className={styles.title}>Instagram post history</h2>
           {!loading && !error && (
             <span className={styles.countBadge}>{posts.length}</span>
           )}
@@ -382,6 +400,11 @@ export default function PostHistory({ refreshKey = 0 }) {
           </button>
         </div>
       </div>
+
+      <p className={styles.subtitle}>
+        Everything Content Studio and the old MLB autopost tried to send to Instagram. Only a red "Connection problem" means the login is broken;
+        the Connections box at the top checks it live. "Called It" recaps are listed in the Social queue.
+      </p>
 
       {/* Summary stats */}
       {!loading && !error && posts.length > 0 && (

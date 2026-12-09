@@ -12,10 +12,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
+import { failureCause } from '../lib/socialFailure';
+import ConnectionsCard from '../components/social/ConnectionsCard';
+import SocialNav from '../components/social/SocialNav';
 import styles from './SocialQueue.module.css';
 
 const TZ = 'America/Los_Angeles';
-const STATUS_LABEL = { draft: 'Draft', scheduled: 'Scheduled', publishing: 'Posting…', posted: 'Posted', failed: 'Did not post', skipped: 'Skipped', pending: 'Pending' };
+const STATUS_LABEL = { draft: 'Draft: waiting for you', scheduled: 'Scheduled', publishing: 'Posting…', posted: 'Posted', failed: 'Did not post', skipped: 'Skipped', pending: 'Pending' };
+const clock = (h, m) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h ?? 0, m ?? 0)));
 
 async function api(method, body) {
   const res = await fetch('/api/social/engine', {
@@ -43,6 +47,17 @@ function xCount(text) {
   return n;
 }
 
+function FailureNote({ post, destination }) {
+  const c = failureCause(post, destination);
+  return (
+    <p className={styles.failNote}>
+      <span className={`${styles.cause} ${styles[`cause_${c.cause}`]}`}>{destination === 'x' ? 'X: ' : 'Instagram: '}{c.label}</span>{' '}
+      {c.summary}
+      {c.hint && <span className={styles.dim}> {c.hint}</span>}
+    </p>
+  );
+}
+
 function PostCard({ post, busy, run, xConnected }) {
   const [caption, setCaption] = useState(post.caption || '');
   const [xText, setXText] = useState(post.x_text || '');
@@ -62,6 +77,7 @@ function PostCard({ post, busy, run, xConnected }) {
             <span className={styles.badge}>{STATUS_LABEL[post.lifecycle_status] || post.lifecycle_status}</span>
             {post.origin === 'daily' && <span className={styles.dim}>Daily</span>}
             {post.scheduled_for && post.lifecycle_status === 'scheduled' && <span>Goes out {fmt(post.scheduled_for)}</span>}
+            {post.lifecycle_status === 'draft' && <span className={styles.dim}>Not scheduled: post it now or pick a time below.</span>}
             {post.posted_at && <span>Posted {fmt(post.posted_at)}</span>}
             {deck.hero && <span className={styles.dim}>{deck.hero.record} on {deck.hero.label}</span>}
           </div>
@@ -73,8 +89,10 @@ function PostCard({ post, busy, run, xConnected }) {
         </div>
       </header>
 
-      {post.error_message && <p className={post.lifecycle_status === 'posted' ? styles.warn : styles.err}>{post.error_message}</p>}
-      {post.x_error && <p className={styles.err}>X: {post.x_error}</p>}
+      {post.error_message && post.lifecycle_status === 'failed' && <FailureNote post={post} destination="instagram" />}
+      {post.error_message && post.lifecycle_status === 'skipped' && <p className={styles.dim}>{post.error_message}</p>}
+      {post.error_message && post.lifecycle_status === 'posted' && <p className={styles.warn}>{post.error_message}</p>}
+      {post.x_error && <FailureNote post={post} destination="x" />}
 
       {open && slides.length > 0 && (
         <>
@@ -180,66 +198,60 @@ export default function SocialQueue() {
   }
   if (!data) return <div className={styles.page}>{error ? <p className={styles.err}>{error}</p> : 'Loading the queue…'}</div>;
 
-  const { instagram, settings, sports } = data;
+  const { settings, sports } = data;
   const x = settings.x;
+  const dirtySettings = Boolean(daily) && (xDaily !== settings.xDailyEnabled || JSON.stringify(daily) !== JSON.stringify(settings.daily));
 
   return (
     <div className={styles.page}>
+      <SocialNav />
       <div className={styles.top}>
         <h1>Social queue</h1>
-        <Link to="/dashboard">Content Studio →</Link>
+        <p className={styles.lede}>
+          Every morning the site grades last night's picks and draws a "Called It" recap for each sport that had a winning market.
+          Recaps land here as drafts. Nothing goes public until you press Post now, schedule one, or turn on automatic posting below.
+        </p>
       </div>
-      {note && <p className={styles.note}>{note}</p>}
-      {error && <p className={styles.err}>{error}</p>}
+      {note && <p className={styles.note} role="status">{note}</p>}
+      {error && <p className={styles.err} role="alert">{error}</p>}
+
+      <ConnectionsCard />
 
       <section className={styles.panel}>
-        <h2>Connections</h2>
-        <div className={styles.conn}>
-          <div>
-            <strong>Instagram</strong>{' '}
-            {instagram.connected
-              ? <span className={styles.ok}>@{instagram.username}{instagram.daysLeft != null ? ` · token ${instagram.daysLeft} days left` : ''}</span>
-              : <span className={styles.err}>Not working: {instagram.problem}</span>}
-          </div>
-          <div>
-            <strong>X</strong>{' '}
-            {!x.configured && <span className={styles.err}>Add X_CLIENT_ID and X_CLIENT_SECRET in Vercel, then redeploy.</span>}
-            {x.configured && !x.canSeal && <span className={styles.err}>Add SOCIAL_SEAL_KEY in Vercel, then redeploy.</span>}
-            {x.configured && x.canSeal && !x.connected && <button type="button" disabled={busy} onClick={() => run({ action: 'x_connect' })}>Connect with X</button>}
-            {x.connected && (
-              <>
-                <span className={styles.ok}>@{x.username}</span>
-                {x.balance != null && <span className={x.balance < 2 ? styles.err : styles.dim}> · credit ${x.balance.toFixed(2)}</span>}
-                {' '}<button type="button" className={styles.linkBtn} disabled={busy} onClick={() => window.confirm('Disconnect X?') && run({ action: 'x_disconnect' })}>Disconnect</button>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.panel}>
-        <h2>Daily "Called It"</h2>
-        <p className={styles.dim}>Each morning after grading (from 3 AM Pacific), a recap of last night's slate is drawn for each sport, using only markets with a winning record. On: it is scheduled for the time below. Off: it waits here as a draft.</p>
-        {daily && Object.entries(sports).map(([k, label]) => (
-          <div key={k} className={styles.dailyRow}>
-            <label className={styles.check}><input type="checkbox" checked={Boolean(daily[k]?.enabled)} onChange={(e) => setDaily({ ...daily, [k]: { ...daily[k], enabled: e.target.checked } })} /> {label}</label>
-            <input type="time" value={`${String(daily[k]?.hour ?? 10).padStart(2, '0')}:${String(daily[k]?.minute ?? 0).padStart(2, '0')}`}
-              onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); setDaily({ ...daily, [k]: { ...daily[k], hour: h, minute: m } }); }} />
-            <span className={styles.dim}>Pacific</span>
-          </div>
-        ))}
-        {x.connected && <label className={styles.check}><input type="checkbox" checked={xDaily} onChange={(e) => setXDaily(e.target.checked)} /> Also send daily recaps to X</label>}
+        <h2>Automatic posting</h2>
+        <p className={styles.dim}>
+          Recaps are drawn from 3 AM Pacific and only include markets with a winning record (losing markets are left out; a night with none makes no post).
+          A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue below for you.
+        </p>
+        {daily && Object.entries(sports).map(([k, label]) => {
+          const savedOn = Boolean(settings.daily?.[k]?.enabled);
+          return (
+            <div key={k} className={styles.dailyRow}>
+              <label className={styles.check}><input type="checkbox" checked={Boolean(daily[k]?.enabled)} onChange={(e) => setDaily({ ...daily, [k]: { ...daily[k], enabled: e.target.checked } })} /> {label}</label>
+              <input type="time" aria-label={`${label} posting time`} value={`${String(daily[k]?.hour ?? 10).padStart(2, '0')}:${String(daily[k]?.minute ?? 0).padStart(2, '0')}`}
+                onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); setDaily({ ...daily, [k]: { ...daily[k], hour: h, minute: m } }); }} />
+              <span className={savedOn ? styles.pillOn : styles.pillOff}>
+                {savedOn ? `On: posts itself at ${clock(settings.daily[k].hour, settings.daily[k].minute)} PT` : 'Off: draft for you to review'}
+              </span>
+            </div>
+          );
+        })}
+        {x.connected
+          ? <label className={styles.check}><input type="checkbox" checked={xDaily} onChange={(e) => setXDaily(e.target.checked)} /> Also send automatic recaps to X</label>
+          : <p className={styles.dim}>Connect X above to also send recaps to X.</p>}
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} disabled={busy} onClick={() => {
+          {dirtySettings && <span className={styles.warn}>Unsaved changes</span>}
+          <button type="button" className={styles.primary} disabled={busy || !dirtySettings} onClick={() => {
             const on = Object.entries(daily).filter(([, v]) => v.enabled).map(([k]) => sports[k]);
             if (on.length && !window.confirm(`Turn on automatic posting for ${on.join(', ')}? Recaps will go live on Instagram${xDaily ? ' and X' : ''} at the set time without review.`)) return;
             run({ action: 'settings', daily, xDailyEnabled: xDaily });
-          }}>Save</button>
+          }}>Save automatic posting</button>
         </div>
       </section>
 
       <section className={styles.panel}>
-        <h2>Make a recap</h2>
+        <h2>Make a recap by hand</h2>
+        <p className={styles.dim}>Draws a draft for any past slate. It does not post; it lands in the queue for review.</p>
         <div className={styles.actions}>
           <select value={make.sport} onChange={(e) => setMake({ ...make, sport: e.target.value })}>
             {Object.entries(sports).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -250,10 +262,12 @@ export default function SocialQueue() {
       </section>
 
       <section>
-        <h2>Queue</h2>
-        {upcoming.length === 0 && <p className={styles.dim}>Nothing waiting.</p>}
+        <h2>Queue <span className={styles.count}>{upcoming.length}</span></h2>
+        <p className={styles.dim}>Drafts, scheduled posts and anything that did not go out.</p>
+        {upcoming.length === 0 && <p className={styles.empty}>Nothing waiting. The next recaps are drawn from 3 AM Pacific.</p>}
         {upcoming.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} xConnected={x.connected} />)}
-        <h2>Recent</h2>
+        <h2>History <span className={styles.count}>{past.length}</span></h2>
+        <p className={styles.dim}>Posted and skipped recaps. Posts made in Content Studio are listed there, under Post history.</p>
         {past.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} xConnected={x.connected} />)}
       </section>
     </div>

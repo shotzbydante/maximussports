@@ -923,6 +923,14 @@ export default async function handler(req, res) {
       }
     }
 
+    // No picks resolved = nothing to post (offseason, a day off, an empty
+    // board). That is a skip, not a failure: Instagram was never called, and
+    // logging it as failed made the dashboard look like the connection broke.
+    if (step === 'caption_validation' && msg.includes('Zero picks resolved') && (mode === 'live' || mode === 'force')) {
+      await persistSkip('no_picks_to_post', { picksSource, picksCounts, liveGamesCount: liveGames.length });
+      return res.status(200).json({ ok: true, skipped: true, reason: 'no_picks_to_post', stage: 'caption_build', requestId, dateKey, mode });
+    }
+
     if (mode === 'live' || mode === 'force') {
       await persistFailure('caption_build', e.message, {
         step, reason,

@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { getAuthHeaders } from '../../lib/authHeaders';
 import { WORKSPACES, WorkspaceId, SeasonState } from '../../workspaces/config';
 import styles from './NextScheduledPost.module.css';
@@ -159,7 +160,7 @@ export default function NextScheduledPost({ refreshKey = 0 }) {
   return (
     <section className={styles.root}>
       <div className={styles.header}>
-        <h3 className={styles.title}>Next Scheduled Post</h3>
+        <h3 className={styles.title}>Content Studio autopost</h3>
         <span className={`${styles.readinessBadge} ${styles[`readiness_${readiness.color}`]}`}>
           <span className={styles.readinessIcon}>{readiness.icon}</span>
           {readiness.label}
@@ -186,6 +187,11 @@ export default function NextScheduledPost({ refreshKey = 0 }) {
             <span className={styles.countdown}>{offSeason ? 'Runs daily but skips: no MLB slate' : countdown}</span>
           </div>
         </div>
+
+        <p className={styles.queueNote}>
+          Daily "Called It" recaps for NBA, NCAAM and NFL are scheduled in the{' '}
+          <Link to="/dashboard/social">Social queue →</Link>
+        </p>
 
         {/* Last run info */}
         {!loading && lastRunLabel && (

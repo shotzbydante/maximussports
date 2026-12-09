@@ -71,6 +71,13 @@ export async function instagramAccount(token, fetcher = fetch) {
   return { userId: String(me.user_id ?? me.id ?? ''), username: me.username ?? '' };
 }
 
+/** The newest post on the account (any source, the app included), or null when it has none. */
+export async function instagramLatestMedia(token, userId, fetcher = fetch) {
+  const r = await call(fetcher, 'recent', 'GET', `${VERSION}/${userId}/media`, { fields: 'id,timestamp,permalink,media_type', limit: '1' }, token);
+  const m = r.data?.[0];
+  return m ? { id: m.id, at: m.timestamp ?? null, permalink: m.permalink ?? null, type: m.media_type ?? null } : null;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const opening = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 

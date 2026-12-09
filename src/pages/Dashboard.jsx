@@ -22,6 +22,8 @@ import InstagramPublishButton from '../components/dashboard/InstagramPublishButt
 import InstagramConnectionStatus from '../components/dashboard/InstagramConnectionStatus';
 import PostHistory from '../components/dashboard/PostHistory';
 import NextScheduledPost from '../components/dashboard/NextScheduledPost';
+import ConnectionsCard from '../components/social/ConnectionsCard';
+import SocialNav from '../components/social/SocialNav';
 import VideosEditor from '../components/dashboard/videos/VideosEditor';
 import { sanitizeImagesForExport } from '../components/dashboard/utils/exportReady';
 import { TEAMS } from '../data/teams';
@@ -1481,12 +1483,12 @@ export default function Dashboard() {
 
   return (
     <div className={styles.root}>
+      <SocialNav />
       {/* ── Page header ──────────────────────────────── */}
       <div className={styles.pageHeader}>
         <div className={styles.pageHeaderLeft}>
           <h1 className={styles.pageTitle}>Social Content Studio</h1>
           <span className={styles.adminBadge}>Admin Only</span>
-          <Link to="/dashboard/social" className={styles.adminBadge}>Social queue →</Link>
           {availableStudioWorkspaces.length > 1 && (
             <div className={styles.workspacePills}>
               {availableStudioWorkspaces.map(ws => (
@@ -1510,6 +1512,8 @@ export default function Dashboard() {
           {user?.email}
         </div>
       </div>
+
+      <ConnectionsCard startOpen={false} />
 
       {/* ── Studio layout: controls left, preview right ── */}
       <div className={styles.studio}>

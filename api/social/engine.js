@@ -2,7 +2,8 @@
  * /api/social/engine  (admin only)
  *
  * The queue dashboard's API (src/pages/SocialQueue.jsx).
- *   GET   settings, Instagram and X status, the recap queue
+ *   GET   settings (X status included), the recap queue
+ *   GET ?view=connections   live Instagram check + last sent / last failed per destination
  *   POST  { action, ... }:
  *     make        { sport, slateDate }          draw a Called It recap as a draft
  *     schedule    { id, at: "YYYY-MM-DDTHH:mm" } (in the settings time zone)
@@ -17,14 +18,15 @@
  *     settings    { daily, xDailyEnabled }
  *     x_connect   {}                             returns { url } for X's sign-in page
  *     x_disconnect {}
+ *     x_test      {}                             live X check (one read) + credit balance
  */
 import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { requireAdminOrCron } from '../_lib/requireAuth.js';
 import { internalBaseUrl } from '../_lib/siteUrl.js';
 import { parseLocalDateTime } from '../_lib/social/clock.js';
 import {
-  SocialError, createCalledItPost, deletePost, disconnectX, instagramStatus, listPosts, publicSettings, publishNow, publishToX,
-  readSettings, rebuildPost, saveSettings, setPostStatus, setPostX, startXConnect, updatePostText,
+  SocialError, connectionReport, createCalledItPost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
+  readSettings, rebuildPost, saveSettings, setPostStatus, setPostX, startXConnect, testX, updatePostText,
 } from '../_lib/social/store.js';
 import { SITE, SPORTS } from '../_lib/social/calledIt.js';
 
@@ -44,9 +46,12 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const db = getSupabaseAdmin();
   try {
+    if (req.method === 'GET' && req.query?.view === 'connections') {
+      return res.status(200).json({ ok: true, ...(await connectionReport(db)) });
+    }
     if (req.method === 'GET') {
-      const [settings, posts, instagram] = await Promise.all([readSettings(db), listPosts(db), instagramStatus()]);
-      return res.status(200).json({ ok: true, settings: publicSettings(settings), instagram, posts, sports: Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v.label])) });
+      const [settings, posts] = await Promise.all([readSettings(db), listPosts(db)]);
+      return res.status(200).json({ ok: true, settings: publicSettings(settings), posts, sports: Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v.label])) });
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
     const b = await body(req);
@@ -74,6 +79,7 @@ export default async function handler(req, res) {
       case 'settings': return res.status(200).json({ ok: true, settings: publicSettings(await saveSettings(db, b)) });
       case 'x_connect': return res.status(200).json({ ok: true, url: await startXConnect(db, process.env.VERCEL_ENV === 'production' ? SITE : internalBaseUrl(req)) });
       case 'x_disconnect': await disconnectX(db); break;
+      case 'x_test': return res.status(200).json({ ok: true, test: await testX(db) });
       default: return res.status(400).json({ ok: false, error: 'Unknown action' });
     }
     return res.status(200).json({ ok: true });
