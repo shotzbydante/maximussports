@@ -67,21 +67,89 @@ function shade(hex, amount) {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
+function hsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s: sat, l };
+}
+
+const grad = (a, b, c) => `linear-gradient(180deg, ${a} 5%, ${b} 55%, ${c} 100%)`;
+
+/**
+ * Accent sets that sit well on each background. "win" draws the big records
+ * and wins, "it" the orange "it." and headline accents, "kick" the small
+ * coloured label. Each is checked against the background it lands on.
+ */
+const ACCENTS = {
+  dark: {
+    win: grad('#86efac', '#22c55e', '#15803d'), winGlow: 'rgba(34,197,94,.35)', units: '#4ade80',
+    it: grad('#ffc24a', '#ff781f', '#ef3321'), itGlow: 'rgba(239,51,33,.5)', kick: '#38bdf8', hot: '#ff9a3d', chip: '#ffb469',
+  },
+  light: {
+    // Deep, solid greens and oranges: pale gradients wash out on cream and ice.
+    win: grad('#15803d', '#166534', '#14532d'), winGlow: 'rgba(20,83,45,.18)', units: '#166534',
+    it: grad('#f97316', '#ea580c', '#c2410c'), itGlow: 'rgba(194,65,12,.25)', kick: '#0f52bd', hot: '#c2410c', chip: '#c2410c',
+  },
+};
+
+/** Named themes that need a hand-tuned twist on the dark or light set. */
+const TUNED = {
+  // On Metro blue a sky-blue label vanishes and mint reads better than deep green.
+  blue: { kick: '#dcecff', win: grad('#d9f99d', '#86efac', '#4ade80'), units: '#bbf7d0', winGlow: 'rgba(15,23,42,.35)' },
+  // On Max Heat the orange "it." melts into the background: gold instead.
+  heat: { it: grad('#fff3c4', '#fcd34d', '#f59e0b'), itGlow: 'rgba(245,158,11,.45)', hot: '#fcd34d', chip: '#fde68a', kick: '#fdba74' },
+  // Dune is warm: navy label, forest-green records, burnt orange.
+  dune: { kick: '#0b1b33', win: grad('#166534', '#14532d', '#0f3d22'), units: '#14532d', it: grad('#ea580c', '#c2410c', '#9a3412') },
+};
+
 /**
  * The colours a slide is drawn with. `light` means a pale background: navy
  * text and the navy wordmark. A custom colour gets whichever text reads
- * better on it.
+ * better on it, and accents that do not share its hue (no green records on a
+ * green background, no orange "it." on orange, no blue label on blue).
  */
 export function palette(theme) {
+  const named = THEMES[theme] ? theme : null;
   const t = THEMES[theme] ?? (HEX.test(String(theme)) ? { top: theme, bottom: shade(theme, -0.42), glowA: 'rgba(255,255,255,.18)', glowB: 'rgba(255,120,31,.16)' } : THEMES[DEFAULT_THEME]);
   const light = luminance(t.top) > 0.36;
+  let accents = { ...(light ? ACCENTS.light : ACCENTS.dark) };
+  if (named) {
+    accents = { ...accents, ...(TUNED[named] ?? {}) };
+  } else {
+    const { h, s, l } = hsl(t.top);
+    const vivid = s > 0.35 && l > 0.12 && l < 0.85;
+    if (vivid && h >= 70 && h <= 185) {
+      // Green or teal: records in gold (dark) or navy (light).
+      accents = { ...accents, ...(light
+        ? { win: grad('#1668e3', '#0f52bd', '#0b1b33'), units: '#0b1b33', winGlow: 'rgba(11,27,51,.2)' }
+        : { win: grad('#fff3c4', '#fcd34d', '#f59e0b'), units: '#fde68a', winGlow: 'rgba(245,158,11,.35)' }) };
+    }
+    if (vivid && (h < 45 || h > 330)) {
+      // Red, orange or pink: "it." in gold (dark) or Metro blue (light).
+      accents = { ...accents, ...(light
+        ? { it: grad('#1668e3', '#0f52bd', '#0b3c8c'), itGlow: 'rgba(22,104,227,.25)', hot: '#0f52bd', chip: '#0f52bd' }
+        : {
+          it: grad('#fff3c4', '#fcd34d', '#f59e0b'), itGlow: 'rgba(245,158,11,.45)', hot: '#fcd34d', chip: '#fde68a',
+          // Green on red reads as a holiday card: white-to-mint records instead.
+          win: grad('#ffffff', '#f0fdf4', '#bbf7d0'), units: '#dcfce7', winGlow: 'rgba(0,0,0,.3)',
+        }) };
+    }
+    if (vivid && h > 185 && h < 260) accents.kick = light ? '#0b1b33' : '#dcecff';
+  }
   return {
     ...t,
+    ...accents,
     light,
     fg: light ? '#0b1b33' : '#eaf2ff',
     muted: light ? '#3b4d68' : '#c4d3ea',
-    soft: light ? '#5d6f8a' : '#9db2d3',
-    cold: light ? '#0f52bd' : '#38bdf8',
+    soft: light ? '#334155' : '#9db2d3',
+    cold: accents.kick,
     lines: light ? '#0b1b33' : '#ffffff',
     grain: light ? 'rgba(11,27,51,.03)' : 'rgba(255,255,255,.018)',
   };

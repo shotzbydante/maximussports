@@ -19,12 +19,12 @@
     "api/cron/social/run.js": {
       "maxDuration": 300,
       "memory": 1024,
-      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/logo-navy.png,public/brand/mascots/*.webp}"
+      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/logo-navy.png,public/brand/mascots/*.webp,public/ncaa-logo.png}"
     },
     "api/social/engine.js": {
       "maxDuration": 300,
       "memory": 1024,
-      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/logo-navy.png,public/brand/mascots/*.webp}"
+      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/logo-navy.png,public/brand/mascots/*.webp,public/ncaa-logo.png}"
     },
     "api/social/instagram/create-nfl-daily.js": {
       "maxDuration": 300,

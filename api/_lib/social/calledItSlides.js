@@ -19,7 +19,7 @@ const ROWS = 8;
 
 function css(a, p) {
   return `
-:root { --fg:${p.fg}; --green:${p.light ? '#15803d' : '#4ade80'}; --muted:${p.muted}; --soft:${p.soft}; --cold:${p.cold}; }
+:root { --fg:${p.fg}; --green:${p.units}; --muted:${p.muted}; --soft:${p.soft}; --cold:${p.cold}; }
 @font-face { font-family: M; font-weight: 500; src: url(${a.font500}) format('woff2'); }
 @font-face { font-family: M; font-weight: 700; src: url(${a.font700}) format('woff2'); }
 @font-face { font-family: M; font-weight: 800; src: url(${a.font800}) format('woff2'); }
@@ -34,12 +34,13 @@ body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-ser
 .m { font-weight: 800; }
 .b { font-weight: 700; }
 .kick { font-size: 26px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-.cold { color: var(--cold); } .hot { color: ${p.light ? '#c2410c' : '#ff9a3d'}; }
-.ht { background: linear-gradient(180deg, #ffc24a 8%, #ff781f 52%, #ef3321 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.gt { background: linear-gradient(180deg, #86efac 5%, #22c55e 55%, #15803d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cold { color: var(--cold); } .hot { color: ${p.hot}; }
+.hc { background: linear-gradient(180deg, #ffc24a 8%, #ff781f 52%, #ef3321 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ht { background: ${p.it}; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gt { background: ${p.win}; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .line { height: 6px; border-radius: 9px; background: linear-gradient(90deg,#ff781f,rgba(255,120,31,0)); }
 .h1 { font-weight: 800; font-size: 72px; line-height: 1; letter-spacing: -.02em; }
-.chip { display:inline-block; padding: 8px 18px; border-radius: 99px; border: 2px solid rgba(255,154,61,.6); color:${p.light ? '#c2410c' : '#ffb469'}; background: rgba(255,120,31,.1);
+.chip { display:inline-block; padding: 8px 18px; border-radius: 99px; border: 2px solid rgba(255,154,61,.6); color:${p.chip}; background: rgba(255,120,31,.1);
   font-size: 22px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .card { border-radius: 30px; background: #fff; color: #0b1b33; box-shadow: 0 24px 60px -24px rgba(0,0,0,${p.light ? '.35' : '.75'});${p.light ? ' border: 2px solid rgba(11,27,51,.08);' : ''} }
 .lab { font-size: 20px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6b7b93; }
@@ -81,7 +82,9 @@ function header(right) {
   <span class="chip">${esc(right)}</span></div><div class="line" style="width:300px;margin-top:14px"></div>`;
 }
 
-const foot = (a, right) => `<div class="foot"><img src="${a.logo}"><span>${esc(right)}</span></div>`;
+// Manrope's Latin subset has no arrow glyph, so the arrow is drawn.
+const arrow = '<svg width="26" height="18" viewBox="0 0 26 18" style="margin-left:10px;vertical-align:-2px"><path d="M1 9h22M15 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:52px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
 
 function page(a, fieldKind, body) {
   const p = a.palette;
@@ -113,25 +116,25 @@ function coverSlide(deck, a, cfg) {
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 40%, rgba(255,120,31,.22), transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick"><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : 'The receipts'}</span></div>
-    <div class="m" style="margin-top:18px;font-size:124px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg)">Called <span class="ht" style="filter:drop-shadow(0 8px 22px rgba(239,51,33,.5))">it.</span></div>
+    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : 'The receipts'}</span></span></div>
+    <div class="m" style="margin-top:18px;font-size:124px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg)">Called <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">it.</span></div>
     <div class="line" style="width:460px;margin-top:22px"></div>
   </div>
   ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 200 : 150}px;height:${a.flat ? 480 : 560}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;top:380px;width:600px">
-    <div class="m gt" style="font-size:${fitHero(deck.hero.record)}px;line-height:.82;letter-spacing:-.05em;filter:drop-shadow(0 14px 40px rgba(34,197,94,.35))">${esc(deck.hero.record)}</div>
+    <div class="m gt" style="font-size:${fitHero(deck.hero.record)}px;line-height:.82;letter-spacing:-.05em;filter:drop-shadow(0 14px 40px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
     <div class="m" style="font-size:46px;line-height:1.05;margin-top:20px">on ${esc(deck.sportLabel)} ${esc(deck.hero.label)}</div>
     <div class="m" style="font-size:30px;color:var(--green);margin-top:10px">${esc(heroLine2)}</div>
   </div>
   ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:850px;display:grid;grid-template-columns:repeat(${others.length},1fr);gap:18px">
     ${others.map((st) => `
       <div class="card" style="padding:26px 22px;text-align:center">
-        <div class="m ht" style="font-size:72px;line-height:1;letter-spacing:-.03em">${esc(st.record)}</div>
+        <div class="m hc" style="font-size:72px;line-height:1;letter-spacing:-.03em">${esc(st.record)}</div>
         <div class="m" style="font-size:24px;margin-top:12px;text-transform:capitalize">${esc(st.label)}</div>
         <div style="font-size:19px;color:#6b7b93;margin-top:6px">${st.units > 0 ? '+' : ''}${st.units.toFixed(1)} units</div></div>`).join('')}
   </div>` : ''}
   <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:var(--muted);line-height:1.45">${deck.days === 7 ? 'Seven days of picks. ' : ''}Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
-  ${foot(a, 'Swipe for every result →')}`);
+  ${foot(a, 'Swipe for every result', true)}`);
 }
 
 function listSlide(deck, a, cfg, rows, idx, pages, extra) {
@@ -179,7 +182,7 @@ function spotlightSlide(deck, a, cfg, r) {
   <div class="m" style="margin-top:44px;font-size:52px;line-height:1.1"><span class="gt">${esc(r.reason)}</span></div>
   <div style="position:absolute;left:68px;right:68px;top:1000px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
     ${facts.map(([n, t]) => `<div class="card" style="padding:24px 20px;text-align:center">
-      <div class="m ht" style="font-size:60px;line-height:1;letter-spacing:-.03em">${esc(n)}</div>
+      <div class="m hc" style="font-size:60px;line-height:1;letter-spacing:-.03em">${esc(n)}</div>
       <div class="lab" style="margin-top:12px">${esc(t)}</div></div>`).join('')}
   </div>
   ${foot(a, `${deck.sportLabel} · ${deck.day}`)}`);

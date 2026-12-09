@@ -25,6 +25,8 @@ export const SPORTS = {
   },
   ncaam: {
     key: 'ncaam', label: 'College hoops', espn: 'basketball/mens-college-basketball', field: 'court', mascot: 'basketball-3d.webp',
+    // Shown beside the kicker on the cover and beside the wordmark in every footer.
+    leagueLogo: 'ncaa-logo.png',
     tiers: ['tier1', 'tier2'], path: '/ncaam/insights', start: 'tip-off', end: 'final buzzer', emoji: '🎓',
     tags: ['#CollegeBasketball', '#MarchMadness', '#CBB', '#SportsBetting'], nameField: 'shortDisplayName', noun: 'night',
   },
