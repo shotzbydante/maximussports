@@ -2,12 +2,14 @@
  * The Daily Brief: what the morning email says, worked out from data.
  *
  * Pure. Given what the app already serves (the NFL scorecard and brief, last
- * night's NBA finals, the NBA picks ledger, board and brief), this returns a
+ * night's NBA finals, the NBA picks ledger, board and brief, the college
+ * basketball scorecard), this returns a
  * view model the template only has to lay out. Nothing here writes a
  * sentence about a result that the numbers do not carry.
  *
  * Order of the email: football first (what happened, then what is next),
- * then the NBA (last night, then tonight).
+ * then the NBA (last night, then tonight), then college basketball (the
+ * same two parts, from its scorecard).
  *
  * Words used for our calls, the same as the app:
  *   pick  a recommended bet: one book's price that beats the market's fair price
@@ -198,7 +200,10 @@ function nbaSection({ results = [], ledger = null, board = null, brief = null, n
     if (!g) return null;
     const s = nbaGrade(p, g);
     if (!SETTLED.has(s.verdict)) return null;
-    return { label: p.label, matchup: `${g.away.abbrev} at ${g.home.abbrev}`, status: s.verdict, text: s.text, market: p.market };
+    return {
+      label: p.label, matchup: `${g.away.abbrev} at ${g.home.abbrev}`, status: s.verdict, text: s.text, market: p.market,
+      final: `${g.away.abbrev} ${g.away.score}, ${g.home.abbrev} ${g.home.score}`,
+    };
   }).filter(Boolean);
 
   const today = ymdET(now);
@@ -213,6 +218,8 @@ function nbaSection({ results = [], ledger = null, board = null, brief = null, n
       matchup: `${p.matchup?.awayTeam?.shortName || p.matchup?.awayTeam?.abbrev || ''} at ${p.matchup?.homeTeam?.shortName || p.matchup?.homeTeam?.abbrev || ''}`,
       tip: clockET(p.matchup.startTime),
       conviction: p.conviction?.score ?? null,
+      price: american(p.market?.priceAmerican),
+      book: p.book?.title || '',
       why: nbaPickSummary(p) || '',
     }));
   const pickCount = maximusPicks(board).filter((p) => Date.parse(p.matchup?.startTime || '') > now.getTime()).length;
@@ -226,6 +233,41 @@ function nbaSection({ results = [], ledger = null, board = null, brief = null, n
     take: brief?.take || '',
     also: brief?.also || '',
   };
+}
+
+/* ── College basketball ──────────────────────────────────────────────────── */
+
+/**
+ * Last night's graded picks and tonight's recommended picks, from the NCAAM
+ * scorecard (/api/ncaam/picks/scorecard, the NFL scorecard's shape). Its
+ * team names are school names and its final score is already written out,
+ * so nothing here parses a score.
+ */
+function ncaamSection({ scorecard, now }) {
+  if (!scorecard || scorecard._error) return null;
+  const today = ymdET(now);
+  const slates = scorecard.slates || [];
+  const matchup = (p) => [p.awayAbbrev, p.homeAbbrev].every(Boolean) ? `${p.awayAbbrev} at ${p.homeAbbrev}` : '';
+
+  const settled = (slates.find((s) => s.date === shiftYmd(today, -1))?.picks || []).filter((p) => SETTLED.has(p.status));
+  const recommended = settled.filter((p) => p.pickRole === 'hero');
+  const lastNight = settled.length ? {
+    picks: tally(recommended),
+    leans: tally(settled.filter((p) => p.pickRole !== 'hero')),
+    results: recommended.slice(0, 3).map((p) => ({
+      label: p.label, status: p.status, matchup: matchup(p), final: p.finalScore || '', price: american(p.price), book: p.book || '',
+    })),
+  } : null;
+
+  const upcoming = (slates.find((s) => s.date === today)?.picks || [])
+    .filter((p) => p.pickRole === 'hero' && p.status === 'pending' && Date.parse(p.startTime) > now.getTime())
+    .sort((a, b) => (b.conviction || 0) - (a.conviction || 0));
+  const tonight = upcoming.slice(0, 3).map((p) => ({
+    label: p.label, matchup: matchup(p), tip: clockET(p.startTime), price: american(p.price), book: p.book || '', why: p.why || '',
+  }));
+
+  if (!lastNight && !tonight.length) return null;
+  return { lastNight, tonight: { picks: tonight, pickCount: upcoming.length }, season: nflSeason(scorecard) };
 }
 
 /* ── The whole email ─────────────────────────────────────────────────────── */
@@ -249,7 +291,7 @@ function writeHeadline(nfl, nba) {
   return nfl?.headline || nba?.headline || 'The morning brief';
 }
 
-function writeDek(nfl, nba) {
+function writeDek(nfl, nba, ncaam) {
   const out = [];
   const y = nfl?.yesterday;
   if (y) {
@@ -274,6 +316,13 @@ function writeDek(nfl, nba) {
     else if (n) out.push(`In the NBA, ${plural(n, 'pick')} on tonight’s card.`);
     else if (r) out.push(`In the NBA, our picks went ${recordText(r)} last night.`);
   }
+  if (ncaam) {
+    const r = played(ncaam.lastNight?.picks) ? ncaam.lastNight.picks : null;
+    const n = ncaam.tonight?.pickCount || 0;
+    if (n && r) out.push(`In college basketball, ${plural(n, 'pick')} tonight after a ${recordText(r)} night.`);
+    else if (n) out.push(`In college basketball, ${plural(n, 'pick')} tonight.`);
+    else if (r) out.push(`In college basketball, our picks went ${recordText(r)} last night.`);
+  }
   return out.join(' ');
 }
 
@@ -282,18 +331,21 @@ function writeDek(nfl, nba) {
  * @param {Date}   [input.now]
  * @param {object} [input.nfl]  { scorecard, brief }   as /api/nfl/picks/scorecard and /api/nfl/chat/homeSummary serve them
  * @param {object} [input.nba]  { results, ledger, board, brief }
+ * @param {object} [input.ncaam]  { scorecard }  as /api/ncaam/picks/scorecard serves it
  */
-export function buildDailyBrief({ now = new Date(), nfl = {}, nba = {} } = {}) {
+export function buildDailyBrief({ now = new Date(), nfl = {}, nba = {}, ncaam = {} } = {}) {
   const nflPart = nflSection({ scorecard: nfl.scorecard || null, brief: nfl.brief || null, now });
   const nbaPart = nbaSection({ results: nba.results, ledger: nba.ledger, board: nba.board, brief: nba.brief || null, now });
+  const ncaamPart = ncaamSection({ scorecard: ncaam.scorecard || null, now });
   const headline = writeHeadline(nflPart, nbaPart);
   return {
     date: longDate(ymdET(now)),
     headline,
-    dek: writeDek(nflPart, nbaPart),
+    dek: writeDek(nflPart, nbaPart, ncaamPart),
     subject: `The Daily Brief: ${headline.replace(/\.$/, '')}`,
     nfl: nflPart,
     nba: nbaPart,
-    empty: !nflPart && !nbaPart,
+    ncaam: ncaamPart,
+    empty: !nflPart && !nbaPart && !ncaamPart,
   };
 }

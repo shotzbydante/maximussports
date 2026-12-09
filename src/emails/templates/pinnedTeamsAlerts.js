@@ -1,13 +1,15 @@
 /**
  * College Basketball Team Digest: sent only on a day one of the reader's
  * followed teams plays. One card per team playing: its game, where to watch,
- * and the line and its record against the spread when we have them.
- * Everything else is a link to the team's page.
+ * the line and its record against the spread when we have them, and our call
+ * on the game (the recommended pick, else the lean, with its price), the way
+ * the NFL picks email shows a pick. Everything else is a link to the team's page.
  *
  * @param {object} data
  * @param {Array}  [data.pinnedTeams]   [{ name, slug }] the reader's college teams
  * @param {Array}  [data.scoresToday]   today's games
  * @param {object} [data.atsLeaders]    { best, worst }
+ * @param {Array}  [data.ncaamCalls]    today's picks as /api/ncaam/picks/scorecard lists them
  * @param {boolean} [data.isPro]
  * @param {string} [data.unsubscribeUrl]
  */
@@ -49,7 +51,26 @@ const teamPath = (team) => `/ncaam/teams/${team.slug}`;
  * Split the reader's teams into those with a game today (each with what the
  * card shows) and those without. Pure: the same input gives the same email.
  */
-export function digestModel({ pinnedTeams = [], scoresToday = [], atsLeaders = {} } = {}) {
+/**
+ * Our calls on one game, recommended first, at most one per market. Matched
+ * on the game id: the picks store's team slugs are not the same as a
+ * reader's followed-team slugs.
+ */
+export function callsForGame(gameId, calls = []) {
+  if (!gameId) return [];
+  const mine = (Array.isArray(calls) ? calls : []).filter((p) => p && String(p.gameId) === String(gameId) && p.label);
+  mine.sort((a, b) => (a.pickRole === b.pickRole ? (b.conviction || 0) - (a.conviction || 0) : a.pickRole === 'hero' ? -1 : 1));
+  const seen = new Set();
+  return mine.filter((p) => (seen.has(p.market) ? false : seen.add(p.market))).slice(0, 2).map((p) => ({
+    label: p.label,
+    recommended: p.pickRole === 'hero',
+    price: Number.isFinite(Number(p.price)) && p.price != null ? `${Number(p.price) > 0 ? '+' : ''}${Number(p.price)}` : '',
+    book: p.book || '',
+    status: p.status || 'pending',
+  }));
+}
+
+export function digestModel({ pinnedTeams = [], scoresToday = [], atsLeaders = {}, ncaamCalls = [] } = {}) {
   const playing = [];
   const idle = [];
   const seenGames = new Set();
@@ -68,6 +89,7 @@ export function digestModel({ pinnedTeams = [], scoresToday = [], atsLeaders = {
       // Two followed teams can meet: the second card says so instead of repeating the game.
       repeat: card.gameId ? seenGames.has(card.gameId) : false,
       ats,
+      calls: callsForGame(card.gameId, ncaamCalls),
     });
     if (card.gameId) seenGames.add(card.gameId);
   }
@@ -117,6 +139,21 @@ export function getPreviewText(data = {}) {
   return playing.slice(0, MAX_TEAM_CARDS).map((x) => `${x.team.name} ${statusLine(x)}`).join('. ') || 'Your college basketball teams.';
 }
 
+const callPrice = (c) => [c.price, c.book ? `at ${c.book}` : ''].filter(Boolean).join(' ');
+
+/** Our call on the game: a green box for a recommended pick, a plain line for a lean. */
+function callsHtml(calls = []) {
+  if (!calls.length) return '';
+  return calls.map((c) => (c.recommended ? `
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:#e8f5ef;border-radius:10px;margin-top:12px;">
+        <tr><td style="padding:10px 12px;font-family:${FONT};">
+          <p style="margin:0;font-size:12px;font-weight:700;color:#1f7a5c;font-family:${FONT};">Our pick</p>
+          <p style="margin:2px 0 0;font-size:18px;line-height:23px;font-weight:800;letter-spacing:-0.01em;color:${COLOR.ink};font-family:${FONT};">${esc(c.label)}${callPrice(c) ? ` <span style="font-size:13px;font-weight:600;color:${COLOR.ink2};letter-spacing:0;">${esc(callPrice(c))}</span>` : ''}</p>
+        </td></tr>
+      </table>` : `
+      <p style="margin:10px 0 0;font-size:14px;line-height:20px;color:${COLOR.ink2};font-family:${FONT};"><span style="color:${COLOR.ink3};">Our lean, not a bet:</span> <strong style="color:${COLOR.ink};">${esc(c.label)}</strong>${callPrice(c) ? ` ${esc(callPrice(c))}` : ''}</p>`)).join('');
+}
+
 function card(x) {
   const url = tagged(teamPath(x.team), CAMPAIGN, 'team_card');
   const details = x.repeat ? [] : detailLines(x);
@@ -126,7 +163,8 @@ function card(x) {
       <p style="margin:0;font-size:17px;line-height:24px;font-weight:800;letter-spacing:-0.01em;color:${COLOR.ink};font-family:${FONT};">${teamLogoImg(x.team, 24)}&nbsp; ${esc(x.team.name)}</p>
       <p style="margin:6px 0 0;font-size:15px;line-height:22px;font-weight:600;color:${COLOR.ink};font-family:${FONT};">${esc(statusLine(x))}</p>
       ${details.map(([label, value]) => `<p style="margin:4px 0 0;font-size:14px;line-height:20px;color:${COLOR.ink2};font-family:${FONT};"><span style="color:${COLOR.ink3};">${esc(label)}:</span> ${esc(value)}</p>`).join('')}
-      <p style="margin:12px 0 0;font-family:${FONT};">${textLink('Open the team page', url)}</p>
+      ${x.repeat ? '' : callsHtml(x.calls)}
+      <p style="margin:12px 0 0;font-family:${FONT};">${textLink(x.calls?.length ? 'The full breakdown on the team page' : 'Open the team page', url)}</p>
     </td></tr>
   </table>`, '0 24px 10px');
 }
@@ -142,7 +180,7 @@ export function renderHTML(data = {}) {
     : `${playing.length} of your teams play today.`;
 
   const content = [
-    inkHero({ kicker: 'Your teams', title, dek: 'Who they play, when, and where to watch.', sport: 'ncaam' }),
+    inkHero({ kicker: 'Your teams', title, dek: shown.some((x) => x.calls?.length) ? 'Who they play, when, where to watch, and our call on the game.' : 'Who they play, when, and where to watch.', sport: 'ncaam' }),
     row('', '14px 24px 0'),
     shown.map(card).join(''),
     rest.length ? row(`<p style="margin:0;font-size:13px;line-height:19px;color:${COLOR.ink3};font-family:${FONT};">Also following: ${rest.map((t) => `<a href="${tagged(teamPath(t.team || t), CAMPAIGN, 'other_teams')}" style="color:${COLOR.blue};text-decoration:none;font-weight:600;">${esc((t.team || t).name)}</a>`).join(', ')}.</p>`, '2px 24px 12px') : '',
@@ -168,6 +206,7 @@ export function renderText(data = {}) {
   for (const x of playing.slice(0, MAX_TEAM_CARDS)) {
     out.push(`${x.team.name}: ${statusLine(x)}`);
     for (const [label, value] of x.repeat ? [] : detailLines(x)) out.push(`  ${label}: ${value}`);
+    for (const c of x.repeat ? [] : x.calls || []) out.push(`  ${c.recommended ? 'Our pick' : 'Our lean, not a bet'}: ${c.label}${callPrice(c) ? ` ${callPrice(c)}` : ''}`);
     out.push(`  ${tagged(teamPath(x.team), CAMPAIGN, 'team_card')}`, '');
   }
   const pro = proBandText({ campaign: CAMPAIGN, lead: 'teams', isPro });
