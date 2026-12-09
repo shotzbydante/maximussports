@@ -24,6 +24,12 @@ describe('dedupe', () => {
     const c = pick({ game: 'x', market: 'runline', side: 'home', line: -3 });
     expect(dedupe([a, b, c]).map((p) => p.id).sort()).toEqual([b.id, c.id].sort());
   });
+
+  it('prefers a graded pick over a newer ungraded re-run', () => {
+    const graded = pick({ game: 'y', tier: 'tier2', status: 'won' });
+    const rerun = pick({ game: 'y', tier: 'tier1', status: 'pending', locked: '2026-12-09T00:00:00Z' });
+    expect(dedupe([graded, rerun]).map((p) => p.id)).toEqual([graded.id]);
+  });
 });
 
 describe('summarize and buildDeck', () => {

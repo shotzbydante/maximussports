@@ -67,14 +67,26 @@ function flatten(p) {
   return { ...p, pick_results: undefined, status: r?.status ?? 'pending', awayScore: r?.final_away_score ?? null, homeScore: r?.final_home_score ?? null, units: r?.units == null ? null : Number(r.units) };
 }
 
-/** One pick per game and market: the highest tier, then the latest lock. Same game on two slates is one game. */
+/**
+ * One pick per game and market: a graded pick first (a board re-run after
+ * tip-off can leave a newer row that is never graded), then the highest tier,
+ * then the latest lock.
+ */
 export function dedupe(picks) {
   const best = new Map();
   const when = (p) => Date.parse(p.locked_at ?? p.created_at ?? 0) || 0;
+  const graded = (p) => (['won', 'lost', 'push'].includes(p.status) ? 0 : 1);
+  const rank = (p) => [graded(p), TIER_RANK[p.tier] ?? 9, -when(p)];
+  const better = (a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] < rb[i];
+    return false;
+  };
   for (const p of picks) {
     const k = `${p.game_id}|${p.market_type}`;
     const cur = best.get(k);
-    if (!cur || (TIER_RANK[p.tier] ?? 9) < (TIER_RANK[cur.tier] ?? 9) || ((TIER_RANK[p.tier] ?? 9) === (TIER_RANK[cur.tier] ?? 9) && when(p) > when(cur))) best.set(k, p);
+    if (!cur || better(p, cur)) best.set(k, p);
   }
   return [...best.values()];
 }
