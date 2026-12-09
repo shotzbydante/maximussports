@@ -50,7 +50,7 @@ body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-ser
   background: radial-gradient(circle at 35% 30%,#ffffff 0%,#eef3fa 70%,#dbe4f0 100%); }
 .mono { font-weight: 800; color: #fff; }
 .row { display:flex; align-items:center; }
-.hit { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:linear-gradient(135deg,#22c55e,#15803d); flex-shrink:0; }
+.hit { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:${p.hit}; flex-shrink:0; }
 .miss { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:#e2e8f0; flex-shrink:0; }
 `;
 }
@@ -72,7 +72,7 @@ function badge(team, size, logos) {
   return `<span class="badge" style="width:${size}px;height:${size}px;${ring};background:${esc(team.color)}"><span class="mono" style="font-size:${Math.round(size * 0.3)}px">${esc(team.abbr || team.name.slice(0, 3))}</span></span>`;
 }
 
-const check = (size) => `<span class="hit" style="width:${size}px;height:${size}px;box-shadow:0 8px 20px -6px rgba(22,163,74,.8)"><svg width="${size * 0.6}" height="${size * 0.6}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+const check = (size) => `<span class="hit" style="width:${size}px;height:${size}px;box-shadow:0 8px 20px -6px rgba(0,0,0,.45)"><svg width="${size * 0.6}" height="${size * 0.6}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
 const cross = (size) => `<span class="miss" style="width:${size}px;height:${size}px"><svg width="${size * 0.46}" height="${size * 0.46}" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#94a3b8" stroke-width="3.4" stroke-linecap="round"/></svg></span>`;
 const push = (size) => `<span class="miss" style="width:${size}px;height:${size}px;font-weight:800;font-size:${Math.round(size * 0.32)}px;color:#64748b">P</span>`;
 
@@ -161,7 +161,7 @@ function spotlightSlide(deck, a, cfg, r) {
       ? [[line, 'The spread'], [`${r.awayScore}-${r.homeScore}`, 'Final'], [num(r.margin), 'Points to spare']]
       : [[line || 'ML', 'The price'], [`${r.awayScore}-${r.homeScore}`, 'Final'], ['W', 'Outright']];
   return page(a, cfg.field, `${header('Spotlight')}
-  <div class="card" style="margin-top:46px;padding:40px 44px;border:4px solid #22c55e;box-shadow:0 0 0 8px rgba(34,197,94,.18), 0 24px 60px -24px rgba(0,0,0,.75)">
+  <div class="card" style="margin-top:46px;padding:40px 44px;border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e, 0 24px 60px -24px rgba(0,0,0,.75)">
     <div class="row" style="gap:22px">
       ${badge(r.away, 112, a.logos)}<span class="m" style="font-size:30px;color:#94a3b8">@</span>${badge(r.home, 112, a.logos)}
       <div style="flex:1"></div>${check(78)}
@@ -206,7 +206,7 @@ function ctaSlide(deck, a, cfg) {
 /** The slides in order, each with a name (cover, list1, spotlight1, ..., cta). */
 export function slidesFor(deck, rawAssets, cfg) {
   const style = normalizeStyle(deck.style);
-  const pal = palette(style.theme);
+  const pal = palette(style.theme, style.ink);
   // A pale theme takes the navy wordmark; "none" drops the mascot from the cover and the last slide.
   const assets = { ...rawAssets, palette: pal, logo: pal.light && rawAssets.logoNavy ? rawAssets.logoNavy : rawAssets.logo, mascot: style.mascot === 'none' ? null : rawAssets.mascot, flat: style.mascot === '2d' };
   const out = [{ name: 'cover', html: coverSlide(deck, assets, cfg) }];

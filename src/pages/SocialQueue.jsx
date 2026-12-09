@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { failureCause } from '../lib/socialFailure';
-import { MASCOTS, THEMES, THEME_KEYS, WINDOWS, normalizeStyle, themeLabel, themeSwatch } from '../features/social/calledItStyle';
+import { INKS, MASCOTS, THEMES, THEME_KEYS, WINDOWS, inkIsFaint, inkLabel, inkOptions, normalizeStyle, themeLabel, themeSwatch } from '../features/social/calledItStyle';
 import ConnectionsCard from '../components/social/ConnectionsCard';
 import SocialNav from '../components/social/SocialNav';
 import StyleFields from '../components/social/StyleFields';
@@ -106,7 +106,7 @@ function PostCard({ post, busy, run, x, sports }) {
   const [days, setDays] = useState(deck.days === 7 ? 7 : 1);
   const [showSlides, setShowSlides] = useState(editable);
   const dirty = caption !== (post.caption || '') || xText !== (post.x_text || '');
-  const restyled = restyle.theme !== look.theme || restyle.mascot !== look.mascot;
+  const restyled = restyle.theme !== look.theme || restyle.mascot !== look.mascot || restyle.ink !== look.ink;
   const where = [toInstagram && 'Instagram', toX && 'X'].filter(Boolean).join(' and ') || 'nowhere';
 
   return (
@@ -120,7 +120,7 @@ function PostCard({ post, busy, run, x, sports }) {
         {slides.length > 0 && (
           <span className={styles.lookNote}>
             <span className={styles.swatch} style={{ background: themeSwatch(look.theme) }} aria-hidden="true" />
-            {themeLabel(look.theme)} · {MASCOTS[look.mascot]?.label}
+            {themeLabel(look.theme)}{look.ink !== 'auto' ? ` · ${inkLabel(look.ink)} text` : ''} · {MASCOTS[look.mascot]?.label}
           </span>
         )}
         <span className={styles.headRight}>
@@ -217,7 +217,7 @@ function PostCard({ post, busy, run, x, sports }) {
             </div>
 
             <details className={styles.fold}>
-              <summary><b>Restyle, rebuild or delete</b> <span className={styles.dim}>colour, mascot, last night or last 7 days</span></summary>
+              <summary><b>Restyle, rebuild or delete</b> <span className={styles.dim}>background, text colour, mascot, last night or last 7 days</span></summary>
               <div className={styles.restyle}>
                 <div>
                   <StyleFields name={`look-${post.id}`} value={restyle} onChange={setRestyle} />
@@ -276,9 +276,14 @@ function DailyRow({ label, value, saved, onChange }) {
         <option value={1}>Last night</option>
         <option value={7}>Last 7 days</option>
       </select>
-      <select className={styles.input} aria-label={`${label} colour`} value={THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value })}>
+      <select className={styles.input} aria-label={`${label} colour`} value={THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
         {THEME_KEYS.map((t) => <option key={t} value={t}>{THEMES[t].label}</option>)}
         {!THEME_KEYS.includes(value.theme) && <option value="custom">{themeLabel(value.theme)}</option>}
+      </select>
+      <select className={styles.input} aria-label={`${label} text colour`} value={value.ink && value.ink !== 'auto' ? (INKS[value.ink] ? value.ink : 'custom') : 'auto'} onChange={(e) => e.target.value !== 'custom' && set({ ink: e.target.value })}>
+        <option value="auto">Paired text</option>
+        {inkOptions(value.theme ?? 'midnight').map((k) => <option key={k} value={k}>{INKS[k].label} text</option>)}
+        {value.ink && value.ink !== 'auto' && !inkOptions(value.theme ?? 'midnight').includes(value.ink) && <option value={INKS[value.ink] ? value.ink : 'custom'}>{inkLabel(value.ink)} text</option>}
       </select>
       <select className={styles.input} aria-label={`${label} mascot`} value={value.mascot ?? '3d'} onChange={(e) => set({ mascot: e.target.value })}>
         {Object.entries(MASCOTS).map(([m, v]) => <option key={m} value={m}>{v.label}</option>)}
@@ -301,7 +306,7 @@ export default function SocialQueue() {
   const [daily, setDaily] = useState(null);
   const [xDaily, setXDaily] = useState(false);
   const [make, setMake] = useState({ sport: 'nba', slateDate: yesterday(), days: 1 });
-  const [makeLook, setMakeLook] = useState({ theme: 'midnight', mascot: '3d' });
+  const [makeLook, setMakeLook] = useState({ theme: 'midnight', mascot: '3d', ink: 'auto' });
 
   const load = useCallback(async () => {
     try {
