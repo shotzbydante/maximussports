@@ -35,7 +35,7 @@ Job: `/api/cron/social/run` every 10 minutes. Code: `api/_lib/social/`.
 
 ## X details
 
-- Up to 4 slides per post (cover, results, spotlights), each padded to a square so the timeline shows them whole.
+- Up to 4 slides per post (cover, results, spotlights), sent as the full 4:5 slides so they fill the screen when opened (padding to a square letterboxed them).
 - Text under 250 characters, with a link tagged `utm_source=x&utm_campaign=called_it_<sport>_<yyyymmdd>`.
 - Access tokens last 2 hours; every refresh returns a new refresh token, saved sealed in `social_settings`. The job
   refreshes at least weekly. X has no "did that go through?" call, so a send is never retried automatically.

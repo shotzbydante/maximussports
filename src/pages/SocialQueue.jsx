@@ -152,7 +152,7 @@ function PostCard({ post, busy, run, x, sports }) {
               <div className={styles.textPreview}>{caption}</div>
             </section>
             <section className={`${styles.version} ${toX ? '' : styles.versionOff}`} aria-label="X version">
-              <div className={styles.versionHead}><b>X</b><span>· {sx.length} slides, square · text {xCount(xText)}/{X_TARGET}</span>{!toX && <Chip tone="muted">Not sending</Chip>}</div>
+              <div className={styles.versionHead}><b>X</b><span>· {sx.length} slides, full 4:5 · text {xCount(xText)}/{X_TARGET}</span>{!toX && <Chip tone="muted">Not sending</Chip>}</div>
               {!toX && <p className={styles.dim}>This post is not going to X. Tick X under Send to to add it; these are the 4 slides it would use.</p>}
               <div className={`${styles.xGrid} ${toX ? '' : styles.xGridSmall}`}>
                 {sx.map((s, i) => (

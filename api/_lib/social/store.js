@@ -13,7 +13,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getInstagramCredentials } from '../instagramAuth.js';
 import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel } from './instagram.js';
-import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, squareForX, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
+import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
 import { normalizeDays, normalizeStyle } from '../../../src/features/social/calledItStyle.js';
@@ -518,7 +518,8 @@ export async function publishToX(db, postId, { retryFailed = false, fetcher = fe
       const s = slides.find((x) => x.name === name);
       const res = await fetcher(s.url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
       if (!res?.ok) return fail('A slide file could not be read. Rebuild the post, then try again. Nothing was posted to X.');
-      mediaIds.push(await uploadXImage(token, await squareForX(Buffer.from(await res.arrayBuffer())), fetcher));
+      // Full 4:5 slides: X shows them edge to edge when opened (padding to a square letterboxed them).
+      mediaIds.push(await uploadXImage(token, Buffer.from(await res.arrayBuffer()), fetcher));
     }
     sent = true;
     const created = await createXPost(token, text, mediaIds, fetcher);

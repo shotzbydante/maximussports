@@ -11,7 +11,6 @@
  *   POST /2/tweets with up to 4 media ids. 280 characters; a link counts as 23.
  * - GET /2/usage/credits gives the pay-per-use balance in US dollars.
  */
-import sharp from 'sharp';
 
 const API = 'https://api.x.com';
 const AUTHORIZE = 'https://x.com/i/oauth2/authorize';
@@ -156,19 +155,3 @@ export function xLength(text) {
   return n;
 }
 
-/**
- * X crops portrait images in the timeline grid. Each 4:5 slide is padded to a
- * square in its own edge colour so nothing is cut.
- */
-export async function squareForX(jpeg) {
-  const meta = await sharp(jpeg).metadata();
-  const w = meta.width ?? 0;
-  const h = meta.height ?? 0;
-  if (!w || !h || w >= h) return jpeg;
-  const { data } = await sharp(jpeg).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
-  const side = h - w;
-  return sharp(jpeg)
-    .extend({ left: Math.floor(side / 2), right: Math.ceil(side / 2), top: 0, bottom: 0, background: { r: data[0], g: data[1], b: data[2] } })
-    .jpeg({ quality: 90, chromaSubsampling: '4:4:4' })
-    .toBuffer();
-}
