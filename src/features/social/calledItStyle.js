@@ -24,9 +24,13 @@ export const MASCOT_KEYS = Object.keys(MASCOTS);
 
 export const WINDOWS = {
   1: { label: 'Last night', short: '1 day' },
+  3: { label: 'Last 3 days', short: '3 days' },
   7: { label: 'Last 7 days', short: '7 days' },
 };
-export const WINDOW_DAYS = [1, 7];
+export const WINDOW_DAYS = [1, 3, 7];
+/** Daily recaps can stretch: yesterday, or up to 3 days back when one night is too thin to celebrate. */
+export const AUTO_WINDOW = 'auto';
+export const AUTO_SPANS = [1, 2, 3];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -64,7 +68,33 @@ export function normalizeStyle(s = {}) {
   };
 }
 
-export const normalizeDays = (d) => (Number(d) === 7 ? 7 : 1);
+export const normalizeDays = (d) => ([1, 2, 3, 7].includes(Number(d)) ? Number(d) : 1);
+/** A daily setting's window: 'auto' or a fixed span. */
+export const normalizeWindow = (d) => (d === AUTO_WINDOW ? AUTO_WINDOW : normalizeDays(d));
+
+/**
+ * Daily colour rotation. Each sport starts at its own place in the cycle and
+ * moves one step a day, so two sports never share a colour on the same day and
+ * a sport never repeats yesterday's colour: the grid stays mixed.
+ */
+export const ROTATE = 'rotate';
+// Ordered so the two sports posting on one day always pair a dark and a pale look.
+const ROTATION = ['midnight', 'dune', 'ice', 'blue', 'heat'];
+const ROTATION_OFFSET = { nba: 0, ncaam: 2, nfl: 4 };
+export function dayNumber(slateDate) {
+  return Math.floor(Date.parse(`${slateDate}T12:00:00Z`) / 86_400_000);
+}
+export function rotationTheme(sport, slateDate) {
+  const i = dayNumber(slateDate) + (ROTATION_OFFSET[sport] ?? 1);
+  return ROTATION[((i % ROTATION.length) + ROTATION.length) % ROTATION.length];
+}
+/** A daily look with 'rotate' resolved for one slate. */
+export function resolveDailyStyle(style, sport, slateDate) {
+  const theme = style?.theme === ROTATE ? rotationTheme(sport, slateDate) : style?.theme;
+  // A rotating background takes its paired text colour, so every day reads well.
+  const ink = style?.theme === ROTATE ? 'auto' : style?.ink;
+  return normalizeStyle({ ...style, theme, ink });
+}
 
 export function themeLabel(theme) {
   return THEMES[theme]?.label ?? (HEX.test(String(theme)) ? `Custom ${String(theme).toUpperCase()}` : THEMES[DEFAULT_THEME].label);

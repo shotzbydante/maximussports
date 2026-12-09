@@ -15,8 +15,9 @@ import { getInstagramCredentials } from '../instagramAuth.js';
 import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel } from './instagram.js';
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
-import { SPORTS, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
-import { normalizeDays, normalizeStyle } from '../../../src/features/social/calledItStyle.js';
+import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { AUTO_SPANS, AUTO_WINDOW, ROTATE, normalizeDays, normalizeStyle, normalizeWindow, resolveDailyStyle } from '../../../src/features/social/calledItStyle.js';
+import { loadTeamSheet } from './teamSheet.js';
 import { pickXSlides, slidesFor } from './calledItSlides.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
 
@@ -33,9 +34,9 @@ export class SocialError extends Error {
 // ── Settings ───────────────────────────────────────────────────────────────
 
 const DEFAULT_DAILY = {
-  nba: { enabled: false, hour: 10, minute: 0, days: 1, theme: 'midnight', mascot: '3d' },
-  ncaam: { enabled: false, hour: 11, minute: 30, days: 1, theme: 'midnight', mascot: '3d' },
-  nfl: { enabled: false, hour: 9, minute: 0, days: 1, theme: 'midnight', mascot: '3d' },
+  nba: { enabled: false, hour: 10, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d' },
+  ncaam: { enabled: false, hour: 11, minute: 30, days: 'auto', theme: 'rotate', mascot: '3d' },
+  nfl: { enabled: false, hour: 9, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d' },
 };
 
 export async function readSettings(db) {
@@ -77,11 +78,13 @@ export async function saveSettings(db, input) {
     if (!v) continue;
     const hour = Number(v.hour);
     const minute = Number(v.minute);
-    const look = normalizeStyle({ theme: v.theme ?? daily[k].theme, mascot: v.mascot ?? daily[k].mascot, ink: v.ink ?? daily[k].ink });
+    const theme = v.theme ?? daily[k].theme;
+    const look = normalizeStyle({ theme, mascot: v.mascot ?? daily[k].mascot, ink: v.ink ?? daily[k].ink });
     daily[k] = {
       enabled: Boolean(v.enabled),
-      days: normalizeDays(v.days ?? daily[k].days),
-      theme: look.theme,
+      days: normalizeWindow(v.days ?? daily[k].days),
+      // 'rotate' keeps the daily colour cycle; it is resolved per slate when the recap is drawn.
+      theme: theme === ROTATE ? ROTATE : look.theme,
       mascot: look.mascot,
       ink: look.ink,
       hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : daily[k].hour,
@@ -305,7 +308,7 @@ async function drawSlides(db, deck, fetcher) {
   return slides;
 }
 
-export const calledItTitle = (cfg, slateDate, days) => `Called It · ${cfg.label} · ${slateDate}${normalizeDays(days) === 7 ? ' · 7 days' : ''}`;
+export const calledItTitle = (cfg, slateDate, days) => `Called It · ${cfg.label} · ${slateDate}${normalizeDays(days) > 1 ? ` · ${normalizeDays(days)} days` : ''}`;
 
 /**
  * Builds a "Called It" post for one sport over the slate (days 1) or the 7
@@ -318,22 +321,36 @@ export async function createCalledItPost(db, { sport, slateDate, days = 1, style
   const cfg = SPORTS[sport];
   if (!cfg) throw new SocialError('bad_sport', `Unknown sport ${sport}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
-  const span = normalizeDays(days);
-  const look = normalizeStyle(style ?? {});
+  // 'auto' (daily): last night, stretching to 2 or 3 days back when one night is too thin to celebrate.
+  const spans = normalizeWindow(days) === AUTO_WINDOW ? AUTO_SPANS : [normalizeDays(days)];
+  // 'rotate' (daily) resolves to this sport's colour for this slate.
+  const look = resolveDailyStyle(style ?? {}, sport, slateDate);
+  let span = spans[0];
+  let picks = [];
+  let deck = { skip: 'no_picks' };
+  for (const s of spans) {
+    const p = await loadPicks(db, sport, slateDate, s);
+    // Grade first without team names: most days that settle it, with no outside calls.
+    const d = buildDeck({ sport, slateDate, picks: p, teams: new Map(), days: s, style: look });
+    span = s;
+    picks = p;
+    deck = d;
+    // Last night not graded yet: a longer window would only hide that.
+    if (!d.skip || d.skip === 'not_graded_yet') break;
+  }
   const title = calledItTitle(cfg, slateDate, span);
   const base = { platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: origin === 'daily' ? 'cron_daily' : 'dashboard', kind: 'called_it', sport, slate_date: slateDate, origin };
 
-  const picks = await loadPicks(db, sport, slateDate, span);
-  // Grade first without team names: most days that settle it, with no outside calls.
-  let deck = buildDeck({ sport, slateDate, picks, teams: new Map(), days: span, style: look });
   if (!deck.skip) deck = buildDeck({ sport, slateDate, picks, teams: await loadTeams(sport, picks.map((p) => p.game_id), fetcher), days: span, style: look });
   if (deck.skip) {
     log('called_it_skip', { sport, slateDate, days: span, reason: deck.skip });
     if (origin === 'daily' && deck.skip === 'no_winning_market') {
-      await db.from('social_posts').insert([{ ...base, lifecycle_status: 'skipped', error_message: `No market had a winning record over ${span === 7 ? 'the last 7 days' : 'the slate'}, so there is no post.` }]);
+      await db.from('social_posts').insert([{ ...base, lifecycle_status: 'skipped', error_message: `No market had a winning record over ${span === 1 ? 'the slate' : `the last ${span} days`}, so there is no post.` }]);
     }
     return { skip: deck.skip };
   }
+  // Where the highlighted teams stand: best effort, never blocks the post.
+  deck.teamSheet = await loadTeamSheet(sport, cfg.espn, highlightedTeams(deck.rows), fetcher).catch(() => []);
 
   const caption = buildCaption(deck);
   const xText = buildXText(deck);

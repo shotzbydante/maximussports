@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { failureCause } from '../lib/socialFailure';
-import { INKS, MASCOTS, THEMES, THEME_KEYS, WINDOWS, inkIsFaint, inkLabel, inkOptions, normalizeStyle, themeLabel, themeSwatch } from '../features/social/calledItStyle';
+import { INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, inkIsFaint, rotationTheme, inkLabel, inkOptions, normalizeStyle, themeLabel, themeSwatch } from '../features/social/calledItStyle';
 import ConnectionsCard from '../components/social/ConnectionsCard';
 import SocialNav from '../components/social/SocialNav';
 import StyleFields from '../components/social/StyleFields';
@@ -51,6 +51,8 @@ function localInput(date) {
   return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
 }
 const yesterday = () => localInput(new Date(Date.now() - 86_400_000)).slice(0, 10);
+// The slate the next daily draw (3 AM Pacific) will recap: today's, until 3 AM tomorrow.
+const nextDailySlate = () => localInput(new Date(Date.now() - 3 * 3_600_000)).slice(0, 10);
 const clock = (h, m) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h ?? 0, m ?? 0)));
 
 function xCount(text) {
@@ -69,7 +71,7 @@ function xSlides(slides) {
 function postTitle(post, sports) {
   const d = post.deck || {};
   const sport = sports[post.sport] || post.sport?.toUpperCase() || 'Recap';
-  const span = d.days === 7 ? `${d.day ?? post.slate_date} (7 days)` : d.day ?? post.slate_date;
+  const span = d.days > 1 ? `${d.day ?? post.slate_date} (${d.days} days)` : d.day ?? post.slate_date;
   return `${sport}: what we got right · ${span}`;
 }
 
@@ -103,7 +105,7 @@ function PostCard({ post, busy, run, x, sports }) {
   const [at, setAt] = useState(() => localInput(post.scheduled_for ? new Date(post.scheduled_for) : new Date(Date.now() + 3_600_000)));
   const [checked, setChecked] = useState(false);
   const [restyle, setRestyle] = useState(look);
-  const [days, setDays] = useState(deck.days === 7 ? 7 : 1);
+  const [days, setDays] = useState(WINDOW_DAYS.includes(deck.days) ? deck.days : 1);
   const [showSlides, setShowSlides] = useState(editable);
   const dirty = caption !== (post.caption || '') || xText !== (post.x_text || '');
   const restyled = restyle.theme !== look.theme || restyle.mascot !== look.mascot || restyle.ink !== look.ink;
@@ -229,7 +231,7 @@ function PostCard({ post, busy, run, x, sports }) {
                 <div className={styles.rebuildBox}>
                   <span className={styles.lbl}>Results window</span>
                   <div className={styles.segment} role="radiogroup" aria-label="Results window">
-                    {[1, 7].map((d) => (
+                    {WINDOW_DAYS.map((d) => (
                       <label key={d} className={days === d ? styles.segOn : ''}>
                         <input type="radio" name={`days-${post.id}`} checked={days === d} onChange={() => setDays(d)} className={styles.sr} />
                         {WINDOWS[d].label}
@@ -264,7 +266,7 @@ function PostCard({ post, busy, run, x, sports }) {
   );
 }
 
-function DailyRow({ label, value, saved, onChange }) {
+function DailyRow({ sportKey, label, value, saved, onChange }) {
   const on = Boolean(saved?.enabled);
   const set = (patch) => onChange({ ...value, ...patch });
   return (
@@ -272,15 +274,16 @@ function DailyRow({ label, value, saved, onChange }) {
       <label className={styles.dailySport}><input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set({ enabled: e.target.checked })} /> <b>{label}</b></label>
       <input type="time" className={styles.input} aria-label={`${label} posting time`} value={`${String(value.hour ?? 10).padStart(2, '0')}:${String(value.minute ?? 0).padStart(2, '0')}`}
         onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); set({ hour: h, minute: m }); }} />
-      <select className={styles.input} aria-label={`${label} results window`} value={value.days === 7 ? 7 : 1} onChange={(e) => set({ days: Number(e.target.value) })}>
-        <option value={1}>Last night</option>
-        <option value={7}>Last 7 days</option>
+      <select className={styles.input} aria-label={`${label} results window`} value={value.days === 'auto' ? 'auto' : WINDOW_DAYS.includes(value.days) ? value.days : 1} onChange={(e) => set({ days: e.target.value === 'auto' ? 'auto' : Number(e.target.value) })}>
+        <option value="auto">Auto (1–3 days)</option>
+        {WINDOW_DAYS.map((d) => <option key={d} value={d}>{WINDOWS[d].label}</option>)}
       </select>
-      <select className={styles.input} aria-label={`${label} colour`} value={THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
+      <select className={styles.input} aria-label={`${label} colour`} value={value.theme === ROTATE ? ROTATE : THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: e.target.value === ROTATE ? 'auto' : value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
+        <option value={ROTATE}>Rotate (next: {THEMES[rotationTheme(sportKey, nextDailySlate())].label})</option>
         {THEME_KEYS.map((t) => <option key={t} value={t}>{THEMES[t].label}</option>)}
-        {!THEME_KEYS.includes(value.theme) && <option value="custom">{themeLabel(value.theme)}</option>}
+        {value.theme !== ROTATE && !THEME_KEYS.includes(value.theme) && <option value="custom">{themeLabel(value.theme)}</option>}
       </select>
-      <select className={styles.input} aria-label={`${label} text colour`} value={value.ink && value.ink !== 'auto' ? (INKS[value.ink] ? value.ink : 'custom') : 'auto'} onChange={(e) => e.target.value !== 'custom' && set({ ink: e.target.value })}>
+      <select className={styles.input} aria-label={`${label} text colour`} disabled={value.theme === ROTATE} title={value.theme === ROTATE ? 'Rotating colours use their paired text colour' : ''} value={value.theme !== ROTATE && value.ink && value.ink !== 'auto' ? (INKS[value.ink] ? value.ink : 'custom') : 'auto'} onChange={(e) => e.target.value !== 'custom' && set({ ink: e.target.value })}>
         <option value="auto">Paired text</option>
         {inkOptions(value.theme ?? 'midnight').map((k) => <option key={k} value={k}>{INKS[k].label} text</option>)}
         {value.ink && value.ink !== 'auto' && !inkOptions(value.theme ?? 'midnight').includes(value.ink) && <option value={INKS[value.ink] ? value.ink : 'custom'}>{inkLabel(value.ink)} text</option>}
@@ -388,13 +391,13 @@ export default function SocialQueue() {
               </select>
             </label>
             <label className={styles.field}>
-              <span className={styles.lbl}>{make.days === 7 ? 'Week ending on' : 'Slate date'}</span>
+              <span className={styles.lbl}>{make.days > 1 ? 'Last day' : 'Slate date'}</span>
               <input type="date" className={styles.input} value={make.slateDate} onChange={(e) => setMake({ ...make, slateDate: e.target.value })} />
             </label>
             <div className={styles.field}>
               <span className={styles.lbl}>Window</span>
               <div className={styles.segment} role="radiogroup" aria-label="Results window">
-                {[1, 7].map((d) => (
+                {WINDOW_DAYS.map((d) => (
                   <label key={d} className={make.days === d ? styles.segOn : ''}>
                     <input type="radio" name="make-days" checked={make.days === d} onChange={() => setMake({ ...make, days: d })} className={styles.sr} />
                     {WINDOWS[d].label}
@@ -413,11 +416,11 @@ export default function SocialQueue() {
       <section className={styles.panel}>
         <h2>Automatic daily recaps</h2>
         <p className={styles.dim}>
-          Drawn from 3 AM Pacific for each sport, in the window and look set here. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
+          Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
         </p>
         <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
         {daily && Object.entries(sports).map(([k, label]) => (
-          <DailyRow key={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
+          <DailyRow key={k} sportKey={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
         ))}
         {x.connected
           ? <label className={styles.check}><input type="checkbox" checked={xDaily} onChange={(e) => setXDaily(e.target.checked)} /> Also send daily recaps to X (about ${X_COST.toFixed(2)} each)</label>

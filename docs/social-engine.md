@@ -51,3 +51,10 @@ Untick every sport and press Save, then Skip anything scheduled.
 - **Window:** a recap covers one slate (`days: 1`) or the 7 slates ending on the chosen date (`days: 7`, picks deduped by game and market across the week). Set per sport for the daily recap, or per draft in "Make a recap" / "Rebuild".
 - **Look:** `deck.style = { theme, mascot }`. Themes in Maximus colours live in `src/features/social/calledItStyle.js` (Midnight, Metro blue, Max Heat, Dune, Ice, or any hex; pale themes switch to navy text and `logo-navy.png`). Mascot: 3D, flat (2D) or none. "Apply new look" (`restyle`) redraws the slides from the stored deck without regrading; text and schedule stay.
 - **Send to:** `deck.sendInstagram` (default true) plus `x_enabled`. Unticking Instagram makes an X-only post; it counts as posted only when X takes it. `sendClaimedPost` in `store.js` is used by both Post now and the scheduled job.
+
+## Daily recaps (Dec 2026)
+
+- Window `auto` (daily default): yesterday's slate; when no market clears the bar it tries the last 2, then 3 days. A slate that is not graded yet is never stretched.
+- Background `rotate` (daily default): `rotationTheme(sport, slate)` in `src/features/social/calledItStyle.js`. Each sport starts at its own place in a 5-colour cycle and moves one step a day, so two sports never match on one day, NBA and college hoops always pair a dark and a pale look, and a sport never repeats yesterday's colour. Rotating looks use their paired text colour.
+- Headline: `headlineFor(sport, slate)` rotates "Called it." / "Called it again." / "We called it." / "Called that." / "Called it. Cashed it."; the cover carries a one-line subtitle on the slate (`subtitleFor`).
+- "Where they stand" slide (`teams`, also on X): for the highlighted teams (picked side of each spotlight, both sides of a total, up to 4), record + standing + seed (NBA/NFL) or AP rank (college) from ESPN's team page, and season ATS graded against the closing spread on each completed game's ESPN pickcenter (DraftKings). ATS is left off when under 70% of games have a closing line. Best effort: a failure never blocks the post.
