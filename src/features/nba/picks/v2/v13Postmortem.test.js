@@ -14,7 +14,7 @@ describe('v13 model version', () => {
   it('NBA_MODEL_VERSION bumped to v2.4.x or later', () => {
     // v13 line started at v2.4.0; v15 moved to v2.5.0. Accept anything
     // in the v2.[4-9].x range or higher.
-    expect(NBA_MODEL_VERSION).toMatch(/^nba-picks-v2\.[4-9]\./);
+    expect(NBA_MODEL_VERSION).toMatch(/^nba-picks-v(2\.[4-9]|[3-9])\./);
   });
 });
 

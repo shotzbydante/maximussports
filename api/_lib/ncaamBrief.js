@@ -66,7 +66,7 @@ function pickFact(p) {
     conviction: score(p),
     ...(isNum(price) ? { price: odds(price) } : {}),
     ...(book ? { book } : {}),
-    ...(p.pickRole === 'hero' && p.displayMetrics?.edgeValue ? { expectedValue: p.displayMetrics.edgeValue } : {}),
+    ...(p.pickRole === 'hero' && p.displayMetrics?.hitProbabilityValue ? { winChance: p.displayMetrics.hitProbabilityValue } : {}),
     why: p.why || '',
   };
 }
@@ -241,7 +241,7 @@ export function buildNcaamEngineBrief(data) {
     const c = best.maximusCall;
     take = c.strength === 'recommended pick'
       ? `${c.call}${c.price && c.book ? ` at ${c.price} (${c.book})` : ''} in ${best.away} at ${best.home} is the strongest call left today. ${c.why}`
-      : `No price on the board beats the market by enough to recommend, so the strongest call left is a lean: ${c.call} in ${best.away} at ${best.home}. ${c.why} It is tracked and graded like every lean.`;
+      : `No number on the board is likely enough to win to recommend, so the strongest call left is a lean: ${c.call} in ${best.away} at ${best.home}. ${c.why} It is tracked and graded like every lean.`;
   } else if (counts.toCome > 0) take = 'Lines are still going up for the games left today. Calls appear on the picks page as books post them.';
   else if (finals.some((g) => g.maximusCall)) {
     const graded = finals.filter((g) => g.maximusCall);
@@ -281,7 +281,7 @@ WHAT TO USE
 - ONLY the JSON data. Every team, number, price, book, record and fact must be in it. Do not add players, injuries, coaches, history or storylines from memory. A player may be named only if a headline names him, and only for what that headline says.
 - Every game you write about gets its line: the spread and the total exactly as given. Prices keep their sign (+150, -110).
 - NO ARITHMETIC. Never add, subtract, average, round or compare numbers to make a new one. Every number you write must appear in the data as written.
-- Our calls are only the maximusCall entries. Each has a "strength". A "recommended pick" is a sportsbook price that beats the market: state it with its price and its book. A "lean" is the ratings' side at lower conviction: say it is a lean once, in a few words, then give the call and the reason with confidence. Never call a lean a pick, and never write "no picks" when a lean exists.
+- Our calls are only the maximusCall entries. Each has a "strength". A "recommended pick" is a spread or total that wins more often than not at the number one sportsbook is hanging, by the consensus of every book: state it with its line, price, book and win chance. A "lean" is the ratings' side at lower conviction: say it is a lean once, in a few words, then give the call and the reason with confidence. Never call a lean a pick, and never write "no picks" when a lean exists.
 - The reason for a call is its "why". If a call has no "why", give no reason. Never make one up.
 - When a game has no maximusCall, write about the game. Do not say we have nothing on it.
 - "conviction" is a ranking out of 100, not a probability. Never call it a win chance.

@@ -121,7 +121,7 @@ export default function NcaamScorecard() {
         <>
           <div className={s.stats}>
             <RecordStat label="Last 7 days" record={data.record} />
-            <RecordStat label="Recommended" record={data.byPickRole?.hero} sub="A price that beats the market" />
+            <RecordStat label="Recommended" record={data.byPickRole?.hero} sub="Likeliest numbers on the board" />
             <RecordStat label="Spread" record={data.byMarket?.runline} />
             <RecordStat label="Moneyline" record={data.byMarket?.moneyline} />
             <RecordStat label="Total" record={data.byMarket?.total} />

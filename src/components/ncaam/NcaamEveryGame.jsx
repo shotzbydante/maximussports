@@ -17,8 +17,8 @@ import { NcaamLogo, Matchup, TeamText } from './NcaamTeamTag';
 import { SectionHead, ScoreRing } from '../nfl/home/HomeParts';
 import { fmtOdds, tipShort, teamsOf } from './ncaamFormat';
 import {
-  HELD_BACK, MARKET_NAME, bestPerGame, closestMoneyline, evText, isRecommended, pickedTeam,
-  rankMarket, rankMoneylineValue, score, whyOf,
+  HELD_BACK, MARKET_NAME, bestPerGame, evText, isRecommended, pickedTeam,
+  rankMarket, score, whyOf,
 } from '../../features/ncaam/picks/pickHelpers';
 import { trackFilterChange } from '../../analytics/sportEvents';
 import h from '../nfl/home/home.module.css';
@@ -32,9 +32,9 @@ const TABS = [
 
 const NOTE = {
   overall: 'Our strongest call on each game, whichever market it is in.',
-  runline: 'A side against the spread, ranked by conviction. A recommended side is a book’s price that beats the market; a lean is the side Maximus ratings prefer against the line.',
-  moneyline: 'A moneyline is judged on value alone: it is listed only when a book pays more than the market’s fair price. Ranked by value, not by chance of winning.',
-  total: 'Over or under, ranked by conviction. A lean is Maximus ratings’ projected score against the posted total.',
+  runline: 'A side against the spread, ranked by conviction. A recommended side wins more often than not at the number one book is hanging; a lean is the side Maximus ratings prefer against the line.',
+  moneyline: 'The team most likely to win each game, from every book with the vig removed, likeliest first. Called for the record, never recommended: a better price does not make a team likelier to win.',
+  total: 'Over or under, ranked by conviction. A recommended total wins more often than not at the number one book is hanging; a lean is Maximus ratings’ projected score against the posted total.',
 };
 
 function Row({ pick, rank, showMarket }) {
@@ -43,6 +43,7 @@ function Row({ pick, rank, showMarket }) {
   const recommended = isRecommended(pick);
   const held = HELD_BACK[pick.lowSignalReason];
   const thin = pick.lowSignalReason === 'thin_value';
+  const winner = pick.lowSignalReason === 'winner_only';
   const why = whyOf(pick);
   const price = pick.lock?.price ?? pick.market?.priceAmerican;
   const book = pick.lock?.book || pick.book?.title;
@@ -57,9 +58,10 @@ function Row({ pick, rank, showMarket }) {
         </span>
         <span className={h.chipRow}>
           {showMarket && <span className={h.chip}>{MARKET_NAME[pick.market?.type] || 'Pick'}</span>}
-          {recommended && <span className={`${h.chip} ${h.chipUp}`}>Recommended{pick.displayMetrics?.edgeValue ? ` ${pick.displayMetrics.edgeValue}` : ''}</span>}
+          {recommended && <span className={`${h.chip} ${h.chipUp}`}>Recommended{pick.displayMetrics?.hitProbabilityValue ? `, ${pick.displayMetrics.hitProbabilityValue} to win` : ''}</span>}
           {!recommended && thin && <span className={`${h.chip} ${h.chipUp}`}>Thin value {evText(pick.ev)}</span>}
-          {!recommended && !thin && <span className={h.chip}>Lean</span>}
+          {!recommended && winner && <span className={h.chip}>{pick.displayMetrics?.hitProbabilityValue ? `${pick.displayMetrics.hitProbabilityValue} to win` : 'Most likely winner'}</span>}
+          {!recommended && !thin && !winner && <span className={h.chip}>Lean</span>}
           {!recommended && held && <span className={`${h.chip} ${h.chipWarn}`}>{held}</span>}
         </span>
       </div>
@@ -84,10 +86,11 @@ export default function NcaamEveryGame({ picks, valueFloor }) {
   const lists = useMemo(() => ({
     overall: bestPerGame(picks, valueFloor),
     runline: rankMarket(picks, 'runline'),
-    moneyline: rankMoneylineValue(picks, valueFloor),
+    // Most likely winners (ncaam-picks-v2): ranked by chance to win, not by price.
+    moneyline: (picks || []).filter((p) => p?.market?.type === 'moneyline' && typeof p.modelProb === 'number')
+      .sort((a, b) => b.modelProb - a.modelProb),
     total: rankMarket(picks, 'total'),
   }), [picks, valueFloor]);
-  const closest = useMemo(() => closestMoneyline(picks), [picks]);
 
   const select = useCallback((i, { focus = false } = {}) => {
     const el = scroller.current;
@@ -145,7 +148,7 @@ export default function NcaamEveryGame({ picks, valueFloor }) {
       <SectionHead title="Every game" />
       <p className={h.sectionNote}>
         A call on every featured game still to tip off: games with a ranked team or a team we cover. Ranked from
-        our strongest to our weakest. Recommended picks are a price that beats the market. Everything else is a
+        our strongest to our weakest. Recommended picks are numbers that win more often than not. Everything else is a
         lean: saved and graded, not a recommended bet.
       </p>
 
@@ -184,12 +187,8 @@ export default function NcaamEveryGame({ picks, valueFloor }) {
               <p className={h.evNote}>{NOTE[t.key]}</p>
               {rows.length === 0 ? (
                 <div className={h.empty}>
-                  <b>{t.key === 'moneyline' ? 'No moneyline has value right now' : 'Nothing posted in this market yet'}</b>
-                  {t.key === 'moneyline'
-                    ? (closest
-                      ? `The closest is ${closest.selection?.label}${closest.book?.title ? ` at ${closest.book.title}` : ''}, at ${evText(closest.ev)} against the fair price.`
-                      : 'No book is paying more than the market’s fair price on either side of any featured game.')
-                    : 'Calls appear here as books post lines for the games.'}
+                  <b>Nothing posted in this market yet</b>
+                  Calls appear here as books post lines for the games.
                 </div>
               ) : (
                 <ol className={`${h.card} ${h.cardFlush} ${h.evList}`}>

@@ -36,20 +36,21 @@ export default function NbaPicks() {
         <SectionHead title="How picks are made" />
         <div className={h.card}>
           <p className={h.prose}>
-            Every game gets three calls: a side against the spread, a side to win, and over or under. Lines are
-            the consensus across sportsbooks. A total is projected from each team’s scoring in its most recent
-            games and compared with the posted number. A side is called from the gap between two prices on the
-            same game: what the moneyline says the margin should be, against the spread.
+            Picks are ranked by how likely they are to win. Every game still gets three calls: a side against the
+            spread, the team most likely to win, and over or under. Lines are the consensus across sportsbooks.
           </p>
           <p className={h.prose}>
-            Each call gets a conviction score out of 100. It is a ranking of how strongly the numbers point one
-            way, not a probability of winning. The calls that score highest are Maximus’s picks. Everything else
-            is a lean: saved and graded so the record is complete, but not a pick.
+            We replayed 23,611 NBA games since 2008 against their closing lines, feeding the model only what it
+            would have known that morning. The closing spread and total were right about half the time either way,
+            and neither season scoring margins nor recent scoring beat them. One spot did, in every era: the road
+            team when the home team played the night before and the road team did not, 991-869 against the spread.
+            That is what a recommended pick is today, with its win chance shrunk toward 50% so a sample cannot claim
+            more than it has earned. Expect zero to two on most nights.
           </p>
           <p className={h.prose}>
-            What the model does not have yet: an injury report, rest and travel, and book-by-book prices. A star
-            sitting out moves an NBA line more than anything the model sees, so check the lineup before tip-off.
-            Every pick is saved as published and graded against the final score.
+            Everything else is a lean or a most-likely-winner call: saved and graded so the record is complete, but
+            not a pick, and scored under 50. The model has no injury report yet. A star sitting out moves an NBA line
+            more than anything it sees, so check the lineup before tip-off.
           </p>
         </div>
       </section>

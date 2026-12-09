@@ -1,15 +1,23 @@
 /**
  * NCAAM picks engine. Pure: games in, board out.
  *
- * Built on the same idea as the NFL engine (docs/nfl-picks-engine-v2.md).
+ * Picks are chosen and ranked by how likely they are to win (outcome.js),
+ * as the NFL engine has been since nfl-picks-v3.0.0.
  *
- *   Recommended pick   one sportsbook's posted line and price beat the
- *                      market's own fair number, taken across every book
- *                      that has the game, by a fixed margin of expected
- *                      value. Named with its price and its book.
- *   Lean               the side or total Maximus ratings prefer against the
- *                      market line. Tracked and graded, scored 25 to 49 so
- *                      it can never outrank a recommended pick.
+ *   Recommended pick   a spread or total whose chance of winning at the
+ *                      number on offer clears a fixed bar. The chance comes
+ *                      from the consensus of every book (de-vigged), so a
+ *                      book that hangs a better number than the market is
+ *                      a likelier winner. Named with its line, price and
+ *                      book. Ranked by that chance, best first.
+ *   Lean               the side Maximus ratings favour (flatness undone,
+ *                      outcome.js) or the total they favour. Tracked and
+ *                      graded, scored 25 to 49 so it never outranks a
+ *                      recommended pick.
+ *   Most likely winner a moneyline call on featured games: the team the
+ *                      market makes likelier to win. Tracked, never
+ *                      recommended: a better moneyline price does not make
+ *                      a team likelier to win.
  *
  * College basketball has up to 150 games on a Saturday. Recommended picks
  * are looked for on every game with enough books. Leans are written for
@@ -21,11 +29,13 @@
 import { buildConsensus, priceOffers, bestOffer, priceAtLine, MARKET_PARAMS } from './market.js';
 import { impliedProb, probToAmerican } from './distribution.js';
 import { projectGame } from './ratings.js';
+import { ratingsSideOutcome, winChance, recordText, CALIBRATION } from './outcome.js';
 
-export const NCAAM_MODEL_VERSION = 'ncaam-picks-v1.0.0';
+// 2.0.0: recommended and ranked by win chance at the number on offer; no moneyline recommendations.
+export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.0.0';
 
 export const NCAAM_DEFAULT_CONFIG = Object.freeze({
-  version: 'ncaam-picks-v1-2026-11-30a',
+  version: 'ncaam-picks-v2-2026-12-09a',
   sport: 'ncaam',
   /**
    * Minimum expected value per unit staked for each tier. Higher than the
@@ -33,6 +43,15 @@ export const NCAAM_DEFAULT_CONFIG = Object.freeze({
    * books is more often a slow book than a mistake.
    */
   evThresholds: Object.freeze({ tier1: 0.05, tier2: 0.035, tier3: 0.025, thin: 0.005 }),
+  /**
+   * Win chance (pushes aside) a spread or total needs at the number on offer.
+   * At -110 these sit where the old expected-value bars did (55.0, 54.2,
+   * 53.7%). Calibration so far: picks the market put at 53.7% on average
+   * won 57.1% (Nov 30 to Dec 7, 2026, 224 graded).
+   */
+  probThresholds: Object.freeze({ tier1: 0.555, tier2: 0.545, tier3: 0.535 }),
+  /** A recommended ticket's price can be no worse than this, so a better number is not bought with a worse price. */
+  maxJuice: -125,
   maxPerTier: Object.freeze({ tier1: 3, tier2: 4, tier3: 5 }),
   /** One side bet and one total at most. */
   maxPerGame: 2,
@@ -61,6 +80,8 @@ export const HOLD_REASONS = Object.freeze({
   thin_value: 'The price beats the market’s fair price, but by less than the edge needed to recommend a bet. Tracked, not recommended.',
   thin_market: 'Too few books have posted this game to form a consensus. Tracked, not recommended.',
   data_gap: 'Maximus ratings disagree with the market by more than they should. Something is missing from the ratings, usually a player. Tracked, not recommended.',
+  juice: 'The number is better than the market, but the price is steeper than the engine takes. Tracked, not recommended.',
+  winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
 });
 
@@ -74,6 +95,7 @@ const HOLD_SHORT = Object.freeze({
   thin_market: 'Tracked, few books',
   data_gap: 'Tracked, ratings out of line',
   early_ratings: 'Tracked, too few games',
+  juice: 'Tracked, steep price',
 });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
@@ -85,7 +107,6 @@ export const fmtOdds = (v) => (!isNum(v) ? '' : v > 0 ? `+${v}` : `${v}`);
 const pct1 = (v) => (isNum(v) ? `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%` : null);
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const count = (n) => (n >= 0 && n <= 12 ? WORDS[n] : String(n));
-const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 function todayET(now = new Date()) {
   try {
@@ -113,13 +134,13 @@ const MAX_CONVICTION = 0.89;
 export function convictionFromEv(ev) {
   return Math.min(MAX_CONVICTION, clamp01(0.42 + 8 * ev));
 }
-/** A lean scores 25 to 49 by how far the ratings sit from the market line. */
-export function leanScore(gap) {
-  return Math.min(0.49, 0.25 + 0.04 * Math.abs(isNum(gap) ? gap : 0));
+/** Conviction for a recommended pick from its win chance: 53.5% is 63, 55.5% is 75, capped at 89. */
+export function convictionFromProb(p) {
+  return Math.min(MAX_CONVICTION, clamp01(0.42 + 6 * ((isNum(p) ? p : 0.5) - 0.5)));
 }
-function valueLeanScore(ev, bar) {
-  if (!isNum(ev) || ev <= 0 || !isNum(bar) || bar <= 0) return 0.25;
-  return Math.min(0.49, 0.25 + 0.24 * (ev / bar));
+/** A lean scores 25 to 49 by how far the ratings sit from the market line and any win chance above 50%. */
+export function leanScore(gap, prob = 0.5) {
+  return Math.min(0.49, 0.25 + 0.02 * Math.abs(isNum(gap) ? gap : 0) + 2 * Math.max(0, (isNum(prob) ? prob : 0.5) - 0.5));
 }
 function convictionLabel(total) {
   if (total >= 0.8) return 'Strong';
@@ -127,15 +148,16 @@ function convictionLabel(total) {
   if (total >= 0.5) return 'Pick';
   return 'Lean';
 }
-function tierForEv(ev, t) {
-  if (!isNum(ev)) return null;
-  if (ev >= t.tier1) return 'tier1';
-  if (ev >= t.tier2) return 'tier2';
-  if (ev >= t.tier3) return 'tier3';
+function tierForProb(p, t) {
+  if (!isNum(p)) return null;
+  if (p >= t.tier1) return 'tier1';
+  if (p >= t.tier2) return 'tier2';
+  if (p >= t.tier3) return 'tier3';
   return null;
 }
+const pct = (p, d = 1) => (isNum(p) ? `${(p * 100).toFixed(d)}%` : '');
 
-function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap }) {
+function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null }) {
   const away = teamShape(game.teams.away);
   const home = teamShape(game.teams.home);
   const team = side === 'away' ? away : side === 'home' ? home : null;
@@ -145,7 +167,7 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       ? `${team.name} ${fmtLine(line)}`
       : `${team.name} ${fmtOdds(price)}`.trim();
   const isHero = role === 'hero';
-  const winShare = probs && probs.win + probs.lose > 0 ? probs.win / (probs.win + probs.lose) : null;
+  const winShare = isNum(prob) ? prob : probs && probs.win + probs.lose > 0 ? probs.win / (probs.win + probs.lose) : null;
   const priceLabel = isNum(price) ? `${fmtOdds(price)}${book?.title ? ` at ${book.title}` : ''}` : null;
   return {
     id: `ncaam-${game.gameId}-${kind}-${side}`,
@@ -165,7 +187,7 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       neutralSite: !!game.venue?.neutralSite,
       network: game.broadcast?.network || null,
     },
-    betScore: { total: round3(score), components: { ev: round3(ev), gap: r1(gap), books: consensus?.books ?? 0 }, weights: null },
+    betScore: { total: round3(score), components: { winChance: round3(winShare), ev: round3(ev), gap: r1(gap), books: consensus?.books ?? 0 }, weights: null },
     why,
     whyShort: whyShort || why,
     // Stored with the pick, so a graded row can be shown by name without the team's page.
@@ -177,10 +199,17 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       },
     },
     displayMetrics: {
-      edgeLabel: 'Expected value',
+      edgeLabel: 'Expected value at this price',
       edgeValue: pct1(ev),
+      hitProbabilityLabel: 'Win chance',
+      hitProbabilityValue: isNum(winShare) ? pct(winShare) : null,
+      hitProbabilityDescription: kind === 'moneyline'
+        ? 'Chance this team wins the game, from every book with the vig removed.'
+        : modelSource === 'ratings'
+          ? `How often the ratings' side has covered in games like this (${CALIBRATION.games.toLocaleString('en-US')} games, ${CALIBRATION.seasons}), shrunk toward 50%.`
+          : 'Chance this ticket wins at this number, from the consensus of every book with the vig removed. Pushes set aside.',
       signalQualityDescription: isHero
-        ? 'The book and price this pick is graded at. Expected value assumes you get this number or better.'
+        ? 'The book, line and price this pick is graded at. The win chance holds at this number or better.'
         : (HOLD_REASONS[reason] || HOLD_REASONS.no_price_edge),
     },
     ev: round3(ev),
@@ -192,6 +221,7 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
     impliedProb: round3(impliedProb(price)),
     rawEdge: round3(ev),
     edgePoints: r1(gap),
+    outcome: outcome || (isNum(winShare) ? { prob: round3(winShare), gap: r1(gap), driver: modelSource } : null),
     isLowConviction: !isHero,
     lowSignalReason: isHero ? null : (reason || 'no_price_edge'),
     modelSource,
@@ -209,29 +239,20 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
   };
 }
 
-/** "DraftKings has Duke -6.5 at -105. Nine books make the fair price -118." */
-function heroWhy({ kind, offer, label, consensus, sideLine, team }) {
-  const books = consensus.counts?.[kind === 'runline' ? 'spread' : kind === 'total' ? 'total' : 'moneyline'] ?? consensus.books;
-  const fairPrice = fmtOdds(probToAmerican(offer.probs.win / (offer.probs.win + offer.probs.lose)));
-  const n = cap(count(books));
-  if (kind === 'moneyline') {
-    return {
-      why: `${offer.title} pays ${fmtOdds(offer.price)} on ${team}. ${n} books make the fair price ${fairPrice}.`,
-      whyShort: `${fmtOdds(offer.price)} beats a fair ${fairPrice}`,
-    };
-  }
+/** "DraftKings has Duke -6.5; the market across nine books is at -7.5. At this number it wins 55.8% of the time." */
+function heroWhy({ kind, offer, label, consensus, sideLine, prob }) {
+  const books = consensus.counts?.[kind === 'runline' ? 'spread' : 'total'] ?? consensus.books;
   const market = kind === 'total' ? consensus.total : sideLine;
-  const off = isNum(market) && offer.line !== market;
-  if (off) {
+  if (isNum(market) && offer.line !== market) {
     const marketText = kind === 'total' ? `${market}` : fmtLine(market);
     return {
-      why: `${offer.title} has ${label} at ${fmtOdds(offer.price)}; the market across ${count(books)} books is at ${marketText}.`,
-      whyShort: `${offer.title} is off the market number`,
+      why: `${offer.title} has ${label} at ${fmtOdds(offer.price)}; the market across ${count(books)} books is at ${marketText}. At this number it wins ${pct(prob)} of the time, by the consensus of every book.`,
+      whyShort: `${pct(prob, 0)} to win at ${offer.title}’s number`,
     };
   }
   return {
-    why: `${offer.title} has ${label} at ${fmtOdds(offer.price)}. ${n} books make the fair price ${fairPrice}.`,
-    whyShort: `${fmtOdds(offer.price)} beats a fair ${fairPrice}`,
+    why: `${label} at ${fmtOdds(offer.price)} (${offer.title}) wins ${pct(prob)} of the time by the consensus of ${count(books)} books.`,
+    whyShort: `${pct(prob, 0)} to win`,
   };
 }
 
@@ -243,7 +264,7 @@ export function buildNcaamPicks({
   now = new Date(),
 } = {}) {
   const cfg = { ...NCAAM_DEFAULT_CONFIG, ...(config || {}) };
-  const thresholds = { ...NCAAM_DEFAULT_CONFIG.evThresholds, ...(cfg.evThresholds || {}) };
+  const probBars = { ...NCAAM_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
   const guards = { ...NCAAM_DEFAULT_CONFIG.guards, ...(cfg.guards || {}) };
   const nowMs = now.getTime();
   const meta = { totalCandidates: 0, qualifiedGames: 0, skippedGames: 0, picksPublished: 0, flags: [], heldByReason: {}, booksSeen: [] };
@@ -284,58 +305,67 @@ export function buildNcaamPicks({
     const teamOf = (side) => (side === 'home' ? home : away);
     const sideLine = (side) => (isNum(consensus.spreadHome) ? (side === 'home' ? consensus.spreadHome : -consensus.spreadHome) : null);
 
-    // ── Value: the best clean offer on each side of each market ──
+    // ── Recommended: the likeliest winning spread and total at a number on offer ──
+    // Ranked by win chance at the book's number, from the consensus of every
+    // book. A moneyline is never recommended: a better price on the same team
+    // does not make it likelier to win (12-13 as recommended picks, v1).
+    const okPrice = (o) => isNum(o?.price) && o.price >= cfg.maxJuice;
     const gameHeroes = [];
-    for (const kind of ['runline', 'moneyline', 'total']) {
+    for (const kind of ['runline', 'total']) {
       for (const side of Object.keys(offers[kind])) {
         const list = offers[kind][side];
-        const top = list[0];
-        const clean = bestOffer(list);
-        // The best clean number, or, when only a flagged one clears the bar, that one held back.
-        let offer = clean && tierForEv(clean.ev, thresholds) ? clean : null;
+        const byChance = (x, y) => (winChance(y.probs) - winChance(x.probs)) || (y.ev - x.ev);
+        const clean = list.filter((o) => !o.flags.stale && !o.flags.implausible && okPrice(o)).sort(byChance)[0] || null;
+        let offer = clean && tierForProb(winChance(clean.probs), probBars) ? clean : null;
         let reason = null;
         if (!offer) {
-          if (!top || !(top.flags.stale || top.flags.implausible) || !tierForEv(top.ev, thresholds)) continue;
+          // The likeliest number overall, when it clears the bar but cannot be taken: held back, with the reason.
+          const top = [...list].sort(byChance)[0];
+          if (!top || !tierForProb(winChance(top.probs), probBars)) continue;
           offer = top;
-          reason = top.flags.stale ? 'stale_price' : 'price_outlier';
+          reason = top.flags.stale ? 'stale_price' : top.flags.implausible ? 'price_outlier' : 'juice';
         }
-        const tier = tierForEv(offer.ev, thresholds);
+        const prob = winChance(offer.probs);
+        const tier = tierForProb(prob, probBars);
         if (reason) { /* held below */ }
         else if (!(hoursOut <= cfg.lockWindowHours)) reason = 'outside_window';
-        else if (kind === 'moneyline' && (offer.price < guards.mlMaxFavorite || offer.price > guards.mlMaxUnderdog)) reason = 'price_guard';
         else if (kind === 'runline' && Math.abs(offer.line) > guards.maxSpread) reason = 'big_spread';
         const team = kind === 'total' ? null : teamOf(side);
-        const label = kind === 'total' ? `${side === 'over' ? 'Over' : 'Under'} ${offer.line}`
-          : kind === 'runline' ? `${team.name} ${fmtLine(offer.line)}` : `${team.name} ${fmtOdds(offer.price)}`;
-        const words = heroWhy({ kind, offer, label, consensus, sideLine: sideLine(side), team: team?.name });
+        const label = kind === 'total' ? `${side === 'over' ? 'Over' : 'Under'} ${offer.line}` : `${team.name} ${fmtLine(offer.line)}`;
+        const words = heroWhy({ kind, offer, label, consensus, sideLine: sideLine(side), prob });
         const book = { key: offer.book, title: offer.title, updated: offer.updated };
         if (reason) {
           hold(reason);
           if (!wantLeans) continue;
-          // Shown on a featured game so the reader sees why a good-looking number is not a pick.
+          // Shown on a featured game so the reader sees why a likely-looking number is not a pick.
           const held = makePick({
-            game, kind, side, line: kind === 'moneyline' ? null : offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev,
-            role: 'tracking', reason, score: valueLeanScore(offer.ev, thresholds.tier3),
+            game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
+            role: 'tracking', reason, score: leanScore(0, prob),
             why: `${words.why} ${HOLD_REASONS[reason].replace(' Tracked, not recommended.', '')}`,
-            whyShort: HOLD_SHORT[reason], modelSource: 'price', projection, consensus,
+            whyShort: HOLD_SHORT[reason], modelSource: 'market', projection, consensus,
           });
-          if (!picks[kind] || (picks[kind].ev ?? 0) < held.ev) picks[kind] = held;
+          if (!picks[kind] || (picks[kind].modelProb ?? 0) < held.modelProb) picks[kind] = held;
           continue;
         }
+        const ro = kind === 'runline' && projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome) : null;
         gameHeroes.push(makePick({
-          game, kind, side, line: kind === 'moneyline' ? null : offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev,
-          tier, role: 'hero', score: convictionFromEv(offer.ev), ...words,
+          game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
+          tier, role: 'hero', score: convictionFromProb(prob), ...words,
           bullets: [
-            `Expected value ${pct1(offer.ev)} at this price, against the consensus of ${consensus.books} books.`,
-            projection ? `Maximus ratings: ${projection.margin >= 0 ? home.name : away.name} by ${Math.abs(projection.margin)}, total ${projection.total}. Context only: the pick is the price.` : null,
+            `Win chance ${pct(prob)} at ${fmtLine(kind === 'total' ? null : offer.line) || offer.line}, from the consensus of ${consensus.books} books with the vig removed.`,
+            ro && ro.side === side && ro.strong
+              ? `Maximus ratings agree: they make this side ${Math.abs(ro.gap)} points better than the line once their flatness is undone (${recordText(ro.record)} in games like this).`
+              : projection && kind === 'runline' ? `Maximus ratings: ${projection.margin >= 0 ? home.name : away.name} by ${Math.abs(projection.margin)}. Context only.` : null,
+            projection && kind === 'total' ? `Maximus ratings project ${projection.total} points. Context only.` : null,
           ].filter(Boolean),
-          modelSource: 'price', projection, consensus,
+          modelSource: 'market', projection, consensus,
         }));
       }
     }
-    // One side bet per game: the spread and the moneyline are the same opinion.
-    const sides = gameHeroes.filter((p) => p.market.type !== 'total').sort((a, b) => b.ev - a.ev);
-    const totals = gameHeroes.filter((p) => p.market.type === 'total').sort((a, b) => b.ev - a.ev);
+    // One side bet per game: both spread sides cannot be likelier than the market at once, but keep the likelier one.
+    const byProb = (a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0);
+    const sides = gameHeroes.filter((p) => p.market.type === 'runline').sort(byProb);
+    const totals = gameHeroes.filter((p) => p.market.type === 'total').sort(byProb);
     const sideHero = sides[0] || null;
     for (const p of [sideHero, totals[0]].filter(Boolean)) { heroCandidates.push(p); picks[p.market.type] = p; }
 
@@ -347,9 +377,12 @@ export function buildNcaamPicks({
       if (!sideHero && !picks.runline && isNum(consensus.spreadHome)) {
         const marketMargin = -consensus.spreadHome;
         const gap = projection ? r1(projection.margin - marketMargin) : null;
+        // The side comes from the ratings with their flatness undone (outcome.js):
+        // the raw ratings take the underdog in most games, and those leans went 37-44.
+        const ro = projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome) : null;
         // No ratings yet: no opinion, so no lean on the side.
-        if (gap != null && gap !== 0) {
-          const side = gap > 0 ? 'home' : 'away';
+        if (gap != null && ro) {
+          const side = ro.side;
           const line = sideLine(side);
           const offer = priceAtLine(offers.runline[side], line);
           let reason = thin ? 'thin_market' : Math.abs(gap) >= guards.ratingsDataGap ? 'data_gap' : null;
@@ -361,9 +394,13 @@ export function buildNcaamPicks({
             game, kind: 'runline', side, line, price: offer?.price ?? null,
             book: offer ? { key: offer.book, title: offer.title, updated: offer.updated } : null,
             probs: offer?.probs ?? null, ev: offer?.ev ?? null, role: 'tracking', reason: reason || 'no_price_edge',
-            score: reason ? 0.25 : leanScore(gap), why: reason === 'data_gap' ? `${why} A gap that wide usually means the ratings are missing a player.` : why,
+            prob: ro.prob, outcome: { prob: ro.prob, gap: ro.gap, record: ro.record, driver: 'ratings', strong: ro.strong },
+            score: reason ? 0.25 : leanScore(ro.gap, ro.prob),
+            why: reason === 'data_gap' ? `${why} A gap that wide usually means the ratings are missing a player.`
+              : ro.strong ? `${why} With the ratings' flatness undone that is ${Math.abs(ro.gap)} points off the line; sides like this have covered ${recordText(ro.record)}.`
+                : `${why} Close to the line: sides like this cover about half the time.`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings: ${fav} by ${by}`,
-            modelSource: 'ratings', projection, consensus, gap,
+            modelSource: 'ratings', projection, consensus, gap: ro.gap,
           });
         }
       }
@@ -377,30 +414,29 @@ export function buildNcaamPicks({
             game, kind: 'total', side, line: consensus.total, price: offer?.price ?? null,
             book: offer ? { key: offer.book, title: offer.title, updated: offer.updated } : null,
             probs: offer?.probs ?? null, ev: offer?.ev ?? null, role: 'tracking', reason: reason || 'no_price_edge',
-            score: reason ? 0.25 : leanScore(gap * 0.75),
+            // Ratings totals are untested against closing totals: a coin flip until they are.
+            prob: 0.5, score: reason ? 0.25 : leanScore(gap * 0.5, 0.5),
             why: `Maximus ratings project ${projection.total} points (${away.name} ${projection.awayPoints}, ${home.name} ${projection.homePoints}); the total is ${consensus.total}.`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings project ${projection.total}`,
             modelSource: 'ratings', projection, consensus, gap,
           });
         }
       }
-      // A moneyline is judged on value alone: listed only when a price beats fair.
-      if (!sideHero && !picks.moneyline && isNum(consensus.fairHomeWin)) {
-        const best = ['home', 'away'].map((side) => ({ side, offer: bestOffer(offers.moneyline[side]) }))
-          .filter((x) => x.offer).sort((a, b) => b.offer.ev - a.offer.ev)[0];
-        if (best && best.offer.ev >= thresholds.thin) {
-          const { side, offer } = best;
-          const extreme = offer.price < guards.mlMaxFavorite || offer.price > guards.mlMaxUnderdog;
-          const reason = extreme ? 'price_guard' : 'thin_value';
-          const fairPrice = fmtOdds(probToAmerican(offer.probs.win));
-          picks.moneyline = makePick({
-            game, kind: 'moneyline', side, line: null, price: offer.price,
-            book: { key: offer.book, title: offer.title, updated: offer.updated }, probs: offer.probs, ev: offer.ev,
-            role: 'tracking', reason, score: valueLeanScore(offer.ev, thresholds.tier3),
-            why: `${offer.title} pays ${fmtOdds(offer.price)} on ${teamOf(side).name}; the market’s fair price is ${fairPrice}.`,
-            whyShort: HOLD_SHORT[reason], modelSource: 'price', projection, consensus,
-          });
-        }
+      // The moneyline is the most likely winner, for the record. Never recommended.
+      if (!picks.moneyline && isNum(consensus.fairHomeWin)) {
+        const side = consensus.fairHomeWin >= 0.5 ? 'home' : 'away';
+        const prob = round3(side === 'home' ? consensus.fairHomeWin : 1 - consensus.fairHomeWin);
+        const offer = bestOffer(offers.moneyline[side]);
+        const extreme = offer && (offer.price < guards.mlMaxFavorite || offer.price > guards.mlMaxUnderdog);
+        const name = teamOf(side).name;
+        picks.moneyline = makePick({
+          game, kind: 'moneyline', side, line: null, price: offer?.price ?? null,
+          book: offer ? { key: offer.book, title: offer.title, updated: offer.updated } : null,
+          probs: { win: prob, push: 0, lose: 1 - prob }, ev: offer?.ev ?? null, prob,
+          role: 'tracking', reason: extreme ? 'price_guard' : 'winner_only', score: leanScore(0, Math.min(0.6, prob)),
+          why: `Most likely winner: ${name}, ${pct(prob, 0)} to win by the consensus of ${count(consensus.counts?.moneyline ?? consensus.books)} books. Called for the record; our picks are spreads and totals.`,
+          whyShort: `${name} to win, ${pct(prob, 0)}`, modelSource: 'market', projection, consensus,
+        });
       }
       if (noRatings) hold('early_ratings');
       for (const p of Object.values(picks)) if (p && p.pickRole !== 'hero') all.push(p);
@@ -440,7 +476,7 @@ export function buildNcaamPicks({
   const caps = { ...NCAAM_DEFAULT_CONFIG.maxPerTier, ...(cfg.maxPerTier || {}) };
   const tiers = { tier1: [], tier2: [], tier3: [] };
   const demoted = [];
-  for (const p of [...heroCandidates].sort((a, b) => (b.ev ?? 0) - (a.ev ?? 0))) {
+  for (const p of [...heroCandidates].sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0) || (b.ev ?? 0) - (a.ev ?? 0))) {
     if (tiers[p.tier].length < caps[p.tier]) { tiers[p.tier].push(p); continue; }
     p.pickRole = 'tracking'; p.rationale.pickRole = 'tracking'; p.tier = 'tracking';
     p.isLowConviction = true; p.lowSignalReason = 'no_price_edge';
@@ -473,7 +509,7 @@ export function buildNcaamPicks({
       games: upcoming.length,
       featuredGames: leanGames.size,
       ratings: ratings ? { teams: ratings.teamCount, games: ratings.games, average: ratings.average, homeCourt: ratings.homeCourt } : null,
-      model: { evThresholds: thresholds, lockWindowHours: cfg.lockWindowHours },
+      model: { probThresholds: probBars, maxJuice: cfg.maxJuice, lockWindowHours: cfg.lockWindowHours },
     },
   };
 }

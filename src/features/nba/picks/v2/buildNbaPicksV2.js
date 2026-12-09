@@ -19,6 +19,9 @@
  *     `game.model.fairTotal` differs from `market.pregameTotal`.
  */
 
+import {
+  spreadOutcome, winnerOutcome, tierForProb, convictionFromProb, leanScore as outcomeLeanScore, recordText as outcomeRecord, CALIBRATION as NBA_OUTCOME_CAL,
+} from './outcome.js';
 import { computeBetScore } from '../../../mlb/picks/v2/betScore.js';
 import { assignTiers } from '../../../mlb/picks/v2/tier.js';
 import { applyDiscipline, NBA_DISCIPLINE_DEFAULTS } from './discipline.js';
@@ -53,7 +56,8 @@ const COVERAGE_MAX_PICKS = 15;
 // labels + descriptions. Fixes the "Confidence: 33%" miscommunication
 // where users read modelConfidence (data/model quality) as hit
 // probability. No selection-logic change.
-export const NBA_MODEL_VERSION = 'nba-picks-v2.7.0';
+// 3.0.0: picks are chosen and ranked by calibrated win chance (v2/outcome.js), not by price gaps or recent scoring.
+export const NBA_MODEL_VERSION = 'nba-picks-v3.0.0';
 
 /**
  * Playoff-aware conservative tuning (2026-04-24).
@@ -145,6 +149,9 @@ export const NBA_DEFAULT_CONFIG = Object.freeze({
    */
   discipline: NBA_DISCIPLINE_DEFAULTS,
 });
+
+/** The v2.7 conviction layer without the v3.0.0 outcome stage. Kept for the tests that pin that layer. */
+export const NBA_LEGACY_CONFIG = Object.freeze({ ...NBA_DEFAULT_CONFIG, outcome: Object.freeze({ enabled: false }) });
 
 function isNum(v) { return v != null && Number.isFinite(v); }
 function round3(v) { return isNum(v) ? Math.round(v * 1000) / 1000 : null; }
@@ -446,6 +453,136 @@ function makePick(matchup, score, info, bs) {
   };
 }
 
+/**
+ * v3.0.0 outcome stage (v2/outcome.js). Every game keeps one call per market,
+ * now chosen and scored by how likely it is to win:
+ *
+ *   spread     the road team when the home team played yesterday and the road
+ *              team did not (991-869 against the close since 2008), a
+ *              recommended pick; otherwise the engine's side as a lean at a
+ *              coin flip, because nothing else it reads has beaten the close.
+ *   total      the engine's side as a lean at a coin flip.
+ *   moneyline  the most likely winner, vig removed. Tracked, never recommended.
+ *
+ * Tiers are fixed win-chance bars (PROB_BARS), ranked by win chance.
+ */
+const MAX_OUTCOME = Object.freeze({ tier1: 2, tier2: 4, tier3: 6 });
+const pctText = (p, d = 1) => `${(p * 100).toFixed(d)}%`;
+
+function finalizeOutcome(p, { prob, tier = null, reason = null, why, whyShort, record = null, driver = null, note = null }) {
+  const hero = !!tier;
+  const total = hero ? convictionFromProb(prob) : outcomeLeanScore(prob, p.market?.type === 'moneyline' ? 0.3 : 0.35);
+  const bullets = [why, note].filter(Boolean);
+  return {
+    ...p,
+    tier,
+    modelProb: round3(prob),
+    betScore: { ...(p.betScore || {}), total: round3(total), components: { ...(p.betScore?.components || {}), winChance: round3(prob) } },
+    conviction: { label: hero ? (total >= 0.8 ? 'Strong' : total >= 0.7 ? 'Solid' : 'Pick') : 'Lean', score: Math.round(total * 100) },
+    confidence: hero ? (tier === 'tier1' ? 'high' : tier === 'tier2' ? 'medium' : 'low') : 'low',
+    confidenceScore: Math.round(total * 100) / 100,
+    isLowConviction: !hero,
+    lowSignalReason: hero ? null : reason,
+    outcome: { prob: round3(prob), record, driver, why: hero || driver === 'market' ? why : null, note: hero || driver === 'market' ? null : note },
+    rationale: { ...(p.rationale || {}), headline: why, bullets, why, whyShort },
+    pick: { ...(p.pick || {}), explanation: why, topSignals: bullets },
+  };
+}
+
+function outcomeStage(candidates, gameInfo, gameContext = {}) {
+  const byGame = new Map();
+  for (const p of candidates) {
+    const k = String(p.gameId);
+    if (!byGame.has(k)) byGame.set(k, []);
+    byGame.get(k).push(p);
+  }
+  const picks = [];
+  const meta = { restSpots: 0, flippedSides: 0, model: 'outcome-v1', bars: null };
+  for (const [gameId, list] of byGame) {
+    const info = gameInfo.get(gameId);
+    const m = info?.matchup?.market || {};
+    const away = info?.matchup?.awayTeam;
+    const home = info?.matchup?.homeTeam;
+    const name = (t) => t?.name || t?.shortName || 'Team';
+    const rest = gameContext?.[gameId]?.rest || null;
+
+    // Spread
+    let sp = list.find(p => p.market?.type === 'runline') || null;
+    const so = spreadOutcome(rest);
+    if (so && info && isNum(m.spread?.awayLine)) {
+      if (!sp || sp.selection?.side !== 'away') {
+        sp = makePick(info.matchup, info.score, {
+          marketType: 'spread', side: 'away', lineValue: m.spread.awayLine, priceAmerican: null,
+          modelSource: 'rest_spot_v1',
+        }, { total: 0.5, components: {} });
+        meta.flippedSides += 1;
+      }
+      meta.restSpots += 1;
+      const line = m.spread.awayLine;
+      const lineText = line > 0 ? `+${line}` : line < 0 ? `${line}` : 'at pick’em';
+      picks.push(finalizeOutcome({ ...sp, modelSource: 'rest_spot_v1' }, {
+        prob: so.prob, tier: tierForProb(so.prob), record: so.record, driver: 'rest',
+        why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2008, road teams in that spot have covered ${outcomeRecord(so.record)}. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
+        whyShort: `Rested road team, ${pctText(so.prob, 0)} to cover`,
+      }));
+    } else if (sp) {
+      picks.push(finalizeOutcome(sp, {
+        prob: 0.5, reason: 'no_strong_signal', driver: 'ratings',
+        why: sp.rationale?.headline || `${sp.selection?.label}.`,
+        whyShort: 'Lean, coin flip',
+        note: `A lean, not a pick: across ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games since 2008, season scoring margins have not beaten the closing spread at any gap size.`,
+      }));
+    }
+
+    // Total
+    const tot = list.find(p => p.market?.type === 'total');
+    if (tot) {
+      picks.push(finalizeOutcome(tot, {
+        prob: 0.5, reason: 'no_strong_signal', driver: 'recent_scoring',
+        why: tot.rationale?.headline || `${tot.selection?.label}.`,
+        whyShort: 'Lean, coin flip',
+        note: 'A lean, not a pick: since 2008, recent scoring has not beaten the closing total, so this is close to a coin flip.',
+      }));
+    }
+
+    // Moneyline: the most likely winner
+    let ml = list.find(p => p.market?.type === 'moneyline') || null;
+    const nv = noVigImplied({ awayMl: m.moneyline?.away, homeMl: m.moneyline?.home });
+    const wo = nv?.source === 'two_sided' ? winnerOutcome(nv.home) : null;
+    if (wo && info) {
+      if (!ml || ml.selection?.side !== wo.side) {
+        ml = makePick(info.matchup, info.score, {
+          marketType: 'moneyline', side: wo.side,
+          priceAmerican: wo.side === 'home' ? m.moneyline.home : m.moneyline.away,
+          modelProb: wo.prob, impliedProb: moneylineToImplied(wo.side === 'home' ? m.moneyline.home : m.moneyline.away),
+          modelSource: 'no_vig_market',
+        }, { total: 0.3, components: {} });
+      }
+      const team = wo.side === 'home' ? home : away;
+      picks.push(finalizeOutcome({ ...ml, modelSource: 'no_vig_market' }, {
+        prob: wo.prob, reason: 'winner_only', driver: 'market',
+        why: `Most likely winner: ${name(team)}, ${pctText(wo.prob, 0)} to win with the vig removed. Called for the record; our picks are spreads and totals.`,
+        whyShort: `${name(team)} to win, ${pctText(wo.prob, 0)}`,
+      }));
+    } else if (ml) {
+      picks.push(finalizeOutcome(ml, { prob: isNum(ml.modelProb) ? ml.modelProb : 0.5, reason: 'winner_only', driver: 'market', why: ml.rationale?.headline || '', whyShort: 'Tracked' }));
+    }
+  }
+
+  // Tiers: fixed bars, capped, best win chance first.
+  const tiers = { tier1: [], tier2: [], tier3: [] };
+  const ranked = picks.filter(p => p.tier).sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0));
+  for (const p of ranked) {
+    if (tiers[p.tier].length < MAX_OUTCOME[p.tier]) tiers[p.tier].push(p);
+    else { p.tier = null; p.isLowConviction = true; p.lowSignalReason = 'tier_full'; }
+  }
+  return {
+    picks,
+    assigned: { ...tiers, published: [...tiers.tier1, ...tiers.tier2, ...tiers.tier3] },
+    meta,
+  };
+}
+
 export function buildNbaPicksV2({
   games = [],
   config = NBA_DEFAULT_CONFIG,
@@ -491,6 +628,7 @@ export function buildNbaPicksV2({
   if (candidates.length < 3) meta.flags.push('low_slate');
 
   const allPickCandidates = [];
+  const gameInfo = new Map();
 
   // Per-pick discipline context resolved per game from gameContext + the
   // engine-level `injuryDataAvailable` flag. The audit (2026-05-02) showed
@@ -530,6 +668,7 @@ export function buildNbaPicksV2({
     meta.qualifiedGames += 1;
 
     const m = matchup.market;
+    gameInfo.set(String(matchup.gameId), { matchup, score });
     const implAway = moneylineToImplied(m.moneyline?.away);
     const implHome = moneylineToImplied(m.moneyline?.home);
     const _nv = noVigImplied({ awayMl: m.moneyline?.away, homeMl: m.moneyline?.home });
@@ -885,12 +1024,17 @@ export function buildNbaPicksV2({
   if (invalid.length > 0) {
     console.warn(`[buildNbaPicksV2] dropped ${invalid.length} invalid-score candidate(s)`);
   }
-  const clean = allPickCandidates.filter(p => Number.isFinite(p?.betScore?.total) && p.betScore.total > 0);
+  const legacyClean = allPickCandidates.filter(p => Number.isFinite(p?.betScore?.total) && p.betScore.total > 0);
 
-  const assigned = assignTiers(clean, config);
+  // v3.0.0: every call gets a calibrated win chance and is tiered on it.
+  // `config.outcome.enabled === false` keeps the v2.7 conviction layer (tests only).
+  const staged = config?.outcome?.enabled === false ? null : outcomeStage(legacyClean, gameInfo, gameContext);
+  const clean = staged ? staged.picks : legacyClean;
+  const assigned = staged ? staged.assigned : assignTiers(clean, config);
+  if (staged) meta.outcome = staged.meta;
   meta.picksPublished = assigned.published.length;
   meta.invalidBetScoreDropped = invalid.length;
-  const topPick = assigned.tier1[0] || assigned.tier2[0] || null;
+  const topPick = assigned.tier1[0] || assigned.tier2[0] || (staged ? assigned.tier3[0] : null) || null;
 
   const publishedIds = new Set(assigned.published.map(p => p.id));
   // Config-driven coverage floor + cap so NBA can narrow the pool vs MLB.
@@ -961,8 +1105,8 @@ export function buildNbaPicksV2({
 
   const HOLD_TIER3_TOTALS = config?.hero?.tier3Totals !== true;
   let heldTier3Totals = 0;
-  const heroIds = new Set();
-  for (const p of assigned.published) {
+  const heroIds = new Set(staged ? assigned.published.map(p => p.id) : []);
+  for (const p of (staged ? [] : assigned.published)) {
     const score = p.betScore?.total ?? 0;
     if (score < HERO_FLOOR) continue;
     // v2.7.0: a tier 3 total is a lean. Through Nov 30, 2026 tier 3 totals
@@ -1009,7 +1153,7 @@ export function buildNbaPicksV2({
   const xmHeroCandidates = [...heroIds]
     .map(id => assigned.published.find(p => p.id === id))
     .filter(p => p && isCrossMarketOnly(p) && (p.market?.type === 'moneyline' || p.market?.type === 'runline'));
-  if (xmHeroCandidates.length >= 2 && xmHeroCandidates.every(isUnderdogPick)) {
+  if (!staged && xmHeroCandidates.length >= 2 && xmHeroCandidates.every(isUnderdogPick)) {
     for (const p of xmHeroCandidates) heroIds.delete(p.id);
     meta.flags.push('cross_market_underdog_diversification');
     console.log(
@@ -1026,7 +1170,7 @@ export function buildNbaPicksV2({
   const isSideMarket = (p) => p?.market?.type === 'runline' || p?.market?.type === 'moneyline';
   const teamPickFloorIds = new Set();
   const sideHeroGames = new Set(clean.filter(p => heroIds.has(p.id) && isSideMarket(p)).map(p => String(p.gameId)));
-  if (sideHeroGames.size < TEAM_PICK_MIN) {
+  if (!staged && sideHeroGames.size < TEAM_PICK_MIN) {
     const coverPts = (p) => Math.abs(p.selection?.side === 'home' ? p.spreadDebug?.homeCoverEdge : p.spreadDebug?.awayCoverEdge) || 0;
     const eligible = clean
       .filter(p => p.market?.type === 'runline'

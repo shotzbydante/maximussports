@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildNbaPicksV2, NBA_DEFAULT_CONFIG } from './buildNbaPicksV2.js';
+import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, NBA_LEGACY_CONFIG } from './buildNbaPicksV2.js';
 
 function mkGame({ id, edge = 2.0, fairTotal = null, marketTotal = 220 }) {
   return {
@@ -47,7 +47,7 @@ describe('buildNbaPicksV2 — category structure', () => {
       fairTotal: 230,    // marketTotal default 220, delta = 10 → passes gate
       marketTotal: 220,
     }));
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG });
     const all = [
       ...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3,
       ...(r.coverage || []),
@@ -59,7 +59,7 @@ describe('buildNbaPicksV2 — category structure', () => {
 
   it('produces totals candidates when fairTotal is supplied — proves structural capability', () => {
     const games = [mkGame({ id: 'g0', edge: 0, fairTotal: 230, marketTotal: 220 })];
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG });
     const all = [
       ...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3,
       ...(r.coverage || []),
@@ -73,7 +73,7 @@ describe('buildNbaPicksV2 — category structure', () => {
 
   it('produces NO totals candidates when fairTotal is null (current honest state)', () => {
     const games = [mkGame({ id: 'g0', edge: 2.5, fairTotal: null, marketTotal: 220 })];
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG });
     const all = [
       ...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3,
       ...(r.coverage || []),
@@ -86,7 +86,7 @@ describe('buildNbaPicksV2 — category structure', () => {
     const games = Array.from({ length: 4 }, (_, i) => mkGame({
       id: `g${i}`, edge: 2.5, fairTotal: 230,
     }));
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG });
     expect(r.legacy?.categories).toBeDefined();
     expect(r.legacy.categories).toHaveProperty('pickEms');
     expect(r.legacy.categories).toHaveProperty('ats');
@@ -97,7 +97,7 @@ describe('buildNbaPicksV2 — category structure', () => {
 describe('buildNbaPicksV2 — pick row shape preserves history fields', () => {
   it('every published pick has the metadata persistence requires', () => {
     const games = Array.from({ length: 4 }, (_, i) => mkGame({ id: `g${i}`, edge: 2.5 }));
-    const r = buildNbaPicksV2({ games, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games, config: NBA_LEGACY_CONFIG });
     const all = [...r.tiers.tier1, ...r.tiers.tier2, ...r.tiers.tier3, ...(r.coverage || [])];
     expect(all.length).toBeGreaterThan(0);
     for (const p of all) {

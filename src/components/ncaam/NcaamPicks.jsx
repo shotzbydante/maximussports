@@ -135,7 +135,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
     <p className={h.sectionNote}>
       {recommended.length > 0
         ? `${recommended.length === 1 ? 'One price beats' : `${recommended.length} prices beat`} the market. The ${shownLeans === 1 ? 'other call is a lean' : `other ${shownLeans} are leans`}: lower conviction, still graded.`
-        : 'No price beats the market right now, so these are leans: the side our ratings prefer, at lower conviction, still graded.'}
+        : 'No number on the board is likely enough to win to recommend right now, so these are leans: the side our ratings prefer, at lower conviction, still graded.'}
     </p>
   );
 

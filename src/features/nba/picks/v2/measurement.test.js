@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, ticketPrice } from './buildNbaPicksV2.js';
+import { buildNbaPicksV2, NBA_DEFAULT_CONFIG, ticketPrice, NBA_LEGACY_CONFIG } from './buildNbaPicksV2.js';
 import { closingValue, closingValueDue, fairAtClose, ticketProbs, NBA_DIST } from './closingValue.js';
 import { parseOddsEvent, pricesAtLine } from '../../../../../api/nba/live/_odds.js';
 import { snapshotOf, foldSnapshots, picksToLock } from '../../../../../api/_lib/nbaPicksStore.js';
@@ -34,10 +34,10 @@ function mkGame(i, delta) {
   };
 }
 const SLATE = [8, 6.5, 5, 4, 3.5, -3, -4.5, -7].map((d, i) => mkGame(i, d));
-const withTier3Totals = { ...NBA_DEFAULT_CONFIG, hero: { ...(NBA_DEFAULT_CONFIG.hero || {}), tier3Totals: true } };
+const withTier3Totals = { ...NBA_LEGACY_CONFIG, hero: { ...(NBA_DEFAULT_CONFIG.hero || {}), tier3Totals: true } };
 
 describe('stored prices', () => {
-  const board = buildNbaPicksV2({ games: SLATE });
+  const board = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG });
 
   it('puts the consensus price for the picked side on every spread and total', () => {
     for (const p of board.fullSlatePicks) {
@@ -64,7 +64,7 @@ describe('stored prices', () => {
 
   it('has no price when the feed had none, and never invents one', () => {
     const bare = SLATE.map((g) => ({ ...g, market: { ...g.market, spreadPrices: null, totalPrices: null } }));
-    const b = buildNbaPicksV2({ games: bare });
+    const b = buildNbaPicksV2({ games: bare, config: NBA_LEGACY_CONFIG });
     for (const p of b.fullSlatePicks.filter((x) => x.market.type !== 'moneyline')) {
       expect(p.market.priceAmerican).toBeNull();
       expect(p.priceSource).toBeNull();
@@ -75,13 +75,13 @@ describe('stored prices', () => {
   it('does not change which picks are made', () => {
     const bare = SLATE.map((g) => ({ ...g, market: { ...g.market, spreadPrices: null, totalPrices: null } }));
     const sig = (b) => b.fullSlatePicks.map((p) => `${p.id}|${p.tier}|${p.pickRole}|${p.betScore.total}`).sort();
-    expect(sig(buildNbaPicksV2({ games: bare }))).toEqual(sig(board));
+    expect(sig(buildNbaPicksV2({ games: bare, config: NBA_LEGACY_CONFIG }))).toEqual(sig(board));
   });
 });
 
 describe('tier 3 totals', () => {
   it('are tracked, not recommended', () => {
-    const board = buildNbaPicksV2({ games: SLATE });
+    const board = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG });
     const tier3Totals = board.fullSlatePicks.filter((p) => p.tier === 'tier3' && p.market.type === 'total');
     expect(tier3Totals.length).toBeGreaterThan(0);
     for (const p of tier3Totals) {
@@ -93,7 +93,7 @@ describe('tier 3 totals', () => {
   });
 
   it('leaves totals in tiers 1 and 2 recommended', () => {
-    const board = buildNbaPicksV2({ games: SLATE });
+    const board = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG });
     const upper = board.fullSlatePicks.filter((p) => p.market.type === 'total' && (p.tier === 'tier1' || p.tier === 'tier2'));
     expect(upper.length).toBeGreaterThan(0);
     for (const p of upper) expect(p.pickRole).toBe('hero');
@@ -107,7 +107,7 @@ describe('tier 3 totals', () => {
   });
 
   it('does not touch tier 3 team picks', () => {
-    const a = buildNbaPicksV2({ games: SLATE });
+    const a = buildNbaPicksV2({ games: SLATE, config: NBA_LEGACY_CONFIG });
     const b = buildNbaPicksV2({ games: SLATE, config: withTier3Totals });
     const sides = (x) => x.fullSlatePicks.filter((p) => p.market.type !== 'total').map((p) => `${p.id}|${p.pickRole}`).sort();
     expect(sides(a)).toEqual(sides(b));
