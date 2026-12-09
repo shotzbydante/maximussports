@@ -73,31 +73,15 @@
 .primary { flex: 1 1 auto; background: linear-gradient(135deg, #ff781f, #ef3321); color: #fff; }
 .ghost { background: rgba(11, 27, 51, 0.06); color: #0b1b33; }
 
-/* Signed out: the rest of the app, one line each. */
-.more {
+/* Signed out: the email ask, right under the pick the post was about. */
+.ask {
   margin-top: 16px;
   padding: 14px;
   border-radius: 14px;
-  color: #eaf2ff;
-  background:
-    radial-gradient(80% 60% at 100% 0%, rgba(22, 104, 227, 0.35), transparent 70%),
-    linear-gradient(180deg, #0c2148, #071324);
+  background: #f3f6fb;
+  box-shadow: inset 0 0 0 1px rgba(22, 104, 227, 0.16);
 }
-.moreTitle { margin: 0 0 10px; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #7dd3fc; }
-.moreList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.moreItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.moreLink { display: inline-block; margin-top: 10px; font-size: 0.875rem; font-weight: 700; color: #7dd3fc; text-decoration: none; }
+.askTitle { margin: 0; font-size: 1rem; font-weight: 800; color: #0b1b33; }
+.askBody { margin: 4px 0 12px; font-size: 0.875rem; line-height: 1.45; color: #3b4d68; }
+.moreLink { display: inline-block; margin-top: 12px; font-size: 0.875rem; font-weight: 700; color: #1668e3; text-decoration: none; }
 .loading { min-height: 220px; border-radius: 20px; background: rgba(11, 27, 51, 0.04); }

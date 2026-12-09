@@ -6,15 +6,18 @@
  * Made for the Instagram posts that celebrate a pick that hit. The post
  * promises "we called it", so the page it opens shows that pick first, as
  * it was locked and as it was graded, then this week's picks below. A
- * signed-out reader also gets a short line on the rest of the app, which
- * opens the full tour (PlatformTour, #whats-inside) at the bottom.
+ * signed-out reader gets the email ask right under the pick: on Dec 8, 2026
+ * the Called It ad's visitors all saw this card and almost none scrolled
+ * past the first pick below it to the page's other asks. One line under the
+ * ask opens the full tour (PlatformTour, #whats-inside) at the bottom.
  *
  * Reads /api/nfl/picks/scorecard over its longest window (21 days), so a
  * link keeps working for about three weeks after the game. A link that
  * names no pick in that window shows nothing.
  *
  * Events: called_pick_viewed { pick, status, signed_in } once it renders;
- * called_pick_clicked { pick, item }.
+ * called_pick_clicked { pick, item }; the ask's are EmailCapture's, with
+ * placement "called_pick".
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,20 +25,19 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { fetchNflScorecard } from '../../api/nfl';
 import { track } from '../../analytics/index';
 import { useAuth } from '../../context/AuthContext';
-import { TOUR_PARTS } from '../marketing/tourParts';
+import EmailCapture from '../common/EmailCapture';
+import useGuestPass from '../../hooks/useGuestPass';
 import { parseCalled, pickName, lockedText, dayText, fmtPrice } from './calledPick';
 import NflLogo from './NflLogo';
 import c from './CalledPick.module.css';
-
-/** The rows of the app tour worth a tap from here; the picks row is this page. */
-const MORE = ['max_heat', 'ask', 'games', 'record'];
 
 const RESULT = { won: 'Hit', lost: 'Missed', push: 'Push' };
 
 export default function CalledPick() {
   const [params] = useSearchParams();
   const called = useMemo(() => parseCalled(params.get('called')), [params]);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const pass = useGuestPass();
   const [data, setData] = useState(undefined);
   const seen = useRef(false);
 
@@ -77,7 +79,8 @@ export default function CalledPick() {
   const pickedTeam = pick.market === 'total' ? null : (pick.side === 'home' ? pick.homeTeam : pick.awayTeam);
   const locked = lockedText(pick.lockedAt);
   const price = fmtPrice(pick.price);
-  const more = TOUR_PARTS.filter((p) => MORE.includes(p.id));
+  // A guest pass (an email given already) opens the page, so only a reader with neither gets the ask.
+  const ask = !user && !authLoading && !pass;
 
   return (
     <section className={`${c.card} ${won ? c.won : ''}`} aria-labelledby="called-pick-title" id="called-pick">
@@ -121,25 +124,21 @@ export default function CalledPick() {
         </p>
       )}
 
+      {ask && (
+        <div className={c.ask} data-launcher-clear="">
+          <p className={c.askTitle}>Get the next call before kickoff</p>
+          <p className={c.askBody}>Enter your email and every call this week opens now, with the reasons. The picks also reach your inbox Thursday and Sunday.</p>
+          <EmailCapture sport="nfl" next="/nfl/insights" placement="called_pick" label="Unlock this week’s picks" note="Free. No password, no card." />
+        </div>
+      )}
+
       <div className={c.ctas}>
-        <a href="#this-week" className={c.primary} onClick={clicked('this_week')}>See this week’s picks</a>
+        <a href="#this-week" className={ask ? c.ghost : c.primary} onClick={clicked('this_week')}>See this week’s picks</a>
         <Link to="/record" className={c.ghost} onClick={clicked('record')}>Full record</Link>
       </div>
 
       {!user && (
-        <div className={c.more}>
-          <p className={c.moreTitle}>There’s more inside Maximus Sports</p>
-          <ul className={c.moreList}>
-            {more.map((p) => (
-              <li key={p.id}>
-                <Link to={p.to} className={c.moreItem} onClick={clicked(p.id)}>
-                  <span aria-hidden="true">{p.icon}</span> {p.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <a href="#whats-inside" className={c.moreLink} onClick={clicked('whats_inside')}>Take the tour</a>
-        </div>
+        <a href="#whats-inside" className={c.moreLink} onClick={clicked('whats_inside')}>There’s more inside Maximus Sports: take the tour</a>
       )}
     </section>
   );

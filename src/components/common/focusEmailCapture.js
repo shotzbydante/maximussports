@@ -9,7 +9,7 @@
  *
  * Returns true when it found a box, so the caller can cancel the link.
  */
-const ORDER = ['under_first_pick', 'gate_wall'];
+const ORDER = ['under_first_pick', 'called_pick', 'gate_wall'];
 
 export function findEmailCapture(root = typeof document !== 'undefined' ? document : null) {
   if (!root) return null;
