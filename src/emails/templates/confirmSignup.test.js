@@ -39,12 +39,20 @@ describe('confirm signup email', () => {
     expect(getSubject({ isWelcome: true })).toBe('Welcome to Maximus Sports');
   });
 
-  it('shows the code under the button and leads the subject with it', () => {
+  it('shows the code above the button, grouped in fours, and leads the subject with it', () => {
+    const html = renderHTML({ confirmUrl: URL, code: '37875203' });
+    const button = html.indexOf('Or confirm with one tap');
+    const code = html.indexOf('3787 5203');
+    expect(code).toBeGreaterThan(-1);
+    expect(code).toBeLessThan(button);
+    expect(html).toContain('Type all 8 digits');
+    expect(renderText({ confirmUrl: URL, code: '37875203' })).toMatch(/Your code: 3787 5203[\s\S]*Or confirm with one tap/);
+    expect(getSubject({ code: '37875203' })).toBe('37875203 is your Maximus Sports code');
+  });
+
+  it('keeps a six-digit code whole', () => {
     const html = renderHTML({ confirmUrl: URL, code: '482913' });
-    const button = html.indexOf('>\n                Confirm email');
-    const code = html.indexOf('482913');
-    expect(code).toBeGreaterThan(button);
-    expect(code).toBeLessThan(html.indexOf(BENEFITS[0][0]));
+    expect(html).toContain('482913');
     expect(renderText({ confirmUrl: URL, code: '482913' })).toContain('482913');
     expect(getSubject({ code: '482913' })).toBe('482913 is your Maximus Sports code');
   });
@@ -57,8 +65,8 @@ describe('confirm signup email', () => {
   });
 
   it('leaves the code out when there is none or it is not digits', () => {
-    expect(renderHTML({ confirmUrl: URL })).not.toMatch(/Enter this code/);
-    expect(renderHTML({ confirmUrl: URL, code: '<b>1</b>' })).not.toMatch(/Enter this code/);
+    expect(renderHTML({ confirmUrl: URL })).not.toMatch(/Your code/);
+    expect(renderHTML({ confirmUrl: URL, code: '<b>1</b>' })).not.toMatch(/Your code/);
     expect(renderHTML({ isWelcome: true, code: '482913' })).not.toContain('482913');
     expect(getSubject({ code: 'abc' })).toBe('Confirm your email for Maximus Sports');
     expect(getSubject()).toBe('Confirm your email for Maximus Sports');

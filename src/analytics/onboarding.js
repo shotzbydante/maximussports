@@ -16,7 +16,7 @@
  *    signup_email_sent      the email went out (server confirmed)   placement, provider, resend
  *    signup_email_failed    it did not                              reason: invalid | send_failed | server | network | timeout
  *    signup_code_step_viewed  the code box came on screen          placement, embedded, provider
- *    signup_code_submitted  sent a code (auto: true when 6 digits arrived and it went by itself)
+ *    signup_code_submitted  sent a code (auto: true when the whole code arrived and it went by itself)
  *    signup_code_failed     the code was wrong, expired or could not be checked   reason
  *    signup_code_verified   the code confirmed the address; the account exists next
  *    signup_code_skipped    chose to open the page and confirm later   seconds_on_step

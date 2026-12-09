@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   safeNext, nextFromSearch, callbackPath, cleanCode, isCompleteCode,
-  requestSignupEmail, verifySignupCode, codeErrorMessage, sendCountsAsSent, sendErrorMessage,
+  requestSignupEmail, verifySignupCode, codeErrorMessage, CODE_LENGTH, CODE_WORD, isFullCode, sendCountsAsSent, sendErrorMessage,
 } from './signupFlow.js';
 
 describe('where sign-up returns to', () => {
@@ -60,6 +60,9 @@ describe('the emailed code', () => {
     expect(await verifySignupCode({ supabase: thrower, email: 'a@b.co', code: '482913' })).toEqual({ ok: false, reason: 'network' });
     expect(await verifySignupCode({ supabase: null, email: 'a@b.co', code: '482913' })).toEqual({ ok: false, reason: 'unavailable' });
     for (const r of ['expired', 'invalid', 'network', 'other']) expect(codeErrorMessage(r)).toMatch(/\w/);
+    // The button is called "Resend code", and a mistyped code is not called expired.
+    expect(codeErrorMessage('expired')).toContain('Resend code');
+    expect(codeErrorMessage('expired')).not.toMatch(/expired/);
   });
 });
 
@@ -93,5 +96,14 @@ describe('asking for the confirmation email', () => {
       init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })));
     });
     expect(await requestSignupEmail({ email: 'a@b.co', fetchImpl: hung, timeoutMs: 10 })).toEqual({ ok: false, reason: 'timeout' });
+  });
+});
+
+describe('the code length', () => {
+  it('sends the code by itself only once all of it has arrived', () => {
+    expect(CODE_LENGTH).toBe(8);
+    expect(isFullCode('378752')).toBe(false);
+    expect(isFullCode('37875203')).toBe(true);
+    expect(CODE_WORD).toBe('8-digit');
   });
 });

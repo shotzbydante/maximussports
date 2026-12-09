@@ -42,6 +42,23 @@ export function callbackPath(next) {
   return n ? `/auth/callback?next=${encodeURIComponent(n)}` : '/auth/callback';
 }
 
+/**
+ * How long the emailed code is. Supabase sets it (Auth settings, email OTP
+ * length) and this project issues 8 digits. Until December 2026 the page
+ * assumed 6: it sent the code by itself after the sixth digit, every one of
+ * those tries failed as "expired", and most people gave up there. If the
+ * Supabase setting changes, change this and the copy follows.
+ */
+export const CODE_LENGTH = 8;
+
+/** The code as the page writes it in copy, e.g. "8-digit". */
+export const CODE_WORD = `${CODE_LENGTH}-digit`;
+
+/** The whole code has arrived (typed, pasted or tapped in from the keyboard): send it. */
+export function isFullCode(code) {
+  return String(code ?? '').length === CODE_LENGTH;
+}
+
 /** Digits only, capped at the longest code Supabase issues. */
 export function cleanCode(raw) {
   return String(raw ?? '').replace(/\D/g, '').slice(0, 10);
@@ -96,8 +113,8 @@ export function sendErrorMessage(reason) {
 
 /** What to tell someone whose code did not work. */
 export function codeErrorMessage(reason) {
-  if (reason === 'expired') return 'That code has expired or was already used. Tap “Resend email” for a new one.';
-  if (reason === 'invalid') return 'That code does not match. Check the newest email from us and try again.';
+  // Supabase answers "expired" for a mistyped code too, so this does not claim to know which.
+  if (reason === 'expired' || reason === 'invalid') return `That code did not work. Check all ${CODE_LENGTH} digits against the newest email from us, or tap “Resend code” for a new one.`;
   if (reason === 'network') return 'Could not reach the server. Check your connection and try again.';
   return 'Could not confirm that code. Try again, or tap the button in the email.';
 }

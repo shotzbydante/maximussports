@@ -25,7 +25,7 @@ export default function ConfirmEmailBar({ email, next, placement = 'confirm_bar'
         intro={(
           <p className={styles.text}>
             <b>Open on this device for {GUEST_PASS_DAYS} days.</b>{' '}
-            To keep it and get the picks by email, enter the 6-digit code we sent to <span className={styles.email}>{email}</span>.
+            To keep it and get the picks by email, enter the code we sent to <span className={styles.email}>{email}</span>.
           </p>
         )}
         onVerified={() => { trackGuestPassConfirmed(); clearGuestPass(); }}
