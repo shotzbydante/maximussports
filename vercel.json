@@ -16,6 +16,16 @@
       "maxDuration": 300,
       "memory": 1024
     },
+    "api/cron/social/run.js": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/mascots/*-3d.webp}"
+    },
+    "api/social/engine.js": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": "{api/_lib/social/assets/**,public/brand/logo-white.png,public/brand/mascots/*-3d.webp}"
+    },
     "api/social/instagram/create-nfl-daily.js": {
       "maxDuration": 300,
       "memory": 1024
@@ -216,6 +226,7 @@
     {"path": "/api/cron/ncaam/build-picks",                        "schedule": "3-59/10 * * * *"},
     {"path": "/api/cron/ncaam/settle-yesterday",                   "schedule": "30 10 * * *"},
     {"path": "/api/cron/ncaam/build-scorecard",                    "schedule": "45 10 * * *"},
-    {"path": "/api/cron/instagram/refresh-token",                          "schedule": "17 11 * * 1"}
+    {"path": "/api/cron/instagram/refresh-token",                          "schedule": "17 11 * * 1"},
+    {"path": "/api/cron/social/run",                                       "schedule": "*/10 * * * *"}
   ]
 }

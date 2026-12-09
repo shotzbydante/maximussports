@@ -1,0 +1,319 @@
+/**
+ * "Called It": the daily win-recap carousel for NBA, NCAAM and NFL.
+ *
+ * Reads yesterday's graded picks (Supabase picks + pick_results), keeps one pick
+ * per game and market, and builds a deck only from markets with a winning
+ * record. Losing markets are left out entirely; misses inside a winning market
+ * are shown (dimmed), as on the hand-made recaps. When no market qualifies there
+ * is no post that day.
+ *
+ * Pure functions (summarize, buildDeck, buildCaption, buildXText) are tested in
+ * calledIt.test.js; loadPicks and loadTeams do the I/O.
+ */
+import { ensureResponsibleLine, findVoiceIssues } from '../../../src/features/contentStudio/voice.js';
+import { X_TEXT_TARGET, xLength } from './x.js';
+
+export const SITE = 'https://maximussports.ai';
+
+export const SPORTS = {
+  nba: {
+    key: 'nba', label: 'NBA', espn: 'basketball/nba', field: 'court', mascot: 'basketball-3d.webp',
+    // Recommended picks only: Top Play (tier1) and tier2.
+    tiers: ['tier1', 'tier2'], path: '/nba/insights', start: 'tip-off', end: 'final buzzer', emoji: '🏀',
+    tags: ['#NBA', '#NBAPicks', '#SportsBetting'], nameField: 'name', noun: 'night',
+  },
+  ncaam: {
+    key: 'ncaam', label: 'College hoops', espn: 'basketball/mens-college-basketball', field: 'court', mascot: 'basketball-3d.webp',
+    tiers: ['tier1', 'tier2'], path: '/ncaam/insights', start: 'tip-off', end: 'final buzzer', emoji: '🎓',
+    tags: ['#CollegeBasketball', '#MarchMadness', '#CBB', '#SportsBetting'], nameField: 'shortDisplayName', noun: 'night',
+  },
+  nfl: {
+    key: 'nfl', label: 'NFL', espn: 'football/nfl', field: 'yards', mascot: 'football-3d.webp',
+    // The NFL engine recommends 0-3 picks a week, so the board's leans (tier3) count too, as on the Week 13 recap.
+    tiers: ['tier1', 'tier2', 'tier3'], path: '/nfl/insights', start: 'kickoff', end: 'final whistle', emoji: '🏈',
+    tags: ['#NFL', '#NFLPicks', '#SportsBetting'], nameField: 'name', noun: 'day',
+  },
+};
+export const SPORT_KEYS = Object.keys(SPORTS);
+
+/** A market needs at least this many wins, and more wins than losses, to be celebrated. */
+export const MIN_WINS = 3;
+/** Top Play and Over/Under splits are smaller samples. */
+export const MIN_SPLIT_WINS = 2;
+export const MAX_ROWS_PER_SLIDE = 8;
+export const MAX_SPOTLIGHTS = 2;
+
+const TIER_RANK = { tier1: 0, tier2: 1, tier3: 2 };
+const MARKET_LABEL = { runline: 'spreads', total: 'totals', moneyline: 'moneylines' };
+
+// ── Loading ────────────────────────────────────────────────────────────────
+
+/** Graded picks for one sport and slate, one per game and market (highest tier, then latest). */
+export async function loadPicks(db, sport, slateDate) {
+  const cfg = SPORTS[sport];
+  const { data, error } = await db
+    .from('picks')
+    .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, locked_at, created_at, pick_results(status, final_away_score, final_home_score, units)')
+    .eq('sport', sport)
+    .eq('slate_date', slateDate)
+    .in('tier', cfg.tiers)
+    .limit(2000);
+  if (error) throw new Error(`picks query failed: ${error.message}`);
+  return dedupe((data ?? []).map(flatten));
+}
+
+function flatten(p) {
+  const r = Array.isArray(p.pick_results) ? p.pick_results[0] : p.pick_results;
+  return { ...p, pick_results: undefined, status: r?.status ?? 'pending', awayScore: r?.final_away_score ?? null, homeScore: r?.final_home_score ?? null, units: r?.units == null ? null : Number(r.units) };
+}
+
+/** One pick per game and market: the highest tier, then the latest lock. Same game on two slates is one game. */
+export function dedupe(picks) {
+  const best = new Map();
+  const when = (p) => Date.parse(p.locked_at ?? p.created_at ?? 0) || 0;
+  for (const p of picks) {
+    const k = `${p.game_id}|${p.market_type}`;
+    const cur = best.get(k);
+    if (!cur || (TIER_RANK[p.tier] ?? 9) < (TIER_RANK[cur.tier] ?? 9) || ((TIER_RANK[p.tier] ?? 9) === (TIER_RANK[cur.tier] ?? 9) && when(p) > when(cur))) best.set(k, p);
+  }
+  return [...best.values()];
+}
+
+const prettySlug = (slug) => String(slug || '').replace(/^ncaa-\d+$/, '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').trim();
+
+/**
+ * Team names, abbreviations, colors and logo links from ESPN's game summary,
+ * keyed by game id: { away, home }. Missing games fall back to the slug.
+ */
+export async function loadTeams(sport, gameIds, fetcher = fetch) {
+  const cfg = SPORTS[sport];
+  const out = new Map();
+  await Promise.all([...new Set(gameIds)].map(async (id) => {
+    try {
+      const res = await fetcher(`https://site.api.espn.com/apis/site/v2/sports/${cfg.espn}/summary?event=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return;
+      const body = await res.json();
+      const comps = body?.header?.competitions?.[0]?.competitors ?? [];
+      const side = (ha) => {
+        const c = comps.find((x) => x.homeAway === ha);
+        const t = c?.team;
+        if (!t) return null;
+        return {
+          name: t[cfg.nameField] || t.shortDisplayName || t.name || t.displayName,
+          full: t.displayName || t.name,
+          abbr: t.abbreviation || '',
+          color: t.color ? `#${String(t.color).replace(/^#/, '')}` : '#1d428a',
+          logo: t.logos?.[0]?.href || t.logo || null,
+        };
+      };
+      out.set(String(id), { away: side('away'), home: side('home') });
+    } catch { /* fall back to the slug */ }
+  }));
+  return out;
+}
+
+export function teamFor(teams, pick, side) {
+  const t = teams?.get?.(String(pick.game_id))?.[side];
+  if (t) return t;
+  const slug = side === 'home' ? pick.home_team_slug : pick.away_team_slug;
+  const name = prettySlug(slug) || (side === 'home' ? 'Home' : 'Away');
+  return { name, full: name, abbr: String(slug || '').replace(/^ncaa-/, '').slice(0, 4).toUpperCase(), color: '#1d428a', logo: null };
+}
+
+// ── Grading ────────────────────────────────────────────────────────────────
+
+const decided = (p) => p.status === 'won' || p.status === 'lost' || p.status === 'push';
+
+function tally(picks) {
+  const t = { w: 0, l: 0, p: 0, units: 0, picks: [] };
+  for (const pk of picks) {
+    if (!decided(pk)) continue;
+    if (pk.status === 'won') t.w++;
+    else if (pk.status === 'lost') t.l++;
+    else t.p++;
+    t.units += Number.isFinite(pk.units) ? pk.units : pk.status === 'won' ? 0.91 : pk.status === 'lost' ? -1 : 0;
+    t.picks.push(pk);
+  }
+  t.units = Math.round(t.units * 10) / 10;
+  return t;
+}
+
+const winning = (t, min) => t.w > t.l && t.w >= min && t.units > 0;
+
+/** Records by market, Top Play and Over/Under, plus which of them clear the bar. */
+export function summarize(picks) {
+  const byMarket = {};
+  for (const m of ['runline', 'total', 'moneyline']) byMarket[m] = tally(picks.filter((p) => p.market_type === m));
+  const topPlay = tally(picks.filter((p) => p.tier === 'tier1'));
+  const overs = tally(picks.filter((p) => p.market_type === 'total' && p.selection_side === 'over'));
+  const unders = tally(picks.filter((p) => p.market_type === 'total' && p.selection_side === 'under'));
+  const pending = picks.filter((p) => !decided(p) && p.status !== 'void' && p.status !== 'cancelled').length;
+  const markets = Object.entries(byMarket).filter(([, t]) => winning(t, MIN_WINS)).map(([m]) => m);
+  return { byMarket, topPlay, overs, unders, pending, markets };
+}
+
+export const record = (t) => `${t.w}-${t.l}${t.p ? `-${t.p}` : ''}`;
+export const unitsText = (u) => `${u > 0 ? '+' : ''}${u.toFixed(1)}u`;
+
+function fmtLine(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? `${n > 0 ? '+' : ''}${n}` : '';
+}
+
+/** "Under 224", "Grizzlies +4.5", "Bulls ML +136". */
+export function pickLabel(p, teams) {
+  if (p.market_type === 'total') return `${p.selection_side === 'over' ? 'Over' : 'Under'} ${p.line_value}`;
+  const team = teamFor(teams, p, p.selection_side === 'home' ? 'home' : 'away');
+  if (p.market_type === 'moneyline') return `${team.name} ML${p.price_american != null ? ` ${p.price_american > 0 ? '+' : ''}${p.price_american}` : ''}`;
+  return `${team.name} ${fmtLine(p.line_value)}`;
+}
+
+/** How far past the number the pick finished (points), or the underdog price for a moneyline. */
+export function margin(p) {
+  if (p.awayScore == null || p.homeScore == null) return 0;
+  const line = Number(p.line_value);
+  if (p.market_type === 'total') return p.selection_side === 'over' ? p.awayScore + p.homeScore - line : line - (p.awayScore + p.homeScore);
+  const mine = p.selection_side === 'home' ? p.homeScore - p.awayScore : p.awayScore - p.homeScore;
+  if (p.market_type === 'moneyline') return p.price_american > 0 ? p.price_american / 10 : mine;
+  return mine + line;
+}
+
+/** One sentence on why the pick cashed. */
+export function reason(p, teams) {
+  const as = p.awayScore;
+  const hs = p.homeScore;
+  if (as == null || hs == null) return '';
+  const total = as + hs;
+  const m = margin(p);
+  if (p.market_type === 'total') {
+    const by = Math.abs(total - Number(p.line_value));
+    return `${total} total, ${p.selection_side === 'over' ? 'over' : 'under'} by ${by % 1 ? by.toFixed(1) : by}.`;
+  }
+  const team = teamFor(teams, p, p.selection_side === 'home' ? 'home' : 'away');
+  const won = p.selection_side === 'home' ? hs > as : as > hs;
+  if (p.market_type === 'moneyline') return `${team.name} won outright${p.price_american > 0 ? ` at ${fmtLine(p.price_american)}` : ''}.`;
+  if (won && Number(p.line_value) > 0) return `${team.name} won outright as the underdog.`;
+  return `Covered by ${Math.abs(m) % 1 ? Math.abs(m).toFixed(1) : Math.abs(m)}.`;
+}
+
+function dayLabel(slateDate) {
+  const d = new Date(`${slateDate}T12:00:00Z`);
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+}
+
+/**
+ * The deck for one sport and slate, or { skip: reason } when nothing clears
+ * the bar. Only winning markets appear anywhere in it.
+ */
+export function buildDeck({ sport, slateDate, picks, teams }) {
+  const cfg = SPORTS[sport];
+  if (!cfg) return { skip: 'unknown_sport' };
+  const s = summarize(picks);
+  if (!picks.length) return { skip: 'no_picks' };
+  if (s.pending && s.pending >= picks.length / 2) return { skip: 'not_graded_yet' };
+  if (!s.markets.length) return { skip: 'no_winning_market' };
+
+  // Every celebrated line, best first.
+  const stats = [];
+  for (const m of s.markets) {
+    const t = s.byMarket[m];
+    stats.push({ id: m, record: record(t), units: t.units, label: `${cfg.tiers.includes('tier3') ? '' : 'recommended '}${MARKET_LABEL[m]}`.trim(), score: t.w - t.l });
+  }
+  const tp = s.topPlay;
+  // Top Play counts only when every Top Play market is itself winning, so the cover never mixes in a losing market.
+  const tpMarkets = new Set(tp.picks.map((p) => p.market_type));
+  if (winning(tp, MIN_SPLIT_WINS) && [...tpMarkets].every((m) => s.markets.includes(m))) stats.push({ id: 'top', record: record(tp), units: tp.units, label: 'Top Plays', sub: 'our highest-confidence tier', score: tp.w - tp.l + 0.5 });
+  if (s.markets.includes('total')) {
+    if (winning(s.overs, MIN_SPLIT_WINS) && s.unders.w + s.unders.l > 0) stats.push({ id: 'over', record: record(s.overs), units: s.overs.units, label: 'Overs', score: s.overs.w - s.overs.l - 0.5 });
+    if (winning(s.unders, MIN_SPLIT_WINS) && s.overs.w + s.overs.l > 0) stats.push({ id: 'under', record: record(s.unders), units: s.unders.units, label: 'Unders', score: s.unders.w - s.unders.l - 0.5 });
+  }
+  stats.sort((a, b) => b.score - a.score || b.units - a.units);
+  const hero = stats[0];
+
+  const shown = s.markets.flatMap((m) => s.byMarket[m].picks);
+  const rowOf = (p) => {
+    const away = teamFor(teams, p, 'away');
+    const home = teamFor(teams, p, 'home');
+    return {
+      gameId: String(p.game_id), market: p.market_type, tier: p.tier, won: p.status === 'won', push: p.status === 'push',
+      pick: pickLabel(p, teams), away, home, awayScore: p.awayScore, homeScore: p.homeScore,
+      total: p.awayScore != null && p.homeScore != null ? p.awayScore + p.homeScore : null,
+      reason: reason(p, teams), margin: margin(p),
+    };
+  };
+  const rows = shown.map(rowOf).sort((a, b) => Number(b.won) - Number(a.won) || b.margin - a.margin);
+  const misses = rows.filter((r) => !r.won && !r.push).length;
+  const spotlights = rows.filter((r) => r.won && r.margin > 0).slice(0, MAX_SPOTLIGHTS);
+  const totalUnits = Math.round(s.markets.reduce((u, m) => u + s.byMarket[m].units, 0) * 10) / 10;
+
+  return {
+    version: 1,
+    kind: 'called_it',
+    sport,
+    sportLabel: cfg.label,
+    slateDate,
+    day: dayLabel(slateDate),
+    hero,
+    stats,
+    rows,
+    misses,
+    spotlights,
+    totalUnits,
+    link: `${SITE}${cfg.path}`,
+    builtAt: new Date().toISOString(),
+  };
+}
+
+// ── Text ───────────────────────────────────────────────────────────────────
+
+const statLine = (st) => `${st.record} on ${st.label} (${unitsText(st.units)})`;
+const tagOf = (s) => `#${String(s).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '')}`;
+
+export function buildCaption(deck) {
+  const cfg = SPORTS[deck.sport];
+  const lines = [];
+  lines.push(`✅ CALLED IT. ${deck.sportLabel} receipts from ${deck.day} are in.`);
+  const heroSub = deck.hero.id === 'top' ? ' Our highest-confidence tier.' : '';
+  lines.push(`${statLine(deck.hero)}.${heroSub} Posted before ${cfg.start}, graded after the ${cfg.end}.${deck.misses ? ` The miss${deck.misses > 1 ? 'es are' : ' is'} on slide 2 too.` : ''}`);
+  const hl = deck.rows.filter((r) => r.won).slice(0, 4);
+  if (hl.length) {
+    lines.push(['Some favorites:', ...hl.map((r) => `${cfg.emoji} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
+  }
+  if (deck.stats.length > 1) {
+    lines.push([`The ${cfg.noun} in numbers:`, ...deck.stats.map((st) => `📈 ${statLine(st)}`)].join('\n'));
+  }
+  lines.push(`Every pick is timestamped before ${cfg.start} and graded in public, win or lose. Today's board is up. Link in bio 🔗`);
+  const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 4);
+  const body = ensureResponsibleLine(lines.join('\n\n'));
+  return `${body}\n\n${[...cfg.tags, ...teamTags, '#MaximusSports'].join(' ')}`;
+}
+
+/** The X post: under 250 characters as X counts them, with a tagged link. */
+export function buildXText(deck) {
+  const cfg = SPORTS[deck.sport];
+  const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}`;
+  const head = `✅ Called it. ${deck.sportLabel}, ${deck.day}:`;
+  const main = `${statLine(deck.hero)}`;
+  const more = deck.stats.slice(1, 3).map((st) => `📈 ${statLine(st)}`).join('\n');
+  const best = deck.spotlights[0] ? `${cfg.emoji} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
+  const proof = `Posted before ${cfg.start}, graded in public.`;
+  const cta = `Today's board 👇\n${link}`;
+  const tags = cfg.tags.slice(0, 2).join(' ');
+  const options = [
+    [head, main, more, best, proof, cta, tags],
+    [head, main, more, proof, cta, tags],
+    [head, main, best, proof, cta],
+    [head, main, proof, cta],
+    [head, main, link],
+  ];
+  for (const o of options) {
+    const text = o.filter(Boolean).join('\n');
+    if (xLength(text) <= X_TEXT_TARGET) return text;
+  }
+  return `${head} ${main} ${link}`;
+}
+
+/** Hype words never go out, even in a recap. */
+export function textProblems(caption, xText) {
+  return [...findVoiceIssues(caption), ...findVoiceIssues(xText)];
+}

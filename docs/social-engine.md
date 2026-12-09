@@ -1,0 +1,47 @@
+# Social engine: Instagram + X queue and daily "Called It" recaps
+
+Modeled on Politique's content engine. Dashboard: `/dashboard/social` (admin only). API: `/api/social/engine`.
+Job: `/api/cron/social/run` every 10 minutes. Code: `api/_lib/social/`.
+
+## What it does
+
+- **One queue** (`social_posts`, `content_studio_section = 'called-it'`): draft -> scheduled -> publishing -> posted / failed / skipped.
+  A post goes to Instagram and, when "Also send to X" is on, to X. Each destination at most once.
+- **Daily "Called It"**: from 3 AM Pacific, the job grades yesterday's slate for NBA, NCAAM and NFL
+  (Supabase `picks` + `pick_results`, one pick per game and market) and draws a carousel when at least
+  one market (spreads, totals, moneylines) has a winning record with 3+ wins and positive units. Losing
+  markets are left out everywhere; misses inside a winning market are shown dimmed. Top Play and
+  Over/Under splits are added only when they are winning too (Top Play only when every Top Play market wins).
+  - NBA and NCAAM: recommended picks (tier1 + tier2). NFL: tier1-3 (the engine recommends 0-3 a week, so the
+    board's leans count, as on the Week 13 recap).
+  - A sport turned **on**: the recap is scheduled for its time (defaults NBA 10:00, NCAAM 11:30, NFL 9:00 Pacific).
+    Turned **off** (the default): it waits as a draft.
+  - No winning market: a "skipped" row records why. Most picks still ungraded: it waits for the next run.
+- Slides (1080x1350 JPEG) are HTML drawn with headless Chromium, in the look of the hand-made recaps:
+  cover, results (up to 2 pages), up to 2 spotlights, closing slide. Team names, colors and logos come from
+  ESPN's game summary. Files go to the public `social-assets` bucket under `called-it/`.
+- Every caption passes the voice check (`findVoiceIssues`) and carries the 21+ line.
+- A scheduled post more than 6 hours late is not sent.
+
+## Setup
+
+1. Run `docs/social-engine-migration.sql` in Supabase (additive).
+2. Vercel env (Production): `SOCIAL_SEAL_KEY` (any long random string; seals the X tokens).
+3. X: an app in the X Developer Console with OAuth 2.0 on (type "Web App"), Callback URI
+   `https://maximussports.ai/api/social/x/callback`. Put `X_CLIENT_ID` and `X_CLIENT_SECRET` in Vercel, redeploy,
+   then press **Connect with X** on the dashboard while signed in to the Maximus X account. Scopes:
+   `tweet.read tweet.write users.read media.write offline.access`.
+4. Instagram uses the existing `INSTAGRAM_ACCOUNT_ID` / `INSTAGRAM_ACCESS_TOKEN` (renewed weekly by the existing cron).
+
+## X details
+
+- Up to 4 slides per post (cover, results, spotlights), each padded to a square so the timeline shows them whole.
+- Text under 250 characters, with a link tagged `utm_source=x&utm_campaign=called_it_<sport>_<yyyymmdd>`.
+- Access tokens last 2 hours; every refresh returns a new refresh token, saved sealed in `social_settings`. The job
+  refreshes at least weekly. X has no "did that go through?" call, so a send is never retried automatically.
+- Pay-per-use: about $0.20 per post with a link. Below $0.20 balance the send is refused. Never turn on auto-recharge
+  without the owner.
+
+## To stop everything
+
+Untick every sport and press Save, then Skip anything scheduled.

@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { MIN_WINS, buildCaption, buildDeck, buildXText, dedupe, margin, pickLabel, summarize, textProblems } from './calledIt.js';
+import { pickXSlides, slidesFor } from './calledItSlides.js';
+import { SPORTS } from './calledIt.js';
+import { xLength, X_TEXT_TARGET } from './x.js';
+
+let n = 0;
+function pick(o) {
+  n += 1;
+  return {
+    id: `p${n}`, game_id: o.game ?? `g${n}`, tier: o.tier ?? 'tier2', market_type: o.market ?? 'total', selection_side: o.side ?? 'under',
+    line_value: o.line ?? 220, price_american: o.price ?? -110, away_team_slug: o.away ?? 'mem', home_team_slug: o.home ?? 'por',
+    status: o.status ?? 'won', awayScore: o.as ?? 100, homeScore: o.hs ?? 100, units: o.units ?? (o.status === 'lost' ? -1 : o.status === 'push' ? 0 : 0.91),
+    locked_at: o.locked ?? '2026-12-08T00:00:00Z', created_at: '2026-12-08T00:00:00Z',
+  };
+}
+
+const teams = new Map([['g-spot', { away: { name: 'Grizzlies', full: 'Memphis Grizzlies', abbr: 'MEM', color: '#5d76a9', logo: null }, home: { name: 'Trail Blazers', full: 'Portland Trail Blazers', abbr: 'POR', color: '#e03a3e', logo: null } }]]);
+
+describe('dedupe', () => {
+  it('keeps one pick per game and market, highest tier first', () => {
+    const a = pick({ game: 'x', tier: 'tier2' });
+    const b = pick({ game: 'x', tier: 'tier1' });
+    const c = pick({ game: 'x', market: 'runline', side: 'home', line: -3 });
+    expect(dedupe([a, b, c]).map((p) => p.id).sort()).toEqual([b.id, c.id].sort());
+  });
+});
+
+describe('summarize and buildDeck', () => {
+  it('celebrates only winning markets and leaves losing ones out', () => {
+    const picks = [
+      pick({ market: 'total', status: 'won' }), pick({ market: 'total', status: 'won' }), pick({ market: 'total', status: 'won' }), pick({ market: 'total', status: 'lost' }),
+      pick({ market: 'runline', side: 'home', line: -3, status: 'lost' }), pick({ market: 'runline', side: 'home', line: -3, status: 'lost' }), pick({ market: 'runline', side: 'home', line: -3, status: 'won' }),
+    ];
+    const s = summarize(picks);
+    expect(s.markets).toEqual(['total']);
+    const deck = buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams: new Map() });
+    expect(deck.skip).toBeUndefined();
+    expect(deck.hero.record).toBe('3-1');
+    expect(deck.rows.every((r) => r.market === 'total')).toBe(true);
+    expect(deck.misses).toBe(1);
+    expect(deck.stats.map((x) => x.id)).not.toContain('runline');
+  });
+
+  it('skips a day with no winning market', () => {
+    const picks = [pick({ status: 'won' }), pick({ status: 'lost' }), pick({ status: 'lost' })];
+    expect(buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams: new Map() }).skip).toBe('no_winning_market');
+  });
+
+  it(`needs at least ${MIN_WINS} wins in a market`, () => {
+    const picks = [pick({ status: 'won' }), pick({ status: 'won' })];
+    expect(buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams: new Map() }).skip).toBe('no_winning_market');
+  });
+
+  it('waits while most picks are ungraded', () => {
+    const picks = [pick({ status: 'won' }), pick({ status: 'pending' }), pick({ status: 'pending' })];
+    expect(buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams: new Map() }).skip).toBe('not_graded_yet');
+  });
+
+  it('adds Top Play only when every Top Play market is itself winning', () => {
+    const totals = [1, 2, 3].map(() => pick({ tier: 'tier1', status: 'won' }));
+    const losingSpreadTop = [pick({ tier: 'tier1', market: 'runline', side: 'home', line: -2, status: 'lost' }), pick({ market: 'runline', side: 'home', line: -2, status: 'lost' })];
+    const deck = buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks: [...totals, ...losingSpreadTop], teams: new Map() });
+    expect(deck.stats.map((s) => s.id)).not.toContain('top');
+    const clean = buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks: totals, teams: new Map() });
+    expect(clean.stats.map((s) => s.id)).toContain('top');
+  });
+});
+
+describe('labels and margins', () => {
+  it('reads totals, spreads and moneylines', () => {
+    expect(pickLabel(pick({ market: 'total', side: 'over', line: 218.5 }), teams)).toBe('Over 218.5');
+    expect(pickLabel(pick({ game: 'g-spot', market: 'runline', side: 'away', line: 4.5 }), teams)).toBe('Grizzlies +4.5');
+    expect(pickLabel(pick({ game: 'g-spot', market: 'moneyline', side: 'home', price: 136 }), teams)).toBe('Trail Blazers ML +136');
+    expect(margin(pick({ market: 'total', side: 'under', line: 224, as: 102, hs: 88 }))).toBe(34);
+    expect(margin(pick({ market: 'runline', side: 'away', line: 4.5, as: 100, hs: 102 }))).toBe(2.5);
+  });
+});
+
+describe('text', () => {
+  const picks = [
+    pick({ game: 'g-spot', market: 'total', side: 'under', line: 224, as: 102, hs: 88, tier: 'tier1' }),
+    pick({ market: 'total', side: 'over', line: 210, as: 110, hs: 112 }),
+    pick({ market: 'total', side: 'under', line: 230, as: 100, hs: 101 }),
+    pick({ market: 'total', side: 'under', line: 225, as: 120, hs: 115, status: 'lost' }),
+  ];
+  const deck = buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams });
+
+  it('writes a caption with the responsible line and no hype', () => {
+    const c = buildCaption(deck);
+    expect(c).toMatch(/CALLED IT/);
+    expect(c).toMatch(/21\+/);
+    expect(c).toMatch(/Grizzlies at Trail Blazers, Under 224: final 102-88/);
+    expect(c.length).toBeLessThan(2200);
+    expect(textProblems(c, buildXText(deck))).toEqual([]);
+  });
+
+  it('keeps the X text under 250 with a tagged link', () => {
+    for (const sport of Object.keys(SPORTS)) {
+      const t = buildXText({ ...deck, sport, sportLabel: SPORTS[sport].label, link: `https://maximussports.ai${SPORTS[sport].path}` });
+      expect(xLength(t)).toBeLessThanOrEqual(X_TEXT_TARGET);
+      expect(t).toMatch(/utm_source=x/);
+    }
+  });
+
+  it('draws cover, results, spotlights and a closing slide; X gets four', () => {
+    const a = { font500: '', font700: '', font800: '', logo: '', mascot: null, logos: {} };
+    const slides = slidesFor(deck, a, SPORTS.nba);
+    const names = slides.map((s) => s.name);
+    expect(names[0]).toBe('cover');
+    expect(names).toContain('list1');
+    expect(names).toContain('spotlight1');
+    expect(names.at(-1)).toBe('cta');
+    expect(pickXSlides(names)).toEqual(['cover', 'list1', 'spotlight1', 'spotlight2'].filter((x) => names.includes(x)).slice(0, 4));
+    expect(slides.every((s) => !/<script/i.test(s.html))).toBe(true);
+  });
+
+  it('escapes team names', () => {
+    const evil = new Map([['g-spot', { away: { name: '<img src=x>', abbr: 'X', color: '#000', logo: null }, home: { name: 'B', abbr: 'B', color: '#000', logo: null } }]]);
+    const d = buildDeck({ sport: 'nba', slateDate: '2026-12-07', picks, teams: evil });
+    const html = slidesFor(d, { logos: {} }, SPORTS.nba).map((s) => s.html).join('');
+    expect(html).not.toContain('<img src=x>');
+  });
+});

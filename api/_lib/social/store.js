@@ -1,0 +1,403 @@
+/**
+ * The social engine's queue and settings (Supabase social_posts + social_settings),
+ * modeled on Politique's lib/social/posts.ts:
+ *
+ *   - one queue: draft -> scheduled -> publishing -> posted | failed | skipped
+ *   - a post goes to Instagram and, when x_enabled, to X; each at most once
+ *   - X tokens are sealed in social_settings and rotated on every refresh
+ *
+ * Nothing here publishes on its own: posts go out only when they are scheduled
+ * (by the owner, or by the daily lineup once the owner turns a sport on) or
+ * when the owner presses Post now.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { getInstagramCredentials } from '../instagramAuth.js';
+import { InstagramError, instagramAccount, publishCarousel } from './instagram.js';
+import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, squareForX, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
+import { canSeal, open, seal } from './seal.js';
+import { SPORTS, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { pickXSlides, slidesFor } from './calledItSlides.js';
+import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
+
+export const BUCKET = 'social-assets';
+export const SECTION = 'called-it';
+
+export class SocialError extends Error {
+  constructor(code, message) {
+    super(message || code);
+    this.code = code;
+  }
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+const DEFAULT_DAILY = { nba: { enabled: false, hour: 10, minute: 0 }, ncaam: { enabled: false, hour: 11, minute: 30 }, nfl: { enabled: false, hour: 9, minute: 0 } };
+
+export async function readSettings(db) {
+  const { data, error } = await db.from('social_settings').select('*').eq('id', true).maybeSingle();
+  if (error) throw new SocialError('settings_unavailable', `social_settings: ${error.message}`);
+  const s = data ?? { id: true, time_zone: 'America/Los_Angeles', x_daily_enabled: false };
+  s.daily = { ...DEFAULT_DAILY, ...(s.daily ?? {}) };
+  return s;
+}
+
+/** Settings without anything sealed, for the dashboard. */
+export function publicSettings(s) {
+  return {
+    daily: s.daily,
+    timeZone: s.time_zone,
+    xDailyEnabled: Boolean(s.x_daily_enabled),
+    x: {
+      configured: Boolean(xClient()),
+      canSeal: canSeal(),
+      connected: Boolean(s.x_refresh_sealed),
+      username: s.x_username ?? null,
+      scopes: s.x_scopes ?? null,
+      balance: s.x_balance == null ? null : Number(s.x_balance),
+      balanceAt: s.x_balance_at ?? null,
+      refreshedAt: s.x_refreshed_at ?? null,
+    },
+  };
+}
+
+export async function saveSettings(db, input) {
+  const current = await readSettings(db);
+  const daily = { ...current.daily };
+  for (const k of Object.keys(SPORTS)) {
+    const v = input?.daily?.[k];
+    if (!v) continue;
+    const hour = Number(v.hour);
+    const minute = Number(v.minute);
+    daily[k] = {
+      enabled: Boolean(v.enabled),
+      hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : daily[k].hour,
+      minute: Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : daily[k].minute,
+    };
+  }
+  const patch = { daily, updated_at: new Date().toISOString() };
+  if (typeof input?.xDailyEnabled === 'boolean') patch.x_daily_enabled = input.xDailyEnabled && Boolean(current.x_refresh_sealed);
+  const { error } = await db.from('social_settings').upsert({ id: true, ...patch });
+  if (error) throw new SocialError('save_failed', error.message);
+  return readSettings(db);
+}
+
+// ── Instagram ──────────────────────────────────────────────────────────────
+
+export async function instagramStatus(fetcher = fetch) {
+  const creds = await getInstagramCredentials();
+  if (!creds.accessToken || !creds.accountId) return { connected: false, problem: 'INSTAGRAM_ACCOUNT_ID or INSTAGRAM_ACCESS_TOKEN is not set.' };
+  try {
+    const me = await instagramAccount(creds.accessToken, fetcher);
+    return { connected: true, username: me.username, daysLeft: creds.daysLeft, source: creds.source };
+  } catch (e) {
+    return { connected: false, problem: e?.message || 'Instagram did not answer.', daysLeft: creds.daysLeft };
+  }
+}
+
+// ── X connection ───────────────────────────────────────────────────────────
+
+const X_EARLY_MS = 10 * 60_000;
+const X_KEEPALIVE_MS = 7 * 86_400_000;
+
+async function saveXTokens(db, tokens, extra = {}, previousRefresh = null) {
+  const access = seal(tokens.accessToken);
+  const refresh = seal(tokens.refreshToken);
+  if (!access || !refresh) throw new SocialError('no_seal_key', 'SOCIAL_SEAL_KEY is not set, so the X tokens cannot be stored safely.');
+  let q = db.from('social_settings').update({
+    x_access_sealed: access, x_refresh_sealed: refresh, x_access_expires_at: tokens.expiresAt.toISOString(),
+    x_refreshed_at: new Date().toISOString(), x_scopes: tokens.scopes.join(' ') || null, updated_at: new Date().toISOString(), ...extra,
+  }).eq('id', true);
+  if (previousRefresh) q = q.eq('x_refresh_sealed', previousRefresh);
+  const { error } = await q;
+  if (error) throw new SocialError('settings_unavailable', error.message);
+}
+
+function needXClient() {
+  const client = xClient();
+  if (!client) throw new SocialError('x_not_configured', 'X_CLIENT_ID and X_CLIENT_SECRET are not set in Vercel yet.');
+  return client;
+}
+
+export const xRedirectUri = (origin) => `${String(origin).replace(/\/$/, '')}/api/social/x/callback`;
+
+/** Starts "Connect with X": keeps a sealed state + PKCE verifier for 10 minutes and returns X's sign-in link. */
+export async function startXConnect(db, origin) {
+  const client = needXClient();
+  if (!canSeal()) throw new SocialError('no_seal_key', 'SOCIAL_SEAL_KEY is not set, so the X tokens cannot be stored safely.');
+  const state = randomBytes(24).toString('base64url');
+  const verifier = randomBytes(48).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const { error } = await db.from('social_settings').upsert({ id: true, x_pending_sealed: seal(`${state}.${verifier}.${origin}`), x_pending_at: new Date().toISOString() });
+  if (error) throw new SocialError('settings_unavailable', error.message);
+  return xAuthorizeUrl(client, xRedirectUri(origin), state, challenge);
+}
+
+/** X sent the owner back: swap the code for tokens (only when the state matches the pending one). */
+export async function finishXConnect(db, state, code) {
+  const s = await readSettings(db);
+  const pending = s.x_pending_sealed ? open(s.x_pending_sealed) : null;
+  const fresh = s.x_pending_at && Date.now() - Date.parse(s.x_pending_at) < 10 * 60_000;
+  await db.from('social_settings').update({ x_pending_sealed: null, x_pending_at: null }).eq('id', true);
+  const [want, verifier, ...rest] = (pending ?? '').split('.');
+  const origin = rest.join('.');
+  if (!pending || !fresh || !want || !state || want.length !== state.length || want !== state) throw new SocialError('x_state', 'The X sign-in expired or did not match. Press Connect with X again.');
+  const tokens = await exchangeXCode(needXClient(), code, xRedirectUri(origin), verifier);
+  const me = await xMe(tokens.accessToken);
+  await saveXTokens(db, tokens, { x_user_id: me.id, x_username: me.username });
+  const credits = await xCredits(tokens.accessToken).catch(() => null);
+  if (credits) await db.from('social_settings').update({ x_balance: credits.total, x_balance_at: new Date().toISOString() }).eq('id', true);
+  return { username: me.username, credits };
+}
+
+export async function disconnectX(db) {
+  await db.from('social_settings').update({
+    x_access_sealed: null, x_refresh_sealed: null, x_access_expires_at: null, x_refreshed_at: null,
+    x_user_id: null, x_username: null, x_scopes: null, x_daily_enabled: false, updated_at: new Date().toISOString(),
+  }).eq('id', true);
+}
+
+/** A working X access token, refreshed (and the new pair saved) when it is about to run out. Null when not connected. */
+export async function xAccessToken(db, settings, now = new Date(), force = false) {
+  if (!settings.x_refresh_sealed) return null;
+  const expires = settings.x_access_expires_at ? Date.parse(settings.x_access_expires_at) : 0;
+  const current = settings.x_access_sealed ? open(settings.x_access_sealed) : null;
+  if (!force && current && expires - now.getTime() > X_EARLY_MS) return current;
+  const refresh = open(settings.x_refresh_sealed);
+  if (!refresh) throw new SocialError('x_key', 'The saved X tokens cannot be opened (SOCIAL_SEAL_KEY changed?). Connect X again.');
+  try {
+    const tokens = await refreshXToken(needXClient(), refresh);
+    await saveXTokens(db, tokens, {}, settings.x_refresh_sealed);
+    return tokens.accessToken;
+  } catch (e) {
+    const again = await readSettings(db);
+    if (again.x_refresh_sealed !== settings.x_refresh_sealed && again.x_access_sealed && Date.parse(again.x_access_expires_at ?? 0) - Date.now() > X_EARLY_MS) return open(again.x_access_sealed);
+    if (e instanceof XError && e.unauthorized) throw new XError('refresh', 'X no longer accepts the saved refresh token. Connect X again from the dashboard.', 401);
+    throw e;
+  }
+}
+
+/** Refreshes once a week so the connection does not lapse when nothing is posted. */
+export async function keepXAlive(db, settings, now) {
+  if (!settings.x_refresh_sealed) return 'none';
+  const last = settings.x_refreshed_at ? Date.parse(settings.x_refreshed_at) : 0;
+  if (now.getTime() - last < X_KEEPALIVE_MS) return 'fresh';
+  try {
+    await xAccessToken(db, settings, now, true);
+    return 'renewed';
+  } catch {
+    return 'failed';
+  }
+}
+
+async function checkXBalance(db, token) {
+  const c = await xCredits(token);
+  await db.from('social_settings').update({ x_balance: c.total, x_balance_at: new Date().toISOString() }).eq('id', true);
+  return c;
+}
+
+// ── Posts ──────────────────────────────────────────────────────────────────
+
+const POST_FIELDS = 'id, lifecycle_status, title, caption, image_url, slide_urls, deck, kind, sport, slate_date, origin, scheduled_for, posted_at, published_media_id, ig_permalink, error_message, x_enabled, x_text, x_status, x_post_id, x_posted_at, x_error, created_at, updated_at, content_studio_section';
+
+export async function listPosts(db, limit = 40) {
+  const { data, error } = await db.from('social_posts').select(POST_FIELDS).eq('content_studio_section', SECTION).order('created_at', { ascending: false }).limit(limit);
+  if (error) throw new SocialError('list_failed', error.message);
+  return data ?? [];
+}
+
+export async function getPost(db, id) {
+  const { data } = await db.from('social_posts').select('*').eq('id', id).maybeSingle();
+  return data ?? null;
+}
+
+/**
+ * Builds a "Called It" post for one sport and slate: grades, draws the slides,
+ * uploads them and stores the post. Returns { post } or { skip, reason }.
+ * origin "daily" records a skipped row when no market cleared the bar, so the
+ * lineup checks each slate once.
+ */
+export async function createCalledItPost(db, { sport, slateDate, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {} }) {
+  const cfg = SPORTS[sport];
+  if (!cfg) throw new SocialError('bad_sport', `Unknown sport ${sport}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
+  const title = `Called It · ${cfg.label} · ${slateDate}`;
+  const base = { platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: origin === 'daily' ? 'cron_daily' : 'dashboard', kind: 'called_it', sport, slate_date: slateDate, origin };
+
+  const picks = await loadPicks(db, sport, slateDate);
+  // Grade first without team names: most days that settle it, with no outside calls.
+  let deck = buildDeck({ sport, slateDate, picks, teams: new Map() });
+  if (!deck.skip) deck = buildDeck({ sport, slateDate, picks, teams: await loadTeams(sport, picks.map((p) => p.game_id), fetcher) });
+  if (deck.skip) {
+    log('called_it_skip', { sport, slateDate, reason: deck.skip });
+    if (origin === 'daily' && deck.skip === 'no_winning_market') {
+      await db.from('social_posts').insert([{ ...base, lifecycle_status: 'skipped', error_message: 'No market had a winning record, so there is no post for this slate.' }]);
+    }
+    return { skip: deck.skip };
+  }
+
+  const caption = buildCaption(deck);
+  const xText = buildXText(deck);
+  const problems = textProblems(caption, xText);
+  if (problems.length) throw new SocialError('voice', `Caption uses banned phrasing: ${problems.join(', ')}`);
+
+  const [assets, logos] = await Promise.all([
+    loadBrandAssets(cfg.mascot, undefined, fetcher),
+    loadLogos(deck.rows.flatMap((r) => [r.away.logo, r.home.logo]), fetcher),
+  ]);
+  const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
+  const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
+  const slides = [];
+  for (const s of rendered) {
+    const path = `called-it/${sport}/${slateDate}/${stamp}-${s.name}.jpg`;
+    const { error } = await db.storage.from(BUCKET).upload(path, s.jpeg, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+    if (error) throw new SocialError('upload_failed', `Slide upload failed: ${error.message}`);
+    slides.push({ name: s.name, path, url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl });
+  }
+
+  const row = {
+    ...base,
+    lifecycle_status: status,
+    scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+    caption, caption_snapshot: caption, x_text: xText, x_enabled: Boolean(xEnabled),
+    image_url: slides[0].url, image_snapshot_url: slides[0].url, slide_urls: slides,
+    deck: { ...deck, autoCaption: caption, autoXText: xText },
+  };
+  const { data, error } = await db.from('social_posts').insert([row]).select(POST_FIELDS).single();
+  if (error) {
+    // Another tick made the daily post for this slate first.
+    if (/social_posts_called_it_once|duplicate key/i.test(error.message)) return { skip: 'already_made' };
+    throw new SocialError('save_failed', error.message);
+  }
+  log('called_it_created', { sport, slateDate, id: data.id, slides: slides.length, status });
+  return { post: data };
+}
+
+export async function updatePostText(db, id, { caption, xText }) {
+  const patch = { updated_at: new Date().toISOString() };
+  if (typeof caption === 'string') {
+    if (!caption.trim() || caption.length > 2200) throw new SocialError('bad_caption', 'The caption must be 1 to 2,200 characters.');
+    const issues = textProblems(caption, '');
+    if (issues.length) throw new SocialError('voice', `Caption uses banned phrasing: ${issues.join(', ')}`);
+    patch.caption = caption;
+    patch.caption_snapshot = caption;
+  }
+  if (typeof xText === 'string') {
+    if (xLength(xText) > X_TEXT_LIMIT) throw new SocialError('bad_x_text', `The X text is over ${X_TEXT_LIMIT} characters as X counts them.`);
+    patch.x_text = xText;
+  }
+  const { error } = await db.from('social_posts').update(patch).eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']);
+  if (error) throw new SocialError('save_failed', error.message);
+}
+
+export async function setPostStatus(db, id, status, scheduledFor = null) {
+  if (!['draft', 'scheduled', 'skipped'].includes(status)) throw new SocialError('bad_status', 'Unknown status.');
+  if (status === 'scheduled' && !(scheduledFor instanceof Date && !Number.isNaN(scheduledFor.getTime()))) throw new SocialError('bad_time', 'Pick a time.');
+  const { error } = await db.from('social_posts').update({ lifecycle_status: status, scheduled_for: status === 'scheduled' ? scheduledFor.toISOString() : null, error_message: null, updated_at: new Date().toISOString() })
+    .eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed', 'skipped']);
+  if (error) throw new SocialError('save_failed', error.message);
+}
+
+export async function setPostX(db, id, enabled) {
+  const { error } = await db.from('social_posts').update({ x_enabled: Boolean(enabled), updated_at: new Date().toISOString() }).eq('id', id).or('x_status.is.null,x_status.eq.failed');
+  if (error) throw new SocialError('save_failed', error.message);
+}
+
+/** Deletes a post that never went out (and its slide files). Posted ones stay as the record. */
+export async function deletePost(db, id) {
+  const post = await getPost(db, id);
+  if (!post) return;
+  if (post.lifecycle_status === 'posted' || post.lifecycle_status === 'publishing' || post.x_status === 'posted') throw new SocialError('posted', 'A post that went out stays in the record.');
+  // A daily recap is kept as skipped, or the lineup would make it again on the next run.
+  if (post.origin === 'daily') return setPostStatus(db, id, 'skipped');
+  const paths = (post.slide_urls ?? []).map((s) => s.path).filter(Boolean);
+  if (paths.length) await db.storage.from(BUCKET).remove(paths);
+  await db.from('social_posts').delete().eq('id', id);
+}
+
+/** Sends one claimed post ("publishing") to Instagram and records the outcome. Never throws. */
+export async function publishPost(db, post, fetcher = fetch) {
+  const finish = async (patch) => {
+    const { data } = await db.from('social_posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', post.id).select(POST_FIELDS).single();
+    return data ?? { ...post, ...patch };
+  };
+  try {
+    const creds = await getInstagramCredentials();
+    const urls = (post.slide_urls ?? []).map((s) => s.url);
+    const r = await publishCarousel({ userId: creds.accountId, token: creds.accessToken, imageUrls: urls, caption: post.caption }, { fetcher });
+    return finish({ lifecycle_status: 'posted', posted_at: new Date().toISOString(), published_media_id: r.mediaId, ig_permalink: r.permalink, error_message: r.commentError ? `Posted. First comment failed: ${r.commentError}` : null, response_stage: 'published' });
+  } catch (e) {
+    const msg = e instanceof InstagramError ? e.message : `Instagram publishing failed: ${e?.message || e}`;
+    return finish({ lifecycle_status: 'failed', error_message: `${msg} Nothing was posted to Instagram.`.slice(0, 500), response_stage: e?.step || 'publish' });
+  }
+}
+
+/** "Post now" from the dashboard: claims the post, sends it to Instagram, then X when it is on. */
+export async function publishNow(db, id, fetcher = fetch) {
+  const { data: claimed } = await db.from('social_posts').update({ lifecycle_status: 'publishing', updated_at: new Date().toISOString() })
+    .eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']).select('*').maybeSingle();
+  if (!claimed) throw new SocialError('not_postable', 'This post is already going out or has gone out.');
+  const done = await publishPost(db, claimed, fetcher);
+  if (claimed.x_enabled) await publishToX(db, id, { fetcher });
+  return done;
+}
+
+/**
+ * Sends a post to X: up to four slides and its X text. Claims the post first
+ * (x_status "posting"), so it cannot go out twice; a failed one goes again only
+ * when the owner asks (retryFailed). Records the outcome and never throws.
+ */
+export async function publishToX(db, postId, { retryFailed = false, fetcher = fetch } = {}) {
+  const stale = new Date(Date.now() - 15 * 60_000).toISOString();
+  let claim = db.from('social_posts').update({ x_status: 'posting', x_error: null, updated_at: new Date().toISOString() }).eq('id', postId);
+  claim = retryFailed ? claim.or(`x_status.is.null,x_status.eq.failed,and(x_status.eq.posting,updated_at.lt.${stale})`) : claim.is('x_status', null);
+  const { data: post } = await claim.select('*').maybeSingle();
+  if (!post) return null;
+  const finish = async (patch) => {
+    const { data } = await db.from('social_posts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', post.id).select(POST_FIELDS).single();
+    return data ?? { ...post, ...patch };
+  };
+  const fail = (m) => finish({ x_status: 'failed', x_error: String(m).slice(0, 500) });
+  let sent = false;
+  try {
+    const settings = await readSettings(db);
+    const token = await xAccessToken(db, settings);
+    if (!token) return fail('X is not connected. Nothing was posted to X.');
+    const credits = await checkXBalance(db, token).catch(() => null);
+    if (credits && credits.total < X_COST_WITH_LINK) return fail(`X credit balance is $${credits.total.toFixed(2)}, below the $${X_COST_WITH_LINK.toFixed(2)} a post costs. Nothing was posted. Add credit in the X Developer Console.`);
+    const text = post.x_text?.trim() || (post.deck?.kind === 'called_it' ? buildXText(post.deck) : post.title);
+    const slides = post.slide_urls ?? [];
+    const names = pickXSlides(slides.map((s) => s.name));
+    const mediaIds = [];
+    for (const name of names) {
+      const s = slides.find((x) => x.name === name);
+      const res = await fetcher(s.url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      if (!res?.ok) return fail('A slide file could not be read. Rebuild the post, then try again. Nothing was posted to X.');
+      mediaIds.push(await uploadXImage(token, await squareForX(Buffer.from(await res.arrayBuffer())), fetcher));
+    }
+    sent = true;
+    const created = await createXPost(token, text, mediaIds, fetcher);
+    await checkXBalance(db, token).catch(() => null);
+    return finish({ x_status: 'posted', x_post_id: created.id, x_posted_at: new Date().toISOString(), x_error: null });
+  } catch (e) {
+    const msg = e instanceof XError || e instanceof SocialError ? e.message : 'X publishing failed.';
+    if (e instanceof XError && e.step === 'image' && /media\.write|scope|forbidden/i.test(e.message)) return fail(`X refused the images: the token lacks media.write. Connect with X again. Nothing was posted to X. (${msg})`);
+    if (sent && e instanceof XError && e.message.endsWith('network error')) return fail('X did not answer when the post was sent, so it may or may not be live. Check the X account before trying again.');
+    return fail(sent ? msg : `${msg} Nothing was posted to X.`);
+  }
+}
+
+/** Draws a recap again from today's data (replacing a draft, failed or skipped one). Text edits are lost. */
+export async function rebuildPost(db, id, opts = {}) {
+  const post = await getPost(db, id);
+  if (!post || post.kind !== 'called_it') throw new SocialError('not_found', 'Only Called It recaps can be rebuilt.');
+  if (!['draft', 'failed', 'skipped', 'scheduled'].includes(post.lifecycle_status) || post.x_status === 'posted') throw new SocialError('posted', 'A post that went out stays as it is.');
+  const paths = (post.slide_urls ?? []).map((s) => s.path).filter(Boolean);
+  await db.from('social_posts').delete().eq('id', id);
+  if (paths.length) await db.storage.from(BUCKET).remove(paths);
+  const keepSchedule = post.lifecycle_status === 'scheduled' && post.scheduled_for;
+  return createCalledItPost(db, {
+    sport: post.sport, slateDate: post.slate_date, origin: post.origin,
+    status: keepSchedule ? 'scheduled' : 'draft', scheduledFor: keepSchedule ? post.scheduled_for : null,
+    xEnabled: post.x_enabled, ...opts,
+  });
+}
