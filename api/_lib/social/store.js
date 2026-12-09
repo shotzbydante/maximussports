@@ -16,6 +16,7 @@ import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, squareForX, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { normalizeDays, normalizeStyle } from '../../../src/features/social/calledItStyle.js';
 import { pickXSlides, slidesFor } from './calledItSlides.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
 
@@ -31,13 +32,17 @@ export class SocialError extends Error {
 
 // ── Settings ───────────────────────────────────────────────────────────────
 
-const DEFAULT_DAILY = { nba: { enabled: false, hour: 10, minute: 0 }, ncaam: { enabled: false, hour: 11, minute: 30 }, nfl: { enabled: false, hour: 9, minute: 0 } };
+const DEFAULT_DAILY = {
+  nba: { enabled: false, hour: 10, minute: 0, days: 1, theme: 'midnight', mascot: '3d' },
+  ncaam: { enabled: false, hour: 11, minute: 30, days: 1, theme: 'midnight', mascot: '3d' },
+  nfl: { enabled: false, hour: 9, minute: 0, days: 1, theme: 'midnight', mascot: '3d' },
+};
 
 export async function readSettings(db) {
   const { data, error } = await db.from('social_settings').select('*').eq('id', true).maybeSingle();
   if (error) throw new SocialError('settings_unavailable', `social_settings: ${error.message}`);
   const s = data ?? { id: true, time_zone: 'America/Los_Angeles', x_daily_enabled: false };
-  s.daily = { ...DEFAULT_DAILY, ...(s.daily ?? {}) };
+  s.daily = Object.fromEntries(Object.entries(DEFAULT_DAILY).map(([k, d]) => [k, { ...d, ...(s.daily?.[k] ?? {}) }]));
   return s;
 }
 
@@ -69,8 +74,12 @@ export async function saveSettings(db, input) {
     if (!v) continue;
     const hour = Number(v.hour);
     const minute = Number(v.minute);
+    const look = normalizeStyle({ theme: v.theme ?? daily[k].theme, mascot: v.mascot ?? daily[k].mascot });
     daily[k] = {
       enabled: Boolean(v.enabled),
+      days: normalizeDays(v.days ?? daily[k].days),
+      theme: look.theme,
+      mascot: look.mascot,
       hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : daily[k].hour,
       minute: Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : daily[k].minute,
     };
@@ -255,7 +264,7 @@ async function checkXBalance(db, token) {
 
 // ── Posts ──────────────────────────────────────────────────────────────────
 
-const POST_FIELDS = 'id, lifecycle_status, title, caption, image_url, slide_urls, deck, kind, sport, slate_date, origin, scheduled_for, posted_at, published_media_id, ig_permalink, error_message, x_enabled, x_text, x_status, x_post_id, x_posted_at, x_error, created_at, updated_at, content_studio_section';
+const POST_FIELDS = 'id, lifecycle_status, title, caption, image_url, slide_urls, deck, kind, sport, slate_date, origin, scheduled_for, posted_at, published_media_id, ig_permalink, error_message, x_enabled, x_text, x_status, x_post_id, x_posted_at, x_error, response_stage, created_at, updated_at, content_studio_section';
 
 export async function listPosts(db, limit = 40) {
   const { data, error } = await db.from('social_posts').select(POST_FIELDS).eq('content_studio_section', SECTION).order('created_at', { ascending: false }).limit(limit);
@@ -268,27 +277,56 @@ export async function getPost(db, id) {
   return data ?? null;
 }
 
+const given = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null && v !== ''));
+
+const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('-3d', '-2d') : style.mascot === 'none' ? null : cfg.mascot);
+
+/** Draws a deck's slides and uploads them. Returns [{ name, path, url }]. */
+async function drawSlides(db, deck, fetcher) {
+  const cfg = SPORTS[deck.sport];
+  const style = normalizeStyle(deck.style);
+  const [assets, logos] = await Promise.all([
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher),
+    loadLogos(deck.rows.flatMap((r) => [r.away.logo, r.home.logo]), fetcher),
+  ]);
+  const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
+  const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
+  const slides = [];
+  for (const s of rendered) {
+    const path = `called-it/${deck.sport}/${deck.slateDate}/${stamp}-${s.name}.jpg`;
+    const { error } = await db.storage.from(BUCKET).upload(path, s.jpeg, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
+    if (error) throw new SocialError('upload_failed', `Slide upload failed: ${error.message}`);
+    slides.push({ name: s.name, path, url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl });
+  }
+  return slides;
+}
+
+export const calledItTitle = (cfg, slateDate, days) => `Called It · ${cfg.label} · ${slateDate}${normalizeDays(days) === 7 ? ' · 7 days' : ''}`;
+
 /**
- * Builds a "Called It" post for one sport and slate: grades, draws the slides,
+ * Builds a "Called It" post for one sport over the slate (days 1) or the 7
+ * slates ending on it (days 7): grades, draws the slides in the chosen look,
  * uploads them and stores the post. Returns { post } or { skip, reason }.
  * origin "daily" records a skipped row when no market cleared the bar, so the
  * lineup checks each slate once.
  */
-export async function createCalledItPost(db, { sport, slateDate, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {} }) {
+export async function createCalledItPost(db, { sport, slateDate, days = 1, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {} }) {
   const cfg = SPORTS[sport];
   if (!cfg) throw new SocialError('bad_sport', `Unknown sport ${sport}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
-  const title = `Called It · ${cfg.label} · ${slateDate}`;
+  const span = normalizeDays(days);
+  const look = normalizeStyle(style ?? {});
+  const title = calledItTitle(cfg, slateDate, span);
   const base = { platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: origin === 'daily' ? 'cron_daily' : 'dashboard', kind: 'called_it', sport, slate_date: slateDate, origin };
 
-  const picks = await loadPicks(db, sport, slateDate);
+  const picks = await loadPicks(db, sport, slateDate, span);
   // Grade first without team names: most days that settle it, with no outside calls.
-  let deck = buildDeck({ sport, slateDate, picks, teams: new Map() });
-  if (!deck.skip) deck = buildDeck({ sport, slateDate, picks, teams: await loadTeams(sport, picks.map((p) => p.game_id), fetcher) });
+  let deck = buildDeck({ sport, slateDate, picks, teams: new Map(), days: span, style: look });
+  if (!deck.skip) deck = buildDeck({ sport, slateDate, picks, teams: await loadTeams(sport, picks.map((p) => p.game_id), fetcher), days: span, style: look });
   if (deck.skip) {
-    log('called_it_skip', { sport, slateDate, reason: deck.skip });
+    log('called_it_skip', { sport, slateDate, days: span, reason: deck.skip });
     if (origin === 'daily' && deck.skip === 'no_winning_market') {
-      await db.from('social_posts').insert([{ ...base, lifecycle_status: 'skipped', error_message: 'No market had a winning record, so there is no post for this slate.' }]);
+      await db.from('social_posts').insert([{ ...base, lifecycle_status: 'skipped', error_message: `No market had a winning record over ${span === 7 ? 'the last 7 days' : 'the slate'}, so there is no post.` }]);
     }
     return { skip: deck.skip };
   }
@@ -298,27 +336,14 @@ export async function createCalledItPost(db, { sport, slateDate, origin = 'manua
   const problems = textProblems(caption, xText);
   if (problems.length) throw new SocialError('voice', `Caption uses banned phrasing: ${problems.join(', ')}`);
 
-  const [assets, logos] = await Promise.all([
-    loadBrandAssets(cfg.mascot, undefined, fetcher),
-    loadLogos(deck.rows.flatMap((r) => [r.away.logo, r.home.logo]), fetcher),
-  ]);
-  const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
-  const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
-  const slides = [];
-  for (const s of rendered) {
-    const path = `called-it/${sport}/${slateDate}/${stamp}-${s.name}.jpg`;
-    const { error } = await db.storage.from(BUCKET).upload(path, s.jpeg, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
-    if (error) throw new SocialError('upload_failed', `Slide upload failed: ${error.message}`);
-    slides.push({ name: s.name, path, url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl });
-  }
-
+  const slides = await drawSlides(db, deck, fetcher);
   const row = {
     ...base,
     lifecycle_status: status,
     scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
     caption, caption_snapshot: caption, x_text: xText, x_enabled: Boolean(xEnabled),
     image_url: slides[0].url, image_snapshot_url: slides[0].url, slide_urls: slides,
-    deck: { ...deck, autoCaption: caption, autoXText: xText },
+    deck: { ...deck, sendInstagram: sendInstagram !== false, autoCaption: caption, autoXText: xText },
   };
   const { data, error } = await db.from('social_posts').insert([row]).select(POST_FIELDS).single();
   if (error) {
@@ -326,8 +351,40 @@ export async function createCalledItPost(db, { sport, slateDate, origin = 'manua
     if (/social_posts_called_it_once|duplicate key/i.test(error.message)) return { skip: 'already_made' };
     throw new SocialError('save_failed', error.message);
   }
-  log('called_it_created', { sport, slateDate, id: data.id, slides: slides.length, status });
+  log('called_it_created', { sport, slateDate, days: span, id: data.id, slides: slides.length, status });
   return { post: data };
+}
+
+/** New colours or mascot on the same results: redraws the slides only. Text and schedule stay. */
+export async function restylePost(db, id, style, fetcher = fetch) {
+  const post = await getPost(db, id);
+  if (!post || post.kind !== 'called_it' || !post.deck?.rows) throw new SocialError('not_found', 'Only Called It recaps can be restyled.');
+  if (!['draft', 'scheduled', 'failed'].includes(post.lifecycle_status) || post.x_status === 'posted') throw new SocialError('posted', 'A post that went out stays as it is.');
+  const deck = { ...post.deck, style: normalizeStyle({ ...post.deck.style, ...given(style) }) };
+  const slides = await drawSlides(db, deck, fetcher);
+  const { data, error } = await db.from('social_posts').update({
+    deck, slide_urls: slides, image_url: slides[0].url, image_snapshot_url: slides[0].url, updated_at: new Date().toISOString(),
+  }).eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']).select(POST_FIELDS).maybeSingle();
+  if (error || !data) {
+    await db.storage.from(BUCKET).remove(slides.map((x) => x.path));
+    throw new SocialError('save_failed', error?.message || 'The post changed while it was being redrawn. Reload and try again.');
+  }
+  const old = (post.slide_urls ?? []).map((x) => x.path).filter(Boolean);
+  if (old.length) await db.storage.from(BUCKET).remove(old);
+  return { post: data };
+}
+
+/** Where a post goes: Instagram, X, or both. At least one must stay on. */
+export async function setPostDestinations(db, id, { instagram, x }) {
+  const post = await getPost(db, id);
+  if (!post) throw new SocialError('not_found', 'Post not found.');
+  if (!['draft', 'scheduled', 'failed'].includes(post.lifecycle_status)) throw new SocialError('posted', 'This post has already gone out.');
+  const ig = instagram !== false;
+  const toX = Boolean(x);
+  if (!ig && !toX) throw new SocialError('no_destination', 'Keep at least one of Instagram or X ticked.');
+  const { error } = await db.from('social_posts').update({ deck: { ...(post.deck ?? {}), sendInstagram: ig }, x_enabled: toX, updated_at: new Date().toISOString() })
+    .eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']);
+  if (error) throw new SocialError('save_failed', error.message);
 }
 
 export async function updatePostText(db, id, { caption, xText }) {
@@ -389,14 +446,41 @@ export async function publishPost(db, post, fetcher = fetch) {
   }
 }
 
-/** "Post now" from the dashboard: claims the post, sends it to Instagram, then X when it is on. */
+/**
+ * Sends a claimed ("publishing") post where it is meant to go: Instagram
+ * unless its Instagram box is unticked, then X when X is on. X goes out even
+ * when Instagram did not take the post. An X-only post is "posted" only when
+ * X took it. Never throws.
+ */
+export async function sendClaimedPost(db, claimed, fetcher = fetch) {
+  const toInstagram = claimed.deck?.sendInstagram !== false;
+  let done = claimed;
+  if (toInstagram) done = await publishPost(db, claimed, fetcher);
+  if (!toInstagram && !claimed.x_enabled) {
+    const { data } = await db.from('social_posts').update({ lifecycle_status: 'failed', error_message: 'Neither Instagram nor X is ticked, so nothing was sent.', updated_at: new Date().toISOString() }).eq('id', claimed.id).select(POST_FIELDS).single();
+    return data ?? done;
+  }
+  if (claimed.x_enabled) {
+    const x = await publishToX(db, claimed.id, { retryFailed: true, fetcher });
+    if (!toInstagram) {
+      const ok = x?.x_status === 'posted';
+      const { data } = await db.from('social_posts').update(ok
+        ? { lifecycle_status: 'posted', posted_at: new Date().toISOString(), response_stage: 'x_only', error_message: null, updated_at: new Date().toISOString() }
+        : { lifecycle_status: 'failed', response_stage: 'x_only', error_message: 'X did not take this X-only post (details under X). Nothing went to Instagram.', updated_at: new Date().toISOString() })
+        .eq('id', claimed.id).select(POST_FIELDS).single();
+      return data ?? done;
+    }
+    if (x) done = { ...done, x_status: x.x_status, x_post_id: x.x_post_id, x_error: x.x_error, x_posted_at: x.x_posted_at };
+  }
+  return done;
+}
+
+/** "Post now" from the dashboard: claims the post, then sends it (Instagram and/or X). */
 export async function publishNow(db, id, fetcher = fetch) {
   const { data: claimed } = await db.from('social_posts').update({ lifecycle_status: 'publishing', updated_at: new Date().toISOString() })
     .eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']).select('*').maybeSingle();
   if (!claimed) throw new SocialError('not_postable', 'This post is already going out or has gone out.');
-  const done = await publishPost(db, claimed, fetcher);
-  if (claimed.x_enabled) await publishToX(db, id, { fetcher });
-  return done;
+  return sendClaimedPost(db, claimed, fetcher);
 }
 
 /**
@@ -455,7 +539,8 @@ export async function rebuildPost(db, id, opts = {}) {
   const keepSchedule = post.lifecycle_status === 'scheduled' && post.scheduled_for;
   return createCalledItPost(db, {
     sport: post.sport, slateDate: post.slate_date, origin: post.origin,
+    days: opts.days ?? post.deck?.days ?? 1, style: { ...(post.deck?.style ?? {}), ...given(opts.style) }, sendInstagram: post.deck?.sendInstagram !== false,
     status: keepSchedule ? 'scheduled' : 'draft', scheduledFor: keepSchedule ? post.scheduled_for : null,
-    xEnabled: post.x_enabled, ...opts,
+    xEnabled: post.x_enabled, fetcher: opts.fetcher, log: opts.log,
   });
 }

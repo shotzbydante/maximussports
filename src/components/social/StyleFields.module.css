@@ -1,0 +1,13 @@
+.wrap { display: grid; gap: 10px; }
+.set { border: 0; padding: 0; margin: 0; min-width: 0; }
+.legend { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #5d6f8a; margin-bottom: 6px; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; }
+.option { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(15, 35, 70, .16); background: #fff; border-radius: 99px; padding: 3px 12px 3px 4px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 32px; }
+.option:not(:has(.dot)):not(:has(.picker)) { padding-left: 12px; }
+.option:focus-within { outline: 2px solid #1668e3; outline-offset: 2px; }
+.on { border-color: #0b1b33; box-shadow: 0 0 0 2px rgba(11, 27, 51, .2); }
+.dot { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+.picker { width: 24px; height: 24px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; }
+.picker::-webkit-color-swatch-wrapper { padding: 0; }
+.picker::-webkit-color-swatch { border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

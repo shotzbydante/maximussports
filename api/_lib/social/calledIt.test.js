@@ -128,3 +128,33 @@ describe('text', () => {
     expect(html).not.toContain('<img src=x>');
   });
 });
+
+describe('7-day recaps and looks', () => {
+  const week = () => [pick({ status: 'won' }), pick({ status: 'won' }), pick({ status: 'won' }), pick({ status: 'lost' }), pick({ status: 'won', side: 'over' })];
+
+  it('labels the window and tags the link', () => {
+    const deck = buildDeck({ sport: 'nba', slateDate: '2026-12-08', picks: week(), teams: new Map(), days: 7, style: { theme: 'heat', mascot: '2d' } });
+    expect(deck.days).toBe(7);
+    expect(deck.day).toBe('Dec 2–8');
+    expect(deck.fromDate).toBe('2026-12-02');
+    expect(buildCaption(deck)).toMatch(/A week of NBA receipts, Dec 2–8/);
+    const xt = buildXText(deck);
+    expect(xt).toMatch(/last 7 days/);
+    expect(xt).toMatch(/called_it_nba_20261208_7d/);
+    expect(xLength(xt)).toBeLessThanOrEqual(X_TEXT_TARGET);
+  });
+
+  it('a week tolerates a few ungraded picks from last night', () => {
+    const picks = [...week(), pick({ status: 'pending' })];
+    expect(buildDeck({ sport: 'nba', slateDate: '2026-12-08', picks, teams: new Map(), days: 7 }).skip).toBeUndefined();
+  });
+
+  it('draws pale themes with navy text and the navy wordmark, and can drop the mascot', () => {
+    const deck = buildDeck({ sport: 'nba', slateDate: '2026-12-08', picks: week(), teams: new Map(), days: 1, style: { theme: 'ice', mascot: 'none' } });
+    const assets = { font500: '', font700: '', font800: '', logo: 'data:white', logoNavy: 'data:navy', mascot: 'data:mascot', logos: {} };
+    const cover = slidesFor(deck, assets, SPORTS.nba)[0].html;
+    expect(cover).toContain('--fg:#0b1b33');
+    expect(cover).toContain('data:navy');
+    expect(cover).not.toContain('data:mascot');
+  });
+});
