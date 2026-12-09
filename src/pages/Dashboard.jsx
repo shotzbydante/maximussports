@@ -1486,6 +1486,7 @@ export default function Dashboard() {
         <div className={styles.pageHeaderLeft}>
           <h1 className={styles.pageTitle}>Social Content Studio</h1>
           <span className={styles.adminBadge}>Admin Only</span>
+          <Link to="/dashboard/social" className={styles.adminBadge}>Social queue →</Link>
           {availableStudioWorkspaces.length > 1 && (
             <div className={styles.workspacePills}>
               {availableStudioWorkspaces.map(ws => (
