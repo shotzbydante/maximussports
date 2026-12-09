@@ -42,6 +42,29 @@ describe('team sheet', () => {
       return { ok: true, json: async () => body };
     };
     const sheet = await loadTeamSheet('ncaam', 'basketball/mens-college-basketball', [{ id: '11', name: 'Marquette', logo: null, abbr: 'MARQ', color: '#003366' }], fetcher);
-    expect(sheet).toEqual([expect.objectContaining({ name: 'Marquette', record: '8-1', standing: '1st in Big East', seed: 'AP No. 3', ats: '2-0' })]);
+    // December, before league play: the standing shows just the conference.
+    expect(sheet[0].standing).toBe(new Date().getUTCMonth() >= 10 ? 'Big East' : '1st in Big East');
+    expect(sheet).toEqual([expect.objectContaining({ name: 'Marquette', record: '8-1', seed: 'AP No. 3', ats: '2-0' })]);
+  });
+});
+
+describe('standingText', () => {
+  it('drops the stray "Division" and the line when the seed says the same', async () => {
+    const { standingText } = await import('./teamSheet.js');
+    expect(standingText('nba', '14th in Eastern Conference Division', { seed: '14th seed in the East' })).toBeNull();
+    expect(standingText('nba', '14th in Eastern Conference Division')).toBe('14th in Eastern Conference');
+    expect(standingText('nba', '5th in Atlantic Division', { seed: '13th seed in the East' })).toBe('5th in Atlantic Division');
+  });
+  it('shows only the conference for college teams before league play', async () => {
+    const { standingText } = await import('./teamSheet.js');
+    expect(standingText('ncaam', '1st in MEAC', { confGames: 0 })).toBe('MEAC');
+    expect(standingText('ncaam', '1st in Ivy', { now: new Date('2026-12-09T12:00:00Z') })).toBe('Ivy');
+    expect(standingText('ncaam', '3rd in Big Ten', { now: new Date('2027-02-01T12:00:00Z') })).toBe('3rd in Big Ten');
+    expect(standingText('ncaam', '3rd in Big Ten', { confGames: 4, now: new Date('2026-12-09T12:00:00Z') })).toBe('3rd in Big Ten');
+  });
+  it('names the conference seed for a team filed straight under its conference', async () => {
+    const { teamFacts } = await import('./teamSheet.js');
+    const f = teamFacts('nba', { team: { standingSummary: '14th in Eastern Conference Division', groups: { id: '5', isConference: true, parent: { id: '9' } }, record: { items: [{ type: 'total', summary: '5-16', stats: [{ name: 'playoffSeed', value: 14 }] }] } } });
+    expect(f).toEqual({ record: '5-16', standing: null, seed: '14th seed in the East' });
   });
 });

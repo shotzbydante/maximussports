@@ -74,7 +74,7 @@ export function completedGames(schedule, teamId) {
     const mine = scoreOf(me);
     const theirs = scoreOf(them);
     if (!me || mine == null || theirs == null) continue;
-    out.push({ id: String(ev.id), mine, theirs, home: me.homeAway === 'home' });
+    out.push({ id: String(ev.id), mine, theirs, home: me.homeAway === 'home', conf: comp.conferenceCompetition == null ? null : comp.conferenceCompetition === true });
   }
   return out;
 }
@@ -97,20 +97,41 @@ export function atsRecord(games, homeSpreads) {
 
 export const atsText = (t) => (t && t.played && t.lined / t.played >= MIN_ATS_COVERAGE ? `${t.w}-${t.l}${t.p ? `-${t.p}` : ''}` : null);
 
+/**
+ * ESPN's standing line, made readable. Teams filed straight under a conference
+ * get "14th in Eastern Conference Division": drop the stray "Division", and
+ * drop the line when the seed says the same thing. A college team with no
+ * conference game yet is "1st" in a table of zeros, so show just the
+ * conference name until league play starts. ESPN schedules often leave the
+ * conference flag out (confGames null); then November and December count as
+ * before league play.
+ */
+export function standingText(sport, summary, { seed = null, confGames = null, now = new Date() } = {}) {
+  if (!summary) return null;
+  const s = String(summary).replace(/\bConference Division\b/, 'Conference').trim();
+  if (sport === 'ncaam') {
+    const preLeague = confGames === 0 || (confGames == null && now.getUTCMonth() >= 10);
+    if (preLeague) return s.replace(/^\S+\s+in\s+/i, '') || null;
+    return s;
+  }
+  if (/\bConference\b/.test(s) && !/\bDivision\b/.test(s) && seed) return null;
+  return s;
+}
+
 /** Standing, seed and record from ESPN's team page. */
-export function teamFacts(sport, body) {
+export function teamFacts(sport, body, { confGames = null } = {}) {
   const team = body?.team ?? {};
   const total = (team.record?.items ?? []).find((r) => r.type === 'total') ?? team.record?.items?.[0];
   const stat = (name) => total?.stats?.find((x) => x.name === name)?.value;
   const seed = Number(stat('playoffSeed'));
-  const conf = CONFERENCE[sport]?.[Number(team.groups?.parent?.id)];
+  const conf = CONFERENCE[sport]?.[Number(team.groups?.parent?.id)] ?? (team.groups?.isConference ? CONFERENCE[sport]?.[Number(team.groups?.id)] : undefined);
   const rank = Number(team.rank);
   let seedText = null;
   if (sport === 'ncaam') seedText = rank >= 1 && rank <= 25 ? `AP No. ${rank}` : null;
   else if (seed >= 1) seedText = `${ordinal(seed)} seed${conf ? ` in the ${conf}` : ''}`;
   return {
     record: total?.summary ?? null,
-    standing: team.standingSummary ?? null,
+    standing: standingText(sport, team.standingSummary, { seed: seedText, confGames }),
     seed: seedText,
   };
 }
@@ -133,7 +154,8 @@ export async function loadTeamSheet(sport, espnPath, teams, fetcher = fetch) {
     if (hs != null) spreads.set(id, hs);
   });
   return list.map((t, i) => {
-    const facts = teamFacts(sport, pages[i]);
+    const flagged = games[i].some((g) => g.conf != null);
+    const facts = teamFacts(sport, pages[i], { confGames: flagged ? games[i].filter((g) => g.conf).length : null });
     const ats = games[i].length ? atsRecord(games[i], spreads) : null;
     return { id: t.id, name: t.name, abbr: t.abbr, color: t.color, logo: t.logo, ...facts, ats: atsText(ats), atsGames: ats?.lined ?? 0 };
   }).filter((t) => t.record || t.standing || t.ats);
