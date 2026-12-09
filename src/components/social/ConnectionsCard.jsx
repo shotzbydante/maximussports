@@ -64,16 +64,22 @@ function Row({ label, children }) {
   );
 }
 
-function LastFailed({ row, destination }) {
+function LastFailed({ row, destination, sentAt }) {
   if (!row) return <Row label="Last failed try">None</Row>;
   const c = failureCause(row, destination);
-  const at = destination === 'x' ? row.x_posted_at || row.created_at : row.created_at;
+  const at = destination === 'x' ? row.x_posted_at || row.updated_at || row.created_at : row.updated_at || row.created_at;
+  // A post that went through after this failure means the problem is behind us.
+  const fixed = sentAt && Date.parse(sentAt) > Date.parse(at);
   return (
     <Row label="Last failed try">
-      <span>{when(at)} · {row.title}</span>
-      <span className={`${styles.cause} ${styles[`cause_${c.cause}`]}`}>{c.label}</span>
-      {c.summary && <span className={styles.small}>{c.summary}</span>}
-      {c.hint && <span className={styles.small}>{c.hint}</span>}
+      <span className={fixed ? styles.small : ''}>{when(at)} · {row.title}</span>
+      {fixed
+        ? <span className={styles.small}>Fixed since: a later post went through ({c.label.toLowerCase()} at the time).</span>
+        : <>
+          <span className={`${styles.cause} ${styles[`cause_${c.cause}`]}`}>{c.label}</span>
+          {c.summary && <span className={styles.small}>{c.summary}</span>}
+          {c.hint && <span className={styles.small}>{c.hint}</span>}
+        </>}
     </Row>
   );
 }
@@ -205,7 +211,7 @@ export default function ConnectionsCard({ id = 'connections', startOpen = true }
             <Row label="Last post sent by this site">
               {ig.lastSent ? <>{when(ig.lastSent.posted_at || ig.lastSent.created_at)} · {ig.lastSent.title}{igSentLink && <> · <a href={igSentLink} target="_blank" rel="noreferrer">open ↗</a></>}</> : 'None yet'}
             </Row>
-            <LastFailed row={ig.lastFailed} destination="instagram" />
+            <LastFailed row={ig.lastFailed} destination="instagram" sentAt={ig.lastSent?.posted_at || ig.lastSent?.created_at} />
           </div>
 
           {/* ── X ── */}
@@ -244,7 +250,7 @@ export default function ConnectionsCard({ id = 'connections', startOpen = true }
                 <Row label="Last post sent by this site">
                   {x.lastSent ? <>{when(x.lastSent.x_posted_at)} · {x.lastSent.title}</> : 'None yet'}
                 </Row>
-                <LastFailed row={x.lastFailed} destination="x" />
+                <LastFailed row={x.lastFailed} destination="x" sentAt={x.lastSent?.x_posted_at} />
                 {xTest && (
                   <p className={xTest.ok ? styles.okText : styles.error} role="status">
                     {xTest.ok ? `Live test passed ${when(xTest.at)}: X answered as @${xTest.username}.` : `Live test failed: ${xTest.problem}`}

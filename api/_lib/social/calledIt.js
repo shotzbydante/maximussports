@@ -27,8 +27,8 @@ export const SPORTS = {
     key: 'ncaam', label: 'College hoops', espn: 'basketball/mens-college-basketball', field: 'court', mascot: 'basketball-3d.webp',
     // Shown beside the kicker on the cover and beside the wordmark in every footer.
     leagueLogo: 'ncaa-logo.png',
-    tiers: ['tier1', 'tier2'], path: '/ncaam/insights', start: 'tip-off', end: 'final buzzer', emoji: '🎓',
-    tags: ['#CollegeBasketball', '#MarchMadness', '#CBB', '#SportsBetting'], nameField: 'shortDisplayName', noun: 'night',
+    tiers: ['tier1', 'tier2'], path: '/ncaam/insights', start: 'tip-off', end: 'final buzzer', emoji: '🏀',
+    tags: ['#CollegeBasketball', '#MarchMadness', '#CBB', '#SportsBetting'], nameField: 'location', noun: 'night',
   },
   nfl: {
     key: 'nfl', label: 'NFL', espn: 'football/nfl', field: 'yards', mascot: 'football-3d.webp',
@@ -264,7 +264,7 @@ export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = nu
     const away = teamFor(teams, p, 'away');
     const home = teamFor(teams, p, 'home');
     return {
-      gameId: String(p.game_id), market: p.market_type, tier: p.tier, won: p.status === 'won', push: p.status === 'push',
+      gameId: String(p.game_id), market: p.market_type, side: p.selection_side, tier: p.tier, won: p.status === 'won', push: p.status === 'push',
       pick: pickLabel(p, teams), away, home, awayScore: p.awayScore, homeScore: p.homeScore,
       total: p.awayScore != null && p.homeScore != null ? p.awayScore + p.homeScore : null,
       reason: reason(p, teams), margin: margin(p),
@@ -301,24 +301,33 @@ export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = nu
 // ── Text ───────────────────────────────────────────────────────────────────
 
 const statLine = (st) => `${st.record} on ${st.label} (${unitsText(st.units)})`;
+
+/** An emoji that says what kind of win it was: unders run cold, overs hot. */
+const STAT_EMOJI = { under: '🧊', over: '🔥', top: '⭐', total: '🎯', runline: '📐', moneyline: '💰' };
+const statEmoji = (st) => STAT_EMOJI[st.id] ?? '📊';
+function rowEmoji(r) {
+  if (r.market === 'total') return r.side === 'over' ? '🔥' : '🧊';
+  if (r.market === 'moneyline') return '💰';
+  return /underdog/.test(r.reason) ? '🐶' : '🎯';
+}
 const tagOf = (s) => `#${String(s).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '')}`;
 
 export function buildCaption(deck) {
   const cfg = SPORTS[deck.sport];
   const lines = [];
   lines.push(deck.days === 7
-    ? `✅ CALLED IT. A week of ${deck.sportLabel} receipts, ${deck.day}.`
-    : `✅ CALLED IT. ${deck.sportLabel} receipts from ${deck.day} are in.`);
+    ? `✅ CALLED IT. ${cfg.emoji} A week of ${deck.sportLabel} receipts, ${deck.day}.`
+    : `✅ CALLED IT. ${cfg.emoji} ${deck.sportLabel} receipts from ${deck.day} are in.`);
   const heroSub = deck.hero.id === 'top' ? ' Our highest-confidence tier.' : '';
-  lines.push(`${statLine(deck.hero)}.${heroSub} Posted before ${cfg.start}, graded after the ${cfg.end}.${deck.misses ? ` The miss${deck.misses > 1 ? 'es are' : ' is'} on slide 2 too.` : ''}`);
+  lines.push(`${statEmoji(deck.hero)} ${statLine(deck.hero)}.${heroSub} Posted before ${cfg.start}, graded after the ${cfg.end}.${deck.misses ? ` The miss${deck.misses > 1 ? 'es are' : ' is'} on slide 2 too.` : ''}`);
   const hl = deck.rows.filter((r) => r.won).slice(0, 4);
   if (hl.length) {
-    lines.push(['Some favorites:', ...hl.map((r) => `${cfg.emoji} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
+    lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
   }
   if (deck.stats.length > 1) {
-    lines.push([`The ${deck.days === 7 ? 'week' : cfg.noun} in numbers:`, ...deck.stats.map((st) => `📈 ${statLine(st)}`)].join('\n'));
+    lines.push([`📊 The ${deck.days === 7 ? 'week' : cfg.noun} in numbers:`, ...deck.stats.map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));
   }
-  lines.push(`Every pick is timestamped before ${cfg.start} and graded in public, win or lose. Today's board is up. Link in bio 🔗`);
+  lines.push(`🔒 Every pick is locked before ${cfg.start} and graded in public, win or lose.\n👉 Today's board is up. Link in bio 🔗`);
   const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 4);
   const body = ensureResponsibleLine(lines.join('\n\n'));
   return `${body}\n\n${[...cfg.tags, ...teamTags, '#MaximusSports'].join(' ')}`;
@@ -328,11 +337,11 @@ export function buildCaption(deck) {
 export function buildXText(deck) {
   const cfg = SPORTS[deck.sport];
   const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${deck.days === 7 ? '_7d' : ''}`;
-  const head = deck.days === 7 ? `✅ Called it. ${deck.sportLabel}, last 7 days:` : `✅ Called it. ${deck.sportLabel}, ${deck.day}:`;
-  const main = `${statLine(deck.hero)}`;
-  const more = deck.stats.slice(1, 3).map((st) => `📈 ${statLine(st)}`).join('\n');
-  const best = deck.spotlights[0] ? `${cfg.emoji} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
-  const proof = `Posted before ${cfg.start}, graded in public.`;
+  const head = deck.days === 7 ? `✅ Called it. ${cfg.emoji} ${deck.sportLabel}, last 7 days:` : `✅ Called it. ${cfg.emoji} ${deck.sportLabel}, ${deck.day}:`;
+  const main = `${statEmoji(deck.hero)} ${statLine(deck.hero)}`;
+  const more = deck.stats.slice(1, 3).map((st) => `${statEmoji(st)} ${statLine(st)}`).join('\n');
+  const best = deck.spotlights[0] ? `${rowEmoji(deck.spotlights[0])} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
+  const proof = `🔒 Locked before ${cfg.start}, graded in public.`;
   const cta = `Today's board 👇\n${link}`;
   const tags = cfg.tags.slice(0, 2).join(' ');
   const options = [
