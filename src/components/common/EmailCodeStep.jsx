@@ -1,5 +1,5 @@
 /**
- * EmailCodeStep — the 6-digit code box, shown right where the reader gave
+ * EmailCodeStep — the emailed code box, shown right where the reader gave
  * their email.
  *
  * Why it is here and not only in a bar at the top of the page: inside
@@ -10,7 +10,7 @@
  * place of the email field, and opening the page without confirming is one
  * tap below it.
  *
- * Six digits submit by themselves, so the code iOS offers above the keyboard
+ * A whole code (CODE_LENGTH digits) submits by itself, so the code iOS offers above the keyboard
  * (it reads it from Mail) confirms in one tap. On success the page goes
  * through /auth/callback, the same door as the emailed link.
  */
@@ -18,7 +18,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { getSupabase } from '../../lib/supabaseClient';
 import {
   requestSignupEmail, verifySignupCode, codeErrorMessage, cleanCode, isCompleteCode, callbackPath,
-  sendCountsAsSent, RESEND_COOLDOWN_SECONDS,
+  sendCountsAsSent, RESEND_COOLDOWN_SECONDS, CODE_LENGTH, CODE_WORD, isFullCode,
 } from '../../features/account/signupFlow';
 import { emailProvider } from '../../features/account/emailAddress';
 import {
@@ -83,9 +83,9 @@ export default function EmailCodeStep({
     const v = cleanCode(e.target.value);
     setCode(v);
     if (error) setError('');
-    // Six digits is a whole code: send it without waiting for a tap. Not the
-    // same six twice, so a wrong code does not loop.
-    if (v.length === 6 && v !== lastTried.current) verify(v, { auto: true });
+    // A whole code sends itself, without waiting for a tap. Not the same code
+    // twice, so a wrong one does not loop.
+    if (isFullCode(v) && v !== lastTried.current) verify(v, { auto: true });
   }
 
   async function resend() {
@@ -118,14 +118,14 @@ export default function EmailCodeStep({
     <div className={`${styles.step} ${variant === 'bar' ? styles.bar : ''}`} aria-live="polite">
       {intro ?? (
         <>
-          <p className={styles.title}>Check your email for a 6-digit code</p>
+          <p className={styles.title}>Check your email for a {CODE_WORD} code</p>
           <p className={styles.text}>
-            We sent it to <span className={styles.email}>{email}</span>. Enter it here to finish. It can take a minute, and it may be in Promotions or Spam.
+            We sent it to <span className={styles.email}>{email}</span>. It is in the subject line, so you can read it off the notification. It can take a minute, and it may be in Promotions or Spam.
           </p>
         </>
       )}
       <form className={styles.form} onSubmit={(e) => { e.preventDefault(); verify(code); }} noValidate>
-        <label className={styles.srOnly} htmlFor={id}>6-digit code</label>
+        <label className={styles.srOnly} htmlFor={id}>{CODE_WORD} code</label>
         <input
           ref={inputRef}
           id={id}
@@ -134,7 +134,7 @@ export default function EmailCodeStep({
           inputMode="numeric"
           pattern="[0-9]*"
           autoComplete="one-time-code"
-          placeholder="123456"
+          placeholder={"12345678".slice(0, CODE_LENGTH)}
           maxLength={10}
           value={code}
           onChange={onInput}

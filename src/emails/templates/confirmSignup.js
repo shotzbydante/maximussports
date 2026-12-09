@@ -8,8 +8,10 @@
  * football first. The raw link is the fallback and sits last, small.
  *
  * The code is the same confirmation as the button, for someone who signed up
- * inside an app's browser (Instagram, Facebook) and wants to finish there. It
- * also leads the subject line, so it can be read off the notification.
+ * inside an app's browser (Instagram, Facebook) and wants to finish there.
+ * Since December 2026 it comes first, above the button: most sign-ups start
+ * inside Instagram, where the button opens a different browser. It also leads
+ * the subject line, so it can be read off the notification.
  *
  * @param {{ confirmUrl: string, code?: string, isWelcome?: boolean }} opts
  */
@@ -28,6 +30,11 @@ export const BENEFITS = [
   ['Ask Maximus.', 'Ask about any game, team or line and get an answer priced across the sportsbooks.'],
   ['Emails worth opening.', 'The Daily Brief every morning, and NFL Picks on Thursday and Sunday.'],
 ];
+
+/** 37875203 reads as "3787 5203": easier to hold in your head while switching apps. */
+export function groupCode(code) {
+  return code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
+}
 
 /** Digits only, or nothing: the code is shown and typed, never linked. */
 function cleanCode(code) {
@@ -59,9 +66,9 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
   const headline = isWelcome ? 'Welcome to Maximus Sports' : 'Confirm your email';
   const subhead = isWelcome
     ? 'Your account is ready. Start by picking your teams.'
-    : otp ? 'Tap the button, or type the code on the sign-up page.' : 'One tap and your account is ready.';
+    : otp ? 'Enter this code on the sign-up page, or tap the button below.' : 'One tap and your account is ready.';
   const actionUrl = url;
-  const actionLabel = 'Confirm email';
+  const actionLabel = otp ? 'Or confirm with one tap' : 'Confirm email';
 
   const content = `
     ${spacerRow(8)}
@@ -84,6 +91,24 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
         </p>
       </td>
     </tr>
+    ${otp ? `
+    <!-- CODE: first, because most sign-ups start inside Instagram, where the
+         button opens a different browser. Grouped in fours to read and type. -->
+    <tr>
+      <td align="center" style="padding:6px 24px 6px;" class="section-td">
+        <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;background-color:#f1f6fe;border:1px solid #c9dcfb;border-radius:10px;">
+          <tr>
+            <td align="center" style="padding:14px 26px 14px;">
+              <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#1668e3;font-family:${F};line-height:1.4;">Your code</p>
+              <p style="margin:0;font-size:32px;font-weight:800;color:#1a1a2e;letter-spacing:0.14em;font-family:'Courier New',Courier,monospace;line-height:1.2;white-space:nowrap;">${groupCode(otp)}</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:10px auto 0;font-size:13px;color:#4a5568;font-family:${F};line-height:1.5;max-width:400px;">
+          Type all ${otp.length} digits on the page where you signed up. Asked for more than one email? Use the newest code.
+        </p>
+      </td>
+    </tr>` : ''}
     ${isWelcome ? '<tr><td style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>' : `
     <tr>
       <td align="center" style="padding:14px 24px 26px;" class="section-td">
@@ -99,21 +124,7 @@ export function renderHTML({ confirmUrl = '#', code = '', isWelcome = false } = 
         </table>
       </td>
     </tr>`}
-    ${otp ? `
-    <!-- CODE: the same confirmation, typed where the sign-up was started -->
-    <tr>
-      <td align="center" style="padding:0 24px 26px;" class="section-td">
-        <p style="margin:0 0 8px;font-size:13px;color:#4a5568;font-family:${F};line-height:1.5;">
-          Signing up inside Instagram or Facebook? Enter this code there:
-        </p>
-        <p style="margin:0;font-size:30px;font-weight:800;color:#1a1a2e;letter-spacing:0.22em;font-family:'Courier New',Courier,monospace;line-height:1.2;">
-          ${otp}
-        </p>
-        <p style="margin:8px 0 0;font-size:12px;color:#8a94a6;font-family:${F};line-height:1.5;">
-          The code and the button do the same thing. Use either one, once.
-        </p>
-      </td>
-    </tr>` : ''}
+
 
     ${isWelcome ? followPrompt({ campaign: 'welcome' }) : ''}
 
@@ -206,8 +217,8 @@ export function renderText({ confirmUrl = '', code = '', isWelcome = false } = {
   if (isWelcome) {
     lines.push('Your account is ready. Start by picking your teams.', '', followPromptText({ campaign: 'welcome' }));
   } else {
-    lines.push('One tap and your account is ready. Confirm here:', '', confirmUrl);
-    if (otp) lines.push('', `Signing up inside Instagram or Facebook? Enter this code there: ${otp}`);
+    if (otp) lines.push(`Your code: ${groupCode(otp)}`, '', `Type all ${otp.length} digits on the page where you signed up. Asked for more than one email? Use the newest code.`, '', 'Or confirm with one tap:', '', confirmUrl);
+    else lines.push('One tap and your account is ready. Confirm here:', '', confirmUrl);
   }
 
   lines.push(

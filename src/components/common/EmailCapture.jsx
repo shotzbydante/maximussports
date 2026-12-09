@@ -1,7 +1,7 @@
 /**
  * EmailCapture — the one-field ask for a signed-out reader.
  *
- * Giving an email sends the confirmation email (a 6-digit code and a link)
+ * Giving an email sends the confirmation email (a code and a link)
  * and turns this form into the code box, right where the reader is. Six
  * digits confirm the address and make the account. Opening the page now and
  * confirming later is one tap below (a guest pass, see
@@ -90,7 +90,7 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
         {error && <p id={`${id}-error`} className={styles.error} role="alert">{error}</p>}
       </form>
       <p className={styles.foot}>
-        {note || <><strong className={styles.lead}>Free. No password, no card.</strong> We email you a 6-digit code to confirm.</>}{' '}
+        {note || <><strong className={styles.lead}>Free. No password, no card.</strong> We email you a code to confirm.</>}{' '}
         <Link to={signInHref} className={styles.alt} onClick={() => trackSignupCtaClicked({ placement, sport })}>
           {isEmbeddedBrowser() ? 'Already have an account? Sign in' : 'Use Google or sign in'}
         </Link>

@@ -25,7 +25,7 @@ import {
   getPreferredBrowserLabel, openInExternalBrowser,
 } from '../utils/embeddedBrowser';
 import {
-  RESEND_COOLDOWN_SECONDS, nextFromSearch, callbackPath, cleanCode, isCompleteCode,
+  RESEND_COOLDOWN_SECONDS, nextFromSearch, callbackPath, cleanCode, isCompleteCode, isFullCode, CODE_WORD,
   requestSignupEmail, verifySignupCode, codeErrorMessage, DEFAULT_AFTER_SIGNUP,
   sendCountsAsSent, sendErrorMessage,
 } from '../features/account/signupFlow';
@@ -3130,7 +3130,7 @@ function UnauthenticatedPanel() {
     const token = cleanCode(given ?? code);
     lastCodeTried.current = token;
     if (!isCompleteCode(token)) {
-      setCodeError('Enter the code from the email. It is 6 digits.');
+      setCodeError(`Enter the code from the email. It is ${CODE_WORD.replace('-digit', ' digits')}.`);
       return;
     }
     setCodeLoading(true); setCodeError('');
@@ -3216,7 +3216,7 @@ function UnauthenticatedPanel() {
           <h2 className={styles.emailSentTitle}>Check your inbox</h2>
 
           <p className={styles.emailSentDesc}>
-            We sent a 6-digit code and a link to{' '}
+            We sent a {CODE_WORD} code and a link to{' '}
             <strong className={styles.emailSentEmailStr}>{email}</strong>.
           </p>
           <p className={styles.emailSentDescSub}>
@@ -3232,14 +3232,14 @@ function UnauthenticatedPanel() {
               pattern="[0-9]*"
               autoComplete="one-time-code"
               className={styles.codeInput}
-              placeholder="6-digit code"
+              placeholder={`${CODE_WORD} code`}
               value={code}
               onChange={(e) => {
                 const v = cleanCode(e.target.value);
                 setCode(v);
                 if (codeError) setCodeError('');
-                // Six digits is a whole code (often tapped in from the keyboard's suggestion): send it.
-                if (v.length === 6 && v !== lastCodeTried.current) handleCodeSubmit(null, { auto: true, token: v });
+                // A whole code (often tapped in from the keyboard's suggestion): send it.
+                if (isFullCode(v) && v !== lastCodeTried.current) handleCodeSubmit(null, { auto: true, token: v });
               }}
               disabled={codeLoading}
               aria-label="Confirmation code"
@@ -3334,7 +3334,7 @@ function UnauthenticatedPanel() {
       </h2>
       <p className={styles.unauthSubtitle}>
         {inEmbedded
-          ? 'Free. Enter your email and we send a 6-digit code. No password, no card.'
+          ? 'Free. Enter your email and we send a code. No password, no card.'
           : 'Free account. No credit card.'}
       </p>
       <div className={styles.unauthBenefits}>

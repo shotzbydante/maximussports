@@ -28,6 +28,7 @@ import { getSupabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { sendEmail }        from '../_lib/sendEmail.js';
 import { renderHTML, renderText, getSubject } from '../../src/emails/templates/confirmSignup.js';
 import { normalizeEmail, emailProblem, emailProvider } from '../../src/features/account/emailAddress.js';
+import { CODE_LENGTH } from '../../src/features/account/signupFlow.js';
 
 // ── In-memory throttle (best-effort — resets on Vercel cold starts) ──────────
 // Prevents accidental double-sends within a 60 s window.
@@ -110,6 +111,11 @@ export default async function handler(req, res) {
     // Only digits are ever put in the email.
     const rawCode = String(data.properties.email_otp ?? '');
     const code = /^\d{4,10}$/.test(rawCode) ? rawCode : '';
+    // The page sends the code by itself at CODE_LENGTH digits. If Supabase's
+    // OTP length setting changes, every auto-sent code fails: say so loudly.
+    if (code && code.length !== CODE_LENGTH) {
+      console.error(`[send-confirm-signup] code is ${code.length} digits but the page expects ${CODE_LENGTH}: update CODE_LENGTH in src/features/account/signupFlow.js`);
+    }
 
     // Render branded email
     const html    = renderHTML({ confirmUrl, code });
