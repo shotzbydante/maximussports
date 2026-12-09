@@ -75,7 +75,7 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
       const r = await createCalledItPost(db, {
         sport: need.sport, slateDate: need.slateDate, origin: 'daily',
         days: settings.daily?.[need.sport]?.days ?? 1,
-        style: { theme: settings.daily?.[need.sport]?.theme, mascot: settings.daily?.[need.sport]?.mascot },
+        style: { theme: settings.daily?.[need.sport]?.theme, mascot: settings.daily?.[need.sport]?.mascot, ink: settings.daily?.[need.sport]?.ink },
         status: need.schedule ? 'scheduled' : 'draft', scheduledFor: need.schedule ? need.slot : null,
         xEnabled: Boolean(settings.x_daily_enabled && settings.x_refresh_sealed), log,
       });

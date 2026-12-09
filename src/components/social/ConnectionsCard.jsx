@@ -89,6 +89,7 @@ function xState(x) {
   if (!x.configured) return { tone: 'idle', headline: 'Not set up', short: 'not set up', step: 'keys' };
   if (x.sealKey && x.sealKey !== 'ok') return { tone: 'idle', headline: 'Not set up', short: 'setup unfinished', step: 'seal' };
   if (!x.connected) return { tone: 'idle', headline: 'Ready to connect', short: 'ready to connect', step: 'connect' };
+  if (x.locked) return { tone: 'bad', headline: 'Sign in again: the saved X sign-in no longer opens', short: 'needs sign-in again', step: 'connect', locked: true };
   if (x.balance != null && x.balance < 0.2) return { tone: 'bad', headline: `Connected as @${x.username}, but out of credit`, short: 'out of credit', step: 'done' };
   if (x.balance != null && x.balance < 2) return { tone: 'warn', headline: `Connected as @${x.username}`, short: `working (@${x.username}), credit low`, step: 'done' };
   return { tone: 'ok', headline: `Connected as @${x.username}`, short: `working (@${x.username})`, step: 'done' };
@@ -225,7 +226,9 @@ export default function ConnectionsCard({ id = 'connections', startOpen = true }
                   {x.sealKey === 'short' && 'SOCIAL_SEAL_KEY is set but too short. Use at least 16 characters (32 random characters is best), save, then redeploy.'}
                 </li>
                 <li className={xs.step === 'connect' ? styles.stepTodo : styles.stepLater}>
-                  Sign in to the Maximus X account.{' '}
+                  {xs.locked
+                    ? 'SOCIAL_SEAL_KEY changed after X was connected, so the saved sign-in can no longer be opened. Nothing goes to X until you sign in again.'
+                    : 'Sign in to the Maximus X account.'}{' '}
                   {xs.step === 'connect' && <button type="button" className={styles.primary} disabled={busy} onClick={() => act({ action: 'x_connect' })}>Connect with X</button>}
                 </li>
               </ol>

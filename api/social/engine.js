@@ -5,9 +5,9 @@
  *   GET   settings (X status included), the recap queue
  *   GET ?view=connections   live Instagram check + last sent / last failed per destination
  *   POST  { action, ... }:
- *     make        { sport, slateDate, days?, theme?, mascot? }   draw a Called It recap as a draft
+ *     make        { sport, slateDate, days?, theme?, mascot?, ink? }   draw a Called It recap as a draft
  *                                              (days 1 = that slate, 7 = the 7 slates ending on it)
- *     restyle     { id, theme?, mascot? }        redraw the slides in a new look (same results and text)
+ *     restyle     { id, theme?, mascot?, ink? }   redraw the slides in a new look (same results and text)
  *     send_to     { id, instagram, x }           where it goes; at least one stays on
  *     schedule    { id, at: "YYYY-MM-DDTHH:mm" } (in the settings time zone)
  *     unschedule  { id }                         back to draft
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     switch (b.action) {
       case 'make': {
         const r = await createCalledItPost(db, {
-          sport: b.sport, slateDate: b.slateDate, days: b.days, style: { theme: b.theme, mascot: b.mascot },
+          sport: b.sport, slateDate: b.slateDate, days: b.days, style: { theme: b.theme, mascot: b.mascot, ink: b.ink },
           origin: 'manual', status: 'draft', xEnabled: Boolean(settings.x_refresh_sealed && (b.x ?? settings.x_daily_enabled)),
         });
         return res.status(200).json({ ok: true, ...r });
@@ -77,8 +77,8 @@ export default async function handler(req, res) {
       case 'unschedule': await setPostStatus(db, b.id, 'draft'); break;
       case 'skip': await setPostStatus(db, b.id, 'skipped'); break;
       case 'delete': await deletePost(db, b.id); break;
-      case 'rebuild': return res.status(200).json({ ok: true, ...(await rebuildPost(db, b.id, { days: b.days, style: b.theme || b.mascot ? { theme: b.theme, mascot: b.mascot } : undefined })) });
-      case 'restyle': return res.status(200).json({ ok: true, ...(await restylePost(db, b.id, { theme: b.theme, mascot: b.mascot })) });
+      case 'rebuild': return res.status(200).json({ ok: true, ...(await rebuildPost(db, b.id, { days: b.days, style: b.theme || b.mascot || b.ink ? { theme: b.theme, mascot: b.mascot, ink: b.ink } : undefined })) });
+      case 'restyle': return res.status(200).json({ ok: true, ...(await restylePost(db, b.id, { theme: b.theme, mascot: b.mascot, ink: b.ink })) });
       case 'send_to': await setPostDestinations(db, b.id, { instagram: b.instagram, x: Boolean(b.x) && Boolean(settings.x_refresh_sealed) }); break;
       case 'text': await updatePostText(db, b.id, { caption: b.caption, xText: b.xText }); break;
       case 'x': await setPostX(db, b.id, Boolean(b.enabled)); break;

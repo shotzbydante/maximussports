@@ -57,6 +57,9 @@ export function publicSettings(s) {
       canSeal: canSeal(),
       sealKey: sealKeyState(),
       connected: Boolean(s.x_refresh_sealed),
+      // Tokens saved under a different SOCIAL_SEAL_KEY (the key changed after
+      // connecting) look connected but cannot be used: sign in again.
+      locked: Boolean(s.x_refresh_sealed) && canSeal() && !open(s.x_refresh_sealed),
       username: s.x_username ?? null,
       scopes: s.x_scopes ?? null,
       balance: s.x_balance == null ? null : Number(s.x_balance),
@@ -74,12 +77,13 @@ export async function saveSettings(db, input) {
     if (!v) continue;
     const hour = Number(v.hour);
     const minute = Number(v.minute);
-    const look = normalizeStyle({ theme: v.theme ?? daily[k].theme, mascot: v.mascot ?? daily[k].mascot });
+    const look = normalizeStyle({ theme: v.theme ?? daily[k].theme, mascot: v.mascot ?? daily[k].mascot, ink: v.ink ?? daily[k].ink });
     daily[k] = {
       enabled: Boolean(v.enabled),
       days: normalizeDays(v.days ?? daily[k].days),
       theme: look.theme,
       mascot: look.mascot,
+      ink: look.ink,
       hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : daily[k].hour,
       minute: Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : daily[k].minute,
     };

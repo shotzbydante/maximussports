@@ -32,11 +32,35 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export const isTheme = (v) => typeof v === 'string' && (THEME_KEYS.includes(v) || HEX.test(v));
 
+/**
+ * Text colours for the records, wins and units. 'auto' pairs one with the
+ * background; a preset or any hex overrides it.
+ */
+export const INKS = {
+  forest: { label: 'Forest', hex: '#166534' },
+  navy: { label: 'Navy', hex: '#0b1b33' },
+  burnt: { label: 'Burnt orange', hex: '#c2410c' },
+  metro: { label: 'Metro blue', hex: '#0f52bd' },
+  mint: { label: 'Mint', hex: '#4ade80' },
+  gold: { label: 'Gold', hex: '#fcd34d' },
+  heat: { label: 'Heat orange', hex: '#ff8a3d' },
+  sky: { label: 'Sky', hex: '#7dd3fc' },
+  white: { label: 'White', hex: '#ffffff' },
+};
+export const INK_KEYS = Object.keys(INKS);
+export const isInk = (v) => v === 'auto' || INK_KEYS.includes(v) || (typeof v === 'string' && HEX.test(v));
+export const inkHex = (ink) => INKS[ink]?.hex ?? (HEX.test(String(ink)) ? ink : null);
+export function inkLabel(ink) {
+  if (!ink || ink === 'auto') return 'Paired';
+  return INKS[ink]?.label ?? `Custom ${String(ink).toUpperCase()}`;
+}
+
 /** A valid look, filling gaps with the defaults. */
 export function normalizeStyle(s = {}) {
   return {
     theme: isTheme(s?.theme) ? s.theme : DEFAULT_THEME,
     mascot: MASCOT_KEYS.includes(s?.mascot) ? s.mascot : '3d',
+    ink: isInk(s?.ink) ? s.ink : 'auto',
   };
 }
 
@@ -79,6 +103,31 @@ function hsl(hex) {
   return { h: h * 60, s: sat, l };
 }
 
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** The background colours a slide is drawn on (top and bottom of its gradient). */
+function ground(theme) {
+  const t = THEMES[theme] ?? (HEX.test(String(theme)) ? { top: theme, bottom: shade(theme, -0.42) } : THEMES[DEFAULT_THEME]);
+  return [t.top, t.bottom];
+}
+
+/** The preset text colours that read well on this background (contrast 3:1 or better on both ends). */
+export function inkOptions(theme) {
+  const [top, bottom] = ground(theme);
+  return INK_KEYS.filter((k) => Math.min(contrast(INKS[k].hex, top), contrast(INKS[k].hex, bottom)) >= 3);
+}
+
+/** True when a text colour is hard to read on the background (under 3:1 somewhere). */
+export function inkIsFaint(theme, ink) {
+  const hex = inkHex(ink);
+  if (!hex) return false;
+  const [top, bottom] = ground(theme);
+  return Math.min(contrast(hex, top), contrast(hex, bottom)) < 3;
+}
+
 const grad = (a, b, c) => `linear-gradient(180deg, ${a} 5%, ${b} 55%, ${c} 100%)`;
 
 /**
@@ -114,7 +163,7 @@ const TUNED = {
  * better on it, and accents that do not share its hue (no green records on a
  * green background, no orange "it." on orange, no blue label on blue).
  */
-export function palette(theme) {
+export function palette(theme, ink = 'auto') {
   const named = THEMES[theme] ? theme : null;
   const t = THEMES[theme] ?? (HEX.test(String(theme)) ? { top: theme, bottom: shade(theme, -0.42), glowA: 'rgba(255,255,255,.18)', glowB: 'rgba(255,120,31,.16)' } : THEMES[DEFAULT_THEME]);
   const light = luminance(t.top) > 0.36;
@@ -142,9 +191,20 @@ export function palette(theme) {
     }
     if (vivid && h > 185 && h < 260) accents.kick = light ? '#0b1b33' : '#dcecff';
   }
+  const chosen = inkHex(ink);
+  if (chosen) {
+    // One flat-ish colour with a slight sheen, so any pick reads as chosen.
+    accents = { ...accents, win: grad(shade(chosen, 0.18), chosen, shade(chosen, -0.18)), units: chosen, winGlow: light ? 'rgba(11,27,51,.16)' : 'rgba(0,0,0,.3)' };
+  }
+  // The tick and the spotlight frame follow the record colour on pale
+  // backgrounds; bright green on sand or ice looked washed out.
+  const hitBase = chosen ?? (light ? accents.units : '#22c55e');
+  const hit = luminance(hitBase) > 0.6 ? '#15803d' : hitBase;
   return {
     ...t,
     ...accents,
+    hit: `linear-gradient(135deg, ${shade(hit, 0.15)}, ${shade(hit, -0.2)})`,
+    frame: hit,
     light,
     fg: light ? '#0b1b33' : '#eaf2ff',
     muted: light ? '#3b4d68' : '#c4d3ea',

@@ -4,9 +4,9 @@ import { windowStart } from '../../../api/_lib/social/calledIt.js';
 
 describe('Called It looks', () => {
   it('fills gaps and refuses unknown values', () => {
-    expect(normalizeStyle({})).toEqual({ theme: 'midnight', mascot: '3d' });
-    expect(normalizeStyle({ theme: 'nope', mascot: 'x' })).toEqual({ theme: 'midnight', mascot: '3d' });
-    expect(normalizeStyle({ theme: '#0f766e', mascot: 'none' })).toEqual({ theme: '#0f766e', mascot: 'none' });
+    expect(normalizeStyle({})).toEqual({ theme: 'midnight', mascot: '3d', ink: 'auto' });
+    expect(normalizeStyle({ theme: 'nope', mascot: 'x' })).toEqual({ theme: 'midnight', mascot: '3d', ink: 'auto' });
+    expect(normalizeStyle({ theme: '#0f766e', mascot: 'none' })).toEqual({ theme: '#0f766e', mascot: 'none', ink: 'auto' });
     expect(normalizeDays('7')).toBe(7);
     expect(normalizeDays(3)).toBe(1);
   });
@@ -38,5 +38,35 @@ describe('accent colours fit the background', () => {
     expect(palette('#dc2626').win).not.toContain('#22c55e');
     expect(palette('#2563eb').kick).toBe('#dcecff');
     expect(palette('heat').it).toContain('#fcd34d');
+  });
+});
+
+describe('text colour (ink)', () => {
+  it('defaults to paired and keeps valid picks', async () => {
+    const { normalizeStyle } = await import('./calledItStyle.js');
+    expect(normalizeStyle({}).ink).toBe('auto');
+    expect(normalizeStyle({ ink: 'gold' }).ink).toBe('gold');
+    expect(normalizeStyle({ ink: '#e11d48' }).ink).toBe('#e11d48');
+    expect(normalizeStyle({ ink: 'nope' }).ink).toBe('auto');
+  });
+  it('a chosen ink drives the records, units and frame', async () => {
+    const { palette } = await import('./calledItStyle.js');
+    const p = palette('dune', 'navy');
+    expect(p.units).toBe('#0b1b33');
+    expect(p.win).toContain('#0b1b33');
+    expect(p.frame).toBe('#0b1b33');
+  });
+  it('Dune has no bright green anywhere by default', async () => {
+    const { palette } = await import('./calledItStyle.js');
+    const p = palette('dune');
+    for (const v of [p.win, p.units, p.hit, p.frame]) expect(v).not.toMatch(/#22c55e|#4ade80|#86efac/);
+  });
+  it('offers only text colours that read on the background', async () => {
+    const { inkOptions, inkIsFaint } = await import('./calledItStyle.js');
+    expect(inkOptions('dune')).toContain('navy');
+    expect(inkOptions('dune')).not.toContain('mint');
+    expect(inkOptions('midnight')).toContain('gold');
+    expect(inkOptions('midnight')).not.toContain('navy');
+    expect(inkIsFaint('dune', 'white')).toBe(true);
   });
 });
