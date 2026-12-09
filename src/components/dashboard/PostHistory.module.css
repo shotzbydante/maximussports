@@ -522,3 +522,16 @@
   .cardFooter { flex-direction: column; align-items: flex-start; gap: 6px; }
   .actions { width: 100%; }
 }
+
+/* ── Failure causes (connection vs. nothing to post vs. platform) ─────────── */
+.card_failedSoft { border-left-color: #a5b4fc; }
+.card_skipped { border-left: 3px solid var(--color-border); opacity: 0.85; }
+.subtitle { margin: -4px 0 12px; font-size: 12px; line-height: 1.5; color: var(--color-text-muted); max-width: 820px; }
+.errorDetailSoft { color: var(--color-text); background: rgba(99, 102, 241, 0.06); }
+.causeChip { align-self: flex-start; font-size: 10px; font-weight: 700; border-radius: 99px; padding: 1px 7px; background: #eef2f7; color: #334155; }
+.cause_connection { background: #fee2e2; color: #991b1b; }
+.cause_content { background: #e0e7ff; color: #3730a3; }
+.cause_platform { background: #fef3c7; color: #92400e; }
+.causeHint { margin: 0; font-size: 11px; line-height: 1.35; color: var(--color-text-muted); }
+.techDetail { font-size: 10px; color: var(--color-text-muted); }
+.techDetail summary { cursor: pointer; }

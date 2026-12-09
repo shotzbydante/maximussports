@@ -12,9 +12,9 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { getInstagramCredentials } from '../instagramAuth.js';
-import { InstagramError, instagramAccount, publishCarousel } from './instagram.js';
+import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel } from './instagram.js';
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, squareForX, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
-import { canSeal, open, seal } from './seal.js';
+import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
 import { pickXSlides, slidesFor } from './calledItSlides.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
@@ -50,6 +50,7 @@ export function publicSettings(s) {
     x: {
       configured: Boolean(xClient()),
       canSeal: canSeal(),
+      sealKey: sealKeyState(),
       connected: Boolean(s.x_refresh_sealed),
       username: s.x_username ?? null,
       scopes: s.x_scopes ?? null,
@@ -83,14 +84,71 @@ export async function saveSettings(db, input) {
 
 // ── Instagram ──────────────────────────────────────────────────────────────
 
-export async function instagramStatus(fetcher = fetch) {
+export async function instagramStatus(fetcher = fetch, { latest = false } = {}) {
   const creds = await getInstagramCredentials();
-  if (!creds.accessToken || !creds.accountId) return { connected: false, problem: 'INSTAGRAM_ACCOUNT_ID or INSTAGRAM_ACCESS_TOKEN is not set.' };
+  if (!creds.accessToken || !creds.accountId) return { connected: false, problem: 'INSTAGRAM_ACCOUNT_ID or INSTAGRAM_ACCESS_TOKEN is not set in Vercel.' };
+  let me;
   try {
-    const me = await instagramAccount(creds.accessToken, fetcher);
-    return { connected: true, username: me.username, daysLeft: creds.daysLeft, source: creds.source };
+    me = await instagramAccount(creds.accessToken, fetcher);
   } catch (e) {
     return { connected: false, problem: e?.message || 'Instagram did not answer.', daysLeft: creds.daysLeft };
+  }
+  const out = { connected: true, username: me.username, daysLeft: creds.daysLeft, source: creds.source, refreshedAt: creds.refreshedAt ?? null };
+  if (me.userId && creds.accountId && me.userId !== creds.accountId) {
+    return { ...out, connected: false, problem: `The token belongs to @${me.username}, not the account in INSTAGRAM_ACCOUNT_ID.` };
+  }
+  if (latest) out.latest = await instagramLatestMedia(creds.accessToken, me.userId || creds.accountId, fetcher).catch(() => null);
+  return out;
+}
+
+// ── Connection report (both dashboards) ────────────────────────────────────
+
+const ATTEMPT_FIELDS = 'id, title, lifecycle_status, response_stage, error_message, status_detail, origin, kind, created_at, posted_at, ig_permalink, x_status, x_error, x_posted_at, x_post_id';
+
+/**
+ * Live Instagram check plus what the app's own records say: the last post the
+ * app sent and the last attempt that did not go out, for each destination.
+ * Asks X nothing (the X check is separate, see testX), so it is safe to repeat.
+ */
+export async function connectionReport(db, fetcher = fetch) {
+  const settings = await readSettings(db);
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const [instagram, igPosted, igFailed, igRecent, xPosted, xFailed] = await Promise.all([
+    instagramStatus(fetcher, { latest: true }),
+    db.from('social_posts').select(ATTEMPT_FIELDS).eq('lifecycle_status', 'posted').order('posted_at', { ascending: false, nullsFirst: false }).limit(1),
+    db.from('social_posts').select(ATTEMPT_FIELDS).eq('lifecycle_status', 'failed').order('created_at', { ascending: false }).limit(1),
+    db.from('social_posts').select('lifecycle_status, response_stage, error_message').in('lifecycle_status', ['posted', 'failed']).gte('created_at', since).limit(200),
+    db.from('social_posts').select(ATTEMPT_FIELDS).eq('x_status', 'posted').order('x_posted_at', { ascending: false, nullsFirst: false }).limit(1),
+    db.from('social_posts').select(ATTEMPT_FIELDS).eq('x_status', 'failed').order('updated_at', { ascending: false }).limit(1),
+  ]);
+  const recent = igRecent.data ?? [];
+  return {
+    checkedAt: new Date().toISOString(),
+    instagram: {
+      ...instagram,
+      lastSent: igPosted.data?.[0] ?? null,
+      lastFailed: igFailed.data?.[0] ?? null,
+      recent: { posted: recent.filter((r) => r.lifecycle_status === 'posted').length, failed: recent.filter((r) => r.lifecycle_status === 'failed') },
+    },
+    x: {
+      ...publicSettings(settings).x,
+      lastSent: xPosted.data?.[0] ?? null,
+      lastFailed: xFailed.data?.[0] ?? null,
+    },
+  };
+}
+
+/** "Test X": renews the token if due, asks X who we are and the credit balance. One X read each. */
+export async function testX(db) {
+  const settings = await readSettings(db);
+  if (!settings.x_refresh_sealed) return { ok: false, problem: 'X is not connected yet.' };
+  try {
+    const token = await xAccessToken(db, settings);
+    const me = await xMe(token);
+    const credits = await checkXBalance(db, token).catch(() => null);
+    return { ok: true, username: me.username, balance: credits?.total ?? null };
+  } catch (e) {
+    return { ok: false, problem: e?.message || 'X did not answer.' };
   }
 }
 

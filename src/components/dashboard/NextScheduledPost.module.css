@@ -213,3 +213,5 @@
     margin-left: 0;
   }
 }
+.queueNote { margin: 10px 0 0; font-size: 12px; color: var(--color-text-muted); }
+.queueNote a { color: var(--color-primary, #3C79B4); font-weight: 600; }

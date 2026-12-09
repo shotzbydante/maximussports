@@ -53,3 +53,12 @@ describe('xLength', () => {
     expect(xLength('hi https://maximussports.ai/nba/insights?utm_source=x&a=b')).toBe(3 + 23);
   });
 });
+
+describe('sealKeyState', () => {
+  it('says missing, short or ok without revealing the key', async () => {
+    const { sealKeyState } = await import('./seal.js');
+    expect(sealKeyState({})).toBe('missing');
+    expect(sealKeyState({ SOCIAL_SEAL_KEY: '  short-key  ' })).toBe('short');
+    expect(sealKeyState({ SOCIAL_SEAL_KEY: 'a-test-key-that-is-long-enough-1234' })).toBe('ok');
+  });
+});

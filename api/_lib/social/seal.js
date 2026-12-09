@@ -17,6 +17,13 @@ export function canSeal(env = process.env) {
   return Boolean(key(env));
 }
 
+/** 'ok', 'missing' or 'short' (set, but under 16 characters). Never says anything about the value itself. */
+export function sealKeyState(env = process.env) {
+  const raw = String(env.SOCIAL_SEAL_KEY ?? '').trim();
+  if (!raw) return 'missing';
+  return raw.length >= 16 ? 'ok' : 'short';
+}
+
 /** Seals a string. Returns null when no key is configured. */
 export function seal(plain, env = process.env) {
   const k = key(env);
