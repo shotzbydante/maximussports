@@ -6,38 +6,44 @@
  * network requests.
  *
  *   slidesFor(deck, assets) -> [{ name, html }]
+ *
+ * The look comes from deck.style (theme colour and mascot, see
+ * src/features/social/calledItStyle.js): CSS variables carry the theme, so a
+ * pale theme gets navy text and the navy wordmark.
  */
+import { normalizeStyle, palette } from '../../../src/features/social/calledItStyle.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ROWS = 8;
 
-function css(a) {
+function css(a, p) {
   return `
+:root { --fg:${p.fg}; --green:${p.light ? '#15803d' : '#4ade80'}; --muted:${p.muted}; --soft:${p.soft}; --cold:${p.cold}; }
 @font-face { font-family: M; font-weight: 500; src: url(${a.font500}) format('woff2'); }
 @font-face { font-family: M; font-weight: 700; src: url(${a.font700}) format('woff2'); }
 @font-face { font-family: M; font-weight: 800; src: url(${a.font800}) format('woff2'); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-serif; font-weight: 500; color: #eaf2ff; }
+body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-serif; font-weight: 500; color: var(--fg); }
 .s { position: relative; width: 1080px; height: 1350px; padding: 64px 68px; overflow: hidden;
-  background: radial-gradient(90% 50% at 90% 0%, rgba(22,104,227,.34), transparent 70%),
-              radial-gradient(70% 45% at 0% 100%, rgba(255,120,31,.16), transparent 70%),
-              linear-gradient(180deg, #0c2148, #071324 58%); }
-.grain { position:absolute; inset:0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 9px); }
-.field { position:absolute; inset:0; opacity:.07; }
+  background: radial-gradient(90% 50% at 90% 0%, ${p.glowA}, transparent 70%),
+              radial-gradient(70% 45% at 0% 100%, ${p.glowB}, transparent 70%),
+              linear-gradient(180deg, ${p.top}, ${p.bottom} 58%); }
+.grain { position:absolute; inset:0; background: repeating-linear-gradient(115deg, ${p.grain} 0 2px, transparent 2px 9px); }
+.field { position:absolute; inset:0; opacity:${p.light ? '.06' : '.07'}; }
 .m { font-weight: 800; }
 .b { font-weight: 700; }
 .kick { font-size: 26px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-.cold { color: #38bdf8; } .hot { color: #ff9a3d; }
+.cold { color: var(--cold); } .hot { color: ${p.light ? '#c2410c' : '#ff9a3d'}; }
 .ht { background: linear-gradient(180deg, #ffc24a 8%, #ff781f 52%, #ef3321 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gt { background: linear-gradient(180deg, #86efac 5%, #22c55e 55%, #15803d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .line { height: 6px; border-radius: 9px; background: linear-gradient(90deg,#ff781f,rgba(255,120,31,0)); }
 .h1 { font-weight: 800; font-size: 72px; line-height: 1; letter-spacing: -.02em; }
-.chip { display:inline-block; padding: 8px 18px; border-radius: 99px; border: 2px solid rgba(255,154,61,.6); color:#ffb469; background: rgba(255,120,31,.1);
+.chip { display:inline-block; padding: 8px 18px; border-radius: 99px; border: 2px solid rgba(255,154,61,.6); color:${p.light ? '#c2410c' : '#ffb469'}; background: rgba(255,120,31,.1);
   font-size: 22px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.card { border-radius: 30px; background: #fff; color: #0b1b33; box-shadow: 0 24px 60px -24px rgba(0,0,0,.75); }
+.card { border-radius: 30px; background: #fff; color: #0b1b33; box-shadow: 0 24px 60px -24px rgba(0,0,0,${p.light ? '.35' : '.75'});${p.light ? ' border: 2px solid rgba(11,27,51,.08);' : ''} }
 .lab { font-size: 20px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6b7b93; }
-.foot { position:absolute; left:68px; right:68px; bottom:48px; display:flex; align-items:center; justify-content:space-between; font-size: 22px; color:#9db2d3; }
+.foot { position:absolute; left:68px; right:68px; bottom:48px; display:flex; align-items:center; justify-content:space-between; font-size: 22px; color:var(--soft); }
 .foot img { height: 50px; }
 .badge { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex-shrink:0; overflow:hidden;
   background: radial-gradient(circle at 35% 30%,#ffffff 0%,#eef3fa 70%,#dbe4f0 100%); }
@@ -48,12 +54,12 @@ body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-ser
 `;
 }
 
-function field(kind) {
+function field(kind, color = '#fff') {
   if (kind === 'yards') {
     const lines = Array.from({ length: 11 }, (_, i) => `<line x1="0" y1="${100 + i * 115}" x2="1080" y2="${100 + i * 115}"/>`).join('');
-    return `<svg class="field" viewBox="0 0 1080 1350"><g fill="none" stroke="#fff" stroke-width="5">${lines}</g></svg>`;
+    return `<svg class="field" viewBox="0 0 1080 1350"><g fill="none" stroke="${color}" stroke-width="5">${lines}</g></svg>`;
   }
-  return `<svg class="field" viewBox="0 0 1080 1350"><g fill="none" stroke="#fff" stroke-width="6">
+  return `<svg class="field" viewBox="0 0 1080 1350"><g fill="none" stroke="${color}" stroke-width="6">
   <circle cx="540" cy="1350" r="160"/><rect x="380" y="0" width="320" height="380"/><circle cx="540" cy="380" r="160"/>
   <path d="M90 0 V300 A450 450 0 0 0 990 300 V0"/></g></svg>`;
 }
@@ -78,7 +84,8 @@ function header(right) {
 const foot = (a, right) => `<div class="foot"><img src="${a.logo}"><span>${esc(right)}</span></div>`;
 
 function page(a, fieldKind, body) {
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a)}</style></head><body><div class="s">${field(fieldKind)}<div class="grain"></div>${body}</div></body></html>`;
+  const p = a.palette;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a, p)}</style></head><body><div class="s">${field(fieldKind, p.lines)}<div class="grain"></div>${body}</div></body></html>`;
 }
 
 function fitHero(rec) {
@@ -106,15 +113,15 @@ function coverSlide(deck, a, cfg) {
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 40%, rgba(255,120,31,.22), transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick"><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· The receipts</span></div>
+    <div class="kick"><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : 'The receipts'}</span></div>
     <div class="m" style="margin-top:18px;font-size:124px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg)">Called <span class="ht" style="filter:drop-shadow(0 8px 22px rgba(239,51,33,.5))">it.</span></div>
     <div class="line" style="width:460px;margin-top:22px"></div>
   </div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:10px;top:150px;height:560px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))">` : ''}
+  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 200 : 150}px;height:${a.flat ? 480 : 560}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;top:380px;width:600px">
     <div class="m gt" style="font-size:${fitHero(deck.hero.record)}px;line-height:.82;letter-spacing:-.05em;filter:drop-shadow(0 14px 40px rgba(34,197,94,.35))">${esc(deck.hero.record)}</div>
     <div class="m" style="font-size:46px;line-height:1.05;margin-top:20px">on ${esc(deck.sportLabel)} ${esc(deck.hero.label)}</div>
-    <div class="m" style="font-size:30px;color:#4ade80;margin-top:10px">${esc(heroLine2)}</div>
+    <div class="m" style="font-size:30px;color:var(--green);margin-top:10px">${esc(heroLine2)}</div>
   </div>
   ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:850px;display:grid;grid-template-columns:repeat(${others.length},1fr);gap:18px">
     ${others.map((st) => `
@@ -123,7 +130,7 @@ function coverSlide(deck, a, cfg) {
         <div class="m" style="font-size:24px;margin-top:12px;text-transform:capitalize">${esc(st.label)}</div>
         <div style="font-size:19px;color:#6b7b93;margin-top:6px">${st.units > 0 ? '+' : ''}${st.units.toFixed(1)} units</div></div>`).join('')}
   </div>` : ''}
-  <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:#c4d3ea;line-height:1.45">Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
+  <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:var(--muted);line-height:1.45">${deck.days === 7 ? 'Seven days of picks. ' : ''}Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
   ${foot(a, 'Swipe for every result →')}`);
 }
 
@@ -134,7 +141,7 @@ function listSlide(deck, a, cfg, rows, idx, pages, extra) {
   return page(a, cfg.field, `${header(pages > 1 ? `Results ${idx + 1}/${pages}` : 'Every result')}
   <div class="row" style="margin-top:34px;justify-content:space-between;align-items:flex-end">
     <div class="h1"><span class="gt">${title}</span></div>
-    <div style="text-align:right;font-size:22px;color:#9db2d3;line-height:1.4">${esc(deck.day)}<br>${deck.misses ? 'Misses shown too' : 'Clean sweep'}</div>
+    <div style="text-align:right;font-size:22px;color:var(--soft);line-height:1.4">${esc(deck.day)}<br>${deck.misses ? 'Misses shown too' : 'Clean sweep'}</div>
   </div>
   <div class="card" style="margin-top:28px;padding:4px 26px">
     ${rows.map((r, i) => gameRow(r, i, a.logos, rows.length > 7)).join('')}
@@ -182,19 +189,23 @@ function ctaSlide(deck, a, cfg) {
   const host = deck.link.replace(/^https?:\/\//, '');
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:110px;height:470px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))">` : ''}
+  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:110px;height:470px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;right:68px;top:620px;text-align:center">
     <div class="kick hot">Today's board is up</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Next slate.<br><span class="ht">Same receipts.</span></div>
-    <div style="font-size:30px;color:#c4d3ea;line-height:1.4;margin-top:28px">Every ${esc(deck.sportLabel)} pick posted before ${esc(cfg.start)},<br>graded in public, win or lose.</div>
+    <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:28px">Every ${esc(deck.sportLabel)} pick posted before ${esc(cfg.start)},<br>graded in public, win or lose.</div>
     <div class="card m" style="display:inline-block;margin-top:40px;padding:24px 40px;font-size:34px">${esc(host)}</div>
-    <div style="font-size:24px;color:#9db2d3;margin-top:22px">Link in bio · 21+ · Please bet responsibly</div>
+    <div style="font-size:24px;color:var(--soft);margin-top:22px">Link in bio · 21+ · Please bet responsibly</div>
   </div>
   ${foot(a, 'Send this to your group chat')}`);
 }
 
 /** The slides in order, each with a name (cover, list1, spotlight1, ..., cta). */
-export function slidesFor(deck, assets, cfg) {
+export function slidesFor(deck, rawAssets, cfg) {
+  const style = normalizeStyle(deck.style);
+  const pal = palette(style.theme);
+  // A pale theme takes the navy wordmark; "none" drops the mascot from the cover and the last slide.
+  const assets = { ...rawAssets, palette: pal, logo: pal.light && rawAssets.logoNavy ? rawAssets.logoNavy : rawAssets.logo, mascot: style.mascot === 'none' ? null : rawAssets.mascot, flat: style.mascot === '2d' };
   const out = [{ name: 'cover', html: coverSlide(deck, assets, cfg) }];
   const pages = Math.min(2, Math.ceil(deck.rows.length / ROWS));
   for (let i = 0; i < pages; i++) {

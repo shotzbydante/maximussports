@@ -5,12 +5,15 @@
  *   GET   settings (X status included), the recap queue
  *   GET ?view=connections   live Instagram check + last sent / last failed per destination
  *   POST  { action, ... }:
- *     make        { sport, slateDate }          draw a Called It recap as a draft
+ *     make        { sport, slateDate, days?, theme?, mascot? }   draw a Called It recap as a draft
+ *                                              (days 1 = that slate, 7 = the 7 slates ending on it)
+ *     restyle     { id, theme?, mascot? }        redraw the slides in a new look (same results and text)
+ *     send_to     { id, instagram, x }           where it goes; at least one stays on
  *     schedule    { id, at: "YYYY-MM-DDTHH:mm" } (in the settings time zone)
  *     unschedule  { id }                         back to draft
  *     skip        { id }
  *     delete      { id }
- *     rebuild     { id }                         draw again from today's data
+ *     rebuild     { id, days? }                  draw again from today's data (days changes the window)
  *     text        { id, caption?, xText? }
  *     x           { id, enabled }                also send to X
  *     post_now    { id }                         Instagram now (and X when on)
@@ -26,7 +29,7 @@ import { internalBaseUrl } from '../_lib/siteUrl.js';
 import { parseLocalDateTime } from '../_lib/social/clock.js';
 import {
   SocialError, connectionReport, createCalledItPost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
-  readSettings, rebuildPost, saveSettings, setPostStatus, setPostX, startXConnect, testX, updatePostText,
+  readSettings, rebuildPost, restylePost, saveSettings, setPostDestinations, setPostStatus, setPostX, startXConnect, testX, updatePostText,
 } from '../_lib/social/store.js';
 import { SITE, SPORTS } from '../_lib/social/calledIt.js';
 
@@ -59,7 +62,10 @@ export default async function handler(req, res) {
     const tz = settings.time_zone || 'America/Los_Angeles';
     switch (b.action) {
       case 'make': {
-        const r = await createCalledItPost(db, { sport: b.sport, slateDate: b.slateDate, origin: 'manual', status: 'draft', xEnabled: Boolean(settings.x_refresh_sealed && settings.x_daily_enabled) });
+        const r = await createCalledItPost(db, {
+          sport: b.sport, slateDate: b.slateDate, days: b.days, style: { theme: b.theme, mascot: b.mascot },
+          origin: 'manual', status: 'draft', xEnabled: Boolean(settings.x_refresh_sealed && (b.x ?? settings.x_daily_enabled)),
+        });
         return res.status(200).json({ ok: true, ...r });
       }
       case 'schedule': {
@@ -71,7 +77,9 @@ export default async function handler(req, res) {
       case 'unschedule': await setPostStatus(db, b.id, 'draft'); break;
       case 'skip': await setPostStatus(db, b.id, 'skipped'); break;
       case 'delete': await deletePost(db, b.id); break;
-      case 'rebuild': return res.status(200).json({ ok: true, ...(await rebuildPost(db, b.id)) });
+      case 'rebuild': return res.status(200).json({ ok: true, ...(await rebuildPost(db, b.id, { days: b.days, style: b.theme || b.mascot ? { theme: b.theme, mascot: b.mascot } : undefined })) });
+      case 'restyle': return res.status(200).json({ ok: true, ...(await restylePost(db, b.id, { theme: b.theme, mascot: b.mascot })) });
+      case 'send_to': await setPostDestinations(db, b.id, { instagram: b.instagram, x: Boolean(b.x) && Boolean(settings.x_refresh_sealed) }); break;
       case 'text': await updatePostText(db, b.id, { caption: b.caption, xText: b.xText }); break;
       case 'x': await setPostX(db, b.id, Boolean(b.enabled)); break;
       case 'post_now': return res.status(200).json({ ok: true, post: await publishNow(db, b.id) });

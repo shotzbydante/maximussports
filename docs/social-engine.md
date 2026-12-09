@@ -45,3 +45,9 @@ Job: `/api/cron/social/run` every 10 minutes. Code: `api/_lib/social/`.
 ## To stop everything
 
 Untick every sport and press Save, then Skip anything scheduled.
+
+## Windows, looks and destinations (Dec 2026)
+
+- **Window:** a recap covers one slate (`days: 1`) or the 7 slates ending on the chosen date (`days: 7`, picks deduped by game and market across the week). Set per sport for the daily recap, or per draft in "Make a recap" / "Rebuild".
+- **Look:** `deck.style = { theme, mascot }`. Themes in Maximus colours live in `src/features/social/calledItStyle.js` (Midnight, Metro blue, Max Heat, Dune, Ice, or any hex; pale themes switch to navy text and `logo-navy.png`). Mascot: 3D, flat (2D) or none. "Apply new look" (`restyle`) redraws the slides from the stored deck without regrading; text and schedule stay.
+- **Send to:** `deck.sendInstagram` (default true) plus `x_enabled`. Unticking Instagram makes an X-only post; it counts as posted only when X takes it. `sendClaimedPost` in `store.js` is used by both Post now and the scheduled job.

@@ -11,7 +11,7 @@
  */
 import { SPORT_KEYS } from './calledIt.js';
 import { localDate, todayAt } from './clock.js';
-import { createCalledItPost, keepXAlive, publishPost, publishToX, readSettings } from './store.js';
+import { createCalledItPost, keepXAlive, readSettings, sendClaimedPost } from './store.js';
 
 /** A scheduled post this late is not sent: yesterday's missed post must not surprise anyone today. */
 export const MAX_LATE_MS = 6 * 3_600_000;
@@ -55,11 +55,11 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
         await db.from('social_posts').update({ lifecycle_status: 'failed', error_message: 'Its time passed more than six hours ago, so it was not sent. Schedule it again or post it now.', updated_at: now.toISOString() }).eq('id', due.id);
         report.failed = due.title;
       } else {
-        const done = await publishPost(db, due);
+        // Instagram (unless unticked), then X when on; X goes out even when Instagram did not take it.
+        const done = await sendClaimedPost(db, due);
         if (done.lifecycle_status === 'posted') report.published = due.title;
         else report.failed = due.title;
-        // X is a separate destination: it goes out even when Instagram did not take the post.
-        if (due.x_enabled) report.x = (await publishToX(db, due.id))?.x_status ?? null;
+        report.x = done.x_status ?? null;
       }
     }
   }
@@ -74,6 +74,8 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
     try {
       const r = await createCalledItPost(db, {
         sport: need.sport, slateDate: need.slateDate, origin: 'daily',
+        days: settings.daily?.[need.sport]?.days ?? 1,
+        style: { theme: settings.daily?.[need.sport]?.theme, mascot: settings.daily?.[need.sport]?.mascot },
         status: need.schedule ? 'scheduled' : 'draft', scheduledFor: need.schedule ? need.slot : null,
         xEnabled: Boolean(settings.x_daily_enabled && settings.x_refresh_sealed), log,
       });

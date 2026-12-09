@@ -11,6 +11,7 @@
  * calledIt.test.js; loadPicks and loadTeams do the I/O.
  */
 import { ensureResponsibleLine, findVoiceIssues } from '../../../src/features/contentStudio/voice.js';
+import { normalizeDays } from '../../../src/features/social/calledItStyle.js';
 import { X_TEXT_TARGET, xLength } from './x.js';
 
 export const SITE = 'https://maximussports.ai';
@@ -48,14 +49,22 @@ const MARKET_LABEL = { runline: 'spreads', total: 'totals', moneyline: 'moneylin
 
 // ── Loading ────────────────────────────────────────────────────────────────
 
-/** Graded picks for one sport and slate, one per game and market (highest tier, then latest). */
-export async function loadPicks(db, sport, slateDate) {
+/** The first slate date of a window that ends on slateDate (1 or 7 days). */
+export function windowStart(slateDate, days = 1) {
+  const d = new Date(`${slateDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (normalizeDays(days) - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Graded picks for one sport over 1 or 7 slates ending on slateDate, one per game and market. */
+export async function loadPicks(db, sport, slateDate, days = 1) {
   const cfg = SPORTS[sport];
   const { data, error } = await db
     .from('picks')
     .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, locked_at, created_at, pick_results(status, final_away_score, final_home_score, units)')
     .eq('sport', sport)
-    .eq('slate_date', slateDate)
+    .gte('slate_date', windowStart(slateDate, days))
+    .lte('slate_date', slateDate)
     .in('tier', cfg.tiers)
     .limit(2000);
   if (error) throw new Error(`picks query failed: ${error.message}`);
@@ -208,21 +217,27 @@ export function reason(p, teams) {
   return `Covered by ${Math.abs(m) % 1 ? Math.abs(m).toFixed(1) : Math.abs(m)}.`;
 }
 
-function dayLabel(slateDate) {
+function dayLabel(slateDate, days = 1) {
   const d = new Date(`${slateDate}T12:00:00Z`);
-  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+  if (normalizeDays(days) === 1) return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+  const from = new Date(`${windowStart(slateDate, days)}T12:00:00Z`);
+  const md = (x) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(x);
+  const sameMonth = from.getUTCMonth() === d.getUTCMonth();
+  return `${md(from)}–${sameMonth ? d.getUTCDate() : md(d)}`;
 }
 
 /**
  * The deck for one sport and slate, or { skip: reason } when nothing clears
  * the bar. Only winning markets appear anywhere in it.
  */
-export function buildDeck({ sport, slateDate, picks, teams }) {
+export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = null }) {
   const cfg = SPORTS[sport];
+  const span = normalizeDays(days);
   if (!cfg) return { skip: 'unknown_sport' };
   const s = summarize(picks);
   if (!picks.length) return { skip: 'no_picks' };
-  if (s.pending && s.pending >= picks.length / 2) return { skip: 'not_graded_yet' };
+  // A week can carry last night's few ungraded picks; one night cannot.
+  if (s.pending && s.pending >= (span === 1 ? picks.length / 2 : picks.length / 4)) return { skip: 'not_graded_yet' };
   if (!s.markets.length) return { skip: 'no_winning_market' };
 
   // Every celebrated line, best first.
@@ -264,7 +279,12 @@ export function buildDeck({ sport, slateDate, picks, teams }) {
     sport,
     sportLabel: cfg.label,
     slateDate,
-    day: dayLabel(slateDate),
+    days: span,
+    fromDate: windowStart(slateDate, span),
+    day: dayLabel(slateDate, span),
+    // "Dec 8" reads as one night; a week reads as "this week".
+    period: span === 1 ? dayLabel(slateDate, 1) : `the last 7 days (${dayLabel(slateDate, span)})`,
+    style,
     hero,
     stats,
     rows,
@@ -284,7 +304,9 @@ const tagOf = (s) => `#${String(s).normalize('NFKD').replace(/[^A-Za-z0-9]/g, ''
 export function buildCaption(deck) {
   const cfg = SPORTS[deck.sport];
   const lines = [];
-  lines.push(`✅ CALLED IT. ${deck.sportLabel} receipts from ${deck.day} are in.`);
+  lines.push(deck.days === 7
+    ? `✅ CALLED IT. A week of ${deck.sportLabel} receipts, ${deck.day}.`
+    : `✅ CALLED IT. ${deck.sportLabel} receipts from ${deck.day} are in.`);
   const heroSub = deck.hero.id === 'top' ? ' Our highest-confidence tier.' : '';
   lines.push(`${statLine(deck.hero)}.${heroSub} Posted before ${cfg.start}, graded after the ${cfg.end}.${deck.misses ? ` The miss${deck.misses > 1 ? 'es are' : ' is'} on slide 2 too.` : ''}`);
   const hl = deck.rows.filter((r) => r.won).slice(0, 4);
@@ -292,7 +314,7 @@ export function buildCaption(deck) {
     lines.push(['Some favorites:', ...hl.map((r) => `${cfg.emoji} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
   }
   if (deck.stats.length > 1) {
-    lines.push([`The ${cfg.noun} in numbers:`, ...deck.stats.map((st) => `📈 ${statLine(st)}`)].join('\n'));
+    lines.push([`The ${deck.days === 7 ? 'week' : cfg.noun} in numbers:`, ...deck.stats.map((st) => `📈 ${statLine(st)}`)].join('\n'));
   }
   lines.push(`Every pick is timestamped before ${cfg.start} and graded in public, win or lose. Today's board is up. Link in bio 🔗`);
   const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 4);
@@ -303,8 +325,8 @@ export function buildCaption(deck) {
 /** The X post: under 250 characters as X counts them, with a tagged link. */
 export function buildXText(deck) {
   const cfg = SPORTS[deck.sport];
-  const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}`;
-  const head = `✅ Called it. ${deck.sportLabel}, ${deck.day}:`;
+  const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${deck.days === 7 ? '_7d' : ''}`;
+  const head = deck.days === 7 ? `✅ Called it. ${deck.sportLabel}, last 7 days:` : `✅ Called it. ${deck.sportLabel}, ${deck.day}:`;
   const main = `${statLine(deck.hero)}`;
   const more = deck.stats.slice(1, 3).map((st) => `📈 ${statLine(st)}`).join('\n');
   const best = deck.spotlights[0] ? `${cfg.emoji} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
