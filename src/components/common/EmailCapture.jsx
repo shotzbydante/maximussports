@@ -11,8 +11,14 @@
  *
  * Inside an in-app browser (Instagram, Facebook) Google sign-in cannot
  * work, so the second line offers sign-in only and does not mention Google.
+ *
+ * Event: email_capture_shown { placement, sport } once, when half the form
+ * has been on screen for a second. Before this, only the wall at the foot of
+ * a page (signup_wall_viewed) said it was seen, so an ask higher up the page
+ * looked like it was never reached.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { track } from '../../analytics/index';
 import { Link } from 'react-router-dom';
 import { trackSignupCtaClicked } from '../../analytics/onboarding';
 import useEmailSignup from '../../features/account/useEmailSignup';
@@ -26,6 +32,23 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
   const [sentTo, setSentTo] = useState('');
   const { email, setEmail, sending, error, submit } = useEmailSignup({ placement, sport, next, onSent: setSentTo });
   const signInHref = `/settings?next=${encodeURIComponent(next || '/')}`;
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    const el = formRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    let timer = null;
+    const io = new IntersectionObserver((entries) => {
+      clearTimeout(timer);
+      if (!entries[entries.length - 1]?.isIntersecting) return;
+      timer = setTimeout(() => {
+        io.disconnect();
+        track('email_capture_shown', { placement, sport });
+      }, 1000);
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => { clearTimeout(timer); io.disconnect(); };
+  }, [placement, sport]);
 
   if (sentTo) {
     return (
@@ -44,7 +67,7 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
 
   return (
     <div className={styles.wrap}>
-      <form className={styles.form} onSubmit={submit} noValidate>
+      <form className={styles.form} onSubmit={submit} noValidate ref={formRef}>
         <label className={styles.srOnly} htmlFor={id}>Email address</label>
         <input
           id={id}
