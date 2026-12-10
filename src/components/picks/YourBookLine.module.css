@@ -1,0 +1,31 @@
+.line {
+  margin: 0 16px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(31, 122, 92, 0.07);
+  border: 1px solid rgba(31, 122, 92, 0.2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-2, #3b4d68);
+}
+.line p { margin: 0; }
+.line b { color: var(--ink, #0b1b33); font-weight: 650; }
+.free {
+  background: rgba(22, 104, 227, 0.06);
+  border-color: rgba(22, 104, 227, 0.18);
+}
+.btn {
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #1668e3;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.7; cursor: default; }
+.link { color: #1668e3; font-weight: 600; }
+.error { margin-top: 6px !important; color: #b42318; }

@@ -335,7 +335,7 @@ ${hero(b)}
 ${nflToday(b.nfl)}
 ${b.empty ? row(`<p style="margin:18px 0 0;font-size:15px;line-height:22px;color:${INK2};font-family:${F};">We could not load today’s board for this email. It is live on the site.</p>`) : ''}
 ${b.empty ? '' : teamsBlock(data)}
-${b.empty ? '' : proBand({ campaign: CAMPAIGN, lead: followsTeams ? 'teams' : 'picks', isPro: data.isPro })}
+${b.empty ? '' : proBand({ campaign: CAMPAIGN, lead: followsTeams ? 'teams' : 'picks', isPro: data.isPro, proof: b.proof })}
 ${nflYesterday(b.nfl)}
 ${nbaBlock(b.nba)}
 ${ncaamBlock(b.ncaam)}
@@ -383,7 +383,7 @@ export function renderText(data = {}) {
     } else {
       out.push(followPromptText({ campaign: CAMPAIGN }), '');
     }
-    const pro = proBandText({ campaign: CAMPAIGN, lead: teams.length ? 'teams' : 'picks', isPro: data.isPro });
+    const pro = proBandText({ campaign: CAMPAIGN, lead: teams.length ? 'teams' : 'picks', isPro: data.isPro, proof: b.proof });
     if (pro) out.push(pro, '');
   }
   const y = nfl?.yesterday;

@@ -209,7 +209,7 @@ export function llmsTxt() {
     '## Plans',
     '',
     '- Free: the top picks with no account; a free account opens every call, the NFL picks email and ten Ask Maximus questions a day.',
-    `- Pro, ${PRO_PRICE} a month: an email the moment a pick is locked, 150 Ask Maximus questions a day, and every sportsbook’s price side by side.`,
+    `- Pro, ${PRO_PRICE} a month: an email the moment a pick is locked, every pick priced at your sportsbook next to the best number, and no limit on followed teams.`,
     '',
     '## Questions and answers',
     '',

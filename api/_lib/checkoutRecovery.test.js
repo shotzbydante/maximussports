@@ -94,7 +94,7 @@ describe('the reminder email', () => {
   });
   it('leads with the benefit the checkout started from', () => {
     expect(benefitsFor('nfl_picks_alerts')[0][0]).toBe('Pick alerts');
-    expect(benefitsFor('ask_answer')[0][0]).toBe('More of Ask Maximus');
+    expect(benefitsFor('ask_answer')[0][0]).toBe('Your sportsbook');
     expect(benefitsFor('')[0][0]).toBe('Pick alerts');
   });
   it('makes no promise about winning', () => {

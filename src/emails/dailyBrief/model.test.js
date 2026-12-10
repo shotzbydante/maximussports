@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildDailyBrief } from './model.js';
+import { buildDailyBrief, closingProof } from './model.js';
 import { input } from './fixture.nov23.js';
 import { getSubject, renderHTML, renderText } from '../templates/theDailyBrief.js';
 
@@ -93,5 +93,37 @@ describe('college basketball in the Daily Brief', () => {
 
   it('is left out when the scorecard failed', () => {
     expect(buildDailyBrief({ now, ncaam: { scorecard: { _error: 'x' } } }).ncaam).toBeNull();
+  });
+});
+
+describe('the Pro band leads with last night’s closing-line proof', () => {
+  const now = new Date('2026-12-09T14:00:00Z');
+  const p = (o) => ({ pickRole: 'hero', market: 'runline', status: 'won', ...o });
+  const scorecard = { slates: [{ date: '2026-12-08', picks: [
+    p({ label: 'Siena +3.5', closingLine: 2, clvPoints: 1.5 }),
+    p({ label: 'Under 141.5', market: 'total', closingLine: 139, clvPoints: 2.5 }),
+    p({ label: 'Iona -2', closingLine: -3, clvPoints: -1 }),
+    p({ label: 'A lean', pickRole: 'tracking', closingLine: 1, clvPoints: 3 }),
+  ] }] };
+
+  it('counts recommended picks that beat the close, with the biggest as the example', () => {
+    const proof = closingProof({ scorecards: [null, scorecard], now });
+    expect(proof).toEqual({ beat: 2, of: 3, example: { label: 'Under 141.5', close: 'Under 139' } });
+  });
+
+  it('puts it in the band for free readers only, and drops the old question count', () => {
+    const brief = buildDailyBrief({ now, ncaam: { scorecard: { ...scorecard, slates: [...scorecard.slates, { date: '2026-12-09', picks: [] }] } } });
+    const html = renderHTML({ dailyBrief: brief });
+    expect(html).toContain('2 of last night’s 3 picks beat the closing line.');
+    expect(html).toContain('Under 141.5 was locked; it closed at Under 139.');
+    expect(html).toContain('prices every pick at your sportsbook');
+    expect(html).not.toMatch(/150 Ask Maximus questions/);
+    expect(renderHTML({ dailyBrief: brief, isPro: true })).not.toContain('beat the closing line');
+    expect(renderText({ dailyBrief: brief })).toContain('2 of last night’s 3 picks beat the closing line.');
+  });
+
+  it('says nothing when too few picks have a closing line or none beat it', () => {
+    expect(closingProof({ scorecards: [{ slates: [{ date: '2026-12-08', picks: [p({ label: 'X +1', clvPoints: 1, closingLine: 0 })] }] }], now })).toBeNull();
+    expect(closingProof({ scorecards: [{ slates: [{ date: '2026-12-08', picks: [p({ clvPoints: -1 }), p({ clvPoints: 0 })] }] }], now })).toBeNull();
   });
 });

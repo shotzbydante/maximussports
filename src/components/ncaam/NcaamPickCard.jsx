@@ -15,6 +15,7 @@ import { NcaamLogo, TeamText } from './NcaamTeamTag';
 import { fmtLine, fmtOdds, stampShort, tipShort, teamsOf } from './ncaamFormat';
 import { HELD_BACK, MARKET_NAME, isRecommended, quoteFor, score, whyOf } from '../../features/ncaam/picks/pickHelpers';
 import { trackPickOpen } from '../../analytics/sportEvents';
+import YourBookLine from '../picks/YourBookLine';
 import h from '../nfl/home/home.module.css';
 
 function Check() {
@@ -151,6 +152,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
       </div>
 
       {why && <p className={h.logic}><TeamText text={why} teams={teamsOf(pick)} /></p>}
+      {recommended && <YourBookLine pick={pick} books={detail?.books} sport="ncaam" surface={surface} rank={rank} />}
       {children}
 
       <div className={h.pickFoot}>

@@ -26,6 +26,7 @@ ${ASK.journeys.map((j) => `<li><strong>${esc(j.step)}.</strong> Ask “${esc(j.a
 <tr><th></th><th>No account</th><th>Free account</th><th>Pro, ${PRO_PRICE} a month</th></tr>
 <tr><td>NFL picks</td><td>The top picks each week</td><td>The call on every game</td><td>The call on every game</td></tr>
 <tr><td>Email</td><td>None</td><td>NFL picks Thursday and Sunday</td><td>Plus an alert the moment a pick locks</td></tr>
+<tr><td>Prices</td><td>The price on each pick</td><td>The price on each pick</td><td>Each pick at your sportsbook, next to the best number</td></tr>
 <tr><td>Ask Maximus</td><td>3 questions a day</td><td>10 questions a day</td><td>150 a day, with every sportsbook’s price</td></tr>
 </table>
 
