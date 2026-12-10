@@ -115,6 +115,21 @@ export function fitTitle(lead, accent) {
   return Math.max(72, Math.min(124, Math.floor(944 / (n * 0.6))));
 }
 
+/** The teams a row names: the side we took, or both teams for a total. */
+export function namedTeams(row) {
+  if (!row) return [];
+  if (row.market === 'total') return [row.away, row.home].filter(Boolean);
+  return [row.side === 'home' ? row.home : row.away].filter(Boolean);
+}
+
+/** The cover's "best call" names a team, so its logo sits beside the line. */
+function bestBadges(deck, logos) {
+  const best = (deck.rows ?? []).find((r) => r.won && r.pick && String(deck.subtitle ?? '').includes(r.pick));
+  const teams = namedTeams(best);
+  if (!teams.length) return '';
+  return `<div class="row" style="gap:${teams.length > 1 ? -14 : 0}px;flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-16px' : ''}">${badge(t, 76, logos)}</span>`).join('')}</div>`;
+}
+
 function coverSlide(deck, a, cfg) {
   const [lead, accent] = deck.headline ?? ['Called', 'it.'];
   const others = deck.stats.slice(1, 4);
@@ -126,7 +141,7 @@ function coverSlide(deck, a, cfg) {
     <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.variant === 'night' ? 'Final tonight' : deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts'}</span></span></div>
     <div class="m" style="margin-top:18px;font-size:${fitTitle(lead, accent)}px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg);white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
     <div class="line" style="width:460px;margin-top:22px"></div>
-    ${deck.subtitle ? `<div class="m" style="margin-top:22px;width:${a.mascot ? 560 : 944}px;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div>` : ''}
+    ${deck.subtitle ? `<div class="row" style="margin-top:22px;width:${a.mascot ? 600 : 944}px;gap:18px;align-items:center">${bestBadges(deck, a.logos)}<div class="m" style="flex:1;min-width:0;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div></div>` : ''}
   </div>
   ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 330 : 300}px;height:${a.flat ? 440 : 500}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;top:${deck.subtitle ? 470 : 380}px;width:600px">

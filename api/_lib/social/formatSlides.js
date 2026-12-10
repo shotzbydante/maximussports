@@ -58,7 +58,12 @@ function teaseWhy(deck, a, cfg) {
   const price = deck.fairPrice != null && deck.price != null;
   return page(a, cfg.field, `${header('Why it made the cut', ['Locked', 'in.'])}
   <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">The price beats<br><span class="gt">fair value.</span></div>
-  <div style="margin-top:36px;display:grid;gap:18px">
+  <div class="row" style="gap:16px;margin-top:26px">
+    ${badge(deck.away, 68, a.logos)}<span class="m" style="font-size:22px;color:var(--soft)">@</span>${badge(deck.home, 68, a.logos)}
+    <div style="min-width:0;margin-left:8px"><div class="m" style="font-size:32px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
+    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)} · ${esc(deck.marketWord)} play</div></div>
+  </div>
+  <div style="margin-top:26px;display:grid;gap:16px">
     ${facts.map(([n, t], i) => `<div class="card row" style="padding:30px 36px;justify-content:space-between">
       <div class="m" style="font-size:34px;line-height:1.15;max-width:520px">${esc(t)}</div>
       <div class="m ${i === 0 ? 'hc' : ''}" style="font-size:84px;line-height:1;letter-spacing:-.03em;${i === 0 ? '' : 'color:#0b1b33'}">${esc(n)}</div></div>`).join('')}
@@ -68,7 +73,7 @@ function teaseWhy(deck, a, cfg) {
       <div style="text-align:right"><div class="lab">We got</div><div class="m hc" style="font-size:56px;line-height:1.1">${esc(american(deck.price))}</div></div></div>` : ''}
   </div>
   <div style="position:absolute;left:68px;right:68px;top:1160px;font-size:24px;color:var(--muted);line-height:1.45">${deck.books ? `Win chance from ${deck.books} books with the vig removed. ` : ''}A win chance is not a promise: this one loses ${esc(pct(1 - deck.winChance))} of the time.</div>
-  ${foot(a, `${deck.away.abbr || deck.away.name} at ${deck.home.abbr || deck.home.name} · ${deck.tipEt}`)}`);
+  ${foot(a, 'Swipe for where to find it', true)}`);
 }
 
 function teaseCta(deck, a, cfg) {

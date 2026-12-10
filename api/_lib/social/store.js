@@ -336,7 +336,7 @@ async function drawSlides(db, deck, fetcher) {
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
     loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null),
-    loadLogos((deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), fetcher),
+    loadLogos([...(deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
   const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
