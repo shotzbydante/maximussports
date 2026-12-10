@@ -124,6 +124,9 @@ export default async function handler(req, res) {
         conviction: Math.round(Number(p.bet_score || 0) * 100),
         status,
         provisional,
+        // The raw scores too, so a recap (NcaamCalledNight) can say by how much a pick covered.
+        awayScore,
+        homeScore,
         finalScore: awayScore != null && homeScore != null
           ? `${teams.away?.name || 'Away'} ${awayScore}, ${teams.home?.name || 'Home'} ${homeScore}` : null,
       });

@@ -51,3 +51,5 @@ export const fetchNcaamPicks = createFetcher('/api/ncaam/picks/built', { ttlMs: 
 
 /** The graded record. */
 export const fetchNcaamScorecard = createFetcher('/api/ncaam/picks/scorecard', { ttlMs: 5 * 60 * 1000, empty: null });
+/** The scorecard over the longest window (21 days), for a recap link to a past night (NcaamCalledNight). */
+export const fetchNcaamScorecard21 = createFetcher('/api/ncaam/picks/scorecard?days=21', { ttlMs: 5 * 60 * 1000, empty: null });
