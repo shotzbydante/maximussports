@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import SportsbookSetting from '../components/account/SportsbookSetting';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getSupabase } from '../lib/supabaseClient';
@@ -2744,6 +2745,9 @@ function PremiumProfile({ user, profile, onProfileUpdate, onSignOut, signingOut 
               plan={planTier === 'pro' ? 'pro' : 'free'}
             />
           </div>
+
+          {/* ── Sportsbook ── */}
+          <SportsbookSetting user={user} isPro={planTier === 'pro'} sectionClass={styles.profileSection} titleClass={styles.sectionTitle} />
 
           {/* ── Account ── */}
           <div className={styles.profileSection}>

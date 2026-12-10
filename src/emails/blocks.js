@@ -155,19 +155,37 @@ export function followPromptText({ campaign = '' } = {}) {
 /* ── The Pro band ────────────────────────────────────────────────────────── */
 
 // Only what Pro includes today (api/_lib/entitlements.js): pick alerts, no cap
-// on followed teams, 150 Ask Maximus questions and prices shopped across books.
+// on followed teams, and every pick priced at the reader's sportsbook next to
+// the best number (YourBookLine). The Ask question cap is not a selling point:
+// free readers rarely reach 10 a day (Dec 2026), so it is left out.
 const PRO_LEADS = {
   // The reader follows teams: lead with following more of them.
   teams: ['Pro follows every team you care about.', 'No limit on the teams you follow, and an email the moment Maximus locks a pick, with the price and the sportsbook.'],
   // The email carries picks: lead with getting them sooner.
   picks: ['Pro members get each pick the moment it locks.', 'An email with the price and the sportsbook before the line moves, and no limit on the teams you follow.'],
 };
-const PRO_ALSO = `Also 150 Ask Maximus questions a day, each priced across the sportsbooks. ${PRO_PRICE_TEXT}.`;
+const PRO_ALSO = `Pro also prices every pick at your sportsbook, next to the best number across the books. ${PRO_PRICE_TEXT}.`;
+
+/**
+ * Lead with last night's proof when there is some: how many recommended
+ * picks were locked at a better number than the close. `proof` is
+ * closingProof() from the Daily Brief model.
+ */
+function proofLead(proof) {
+  if (!proof?.beat) return null;
+  const ex = proof.example ? ` ${proof.example.label} was locked; it closed at ${proof.example.close}.` : '';
+  return [
+    `${proof.beat} of last night’s ${proof.of} picks beat the closing line.`,
+    `Pro members got each one by email the moment it locked, before the market moved.${ex}`,
+  ];
+}
 
 /** One Pro pitch, worded the same in every email. Not shown to Pro readers. */
-export function proBand({ campaign = '', lead = 'picks', isPro = false } = {}) {
+export function proBand({ campaign = '', lead = 'picks', isPro = false, proof = null } = {}) {
   if (isPro) return '';
-  const [title, text] = PRO_LEADS[lead] || PRO_LEADS.picks;
+  const fromProof = proofLead(proof);
+  if (fromProof) lead = 'proof';
+  const [title, text] = fromProof || PRO_LEADS[lead] || PRO_LEADS.picks;
   const url = tagged('/settings?openBilling=1', campaign, `pro_band_${lead}`);
   return row(`
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:${COLOR.blueSoft};border-radius:${RADIUS.card}px;">
@@ -179,9 +197,11 @@ export function proBand({ campaign = '', lead = 'picks', isPro = false } = {}) {
   </table>`, '6px 24px 12px');
 }
 
-export function proBandText({ campaign = '', lead = 'picks', isPro = false } = {}) {
+export function proBandText({ campaign = '', lead = 'picks', isPro = false, proof = null } = {}) {
   if (isPro) return '';
-  const [title, text] = PRO_LEADS[lead] || PRO_LEADS.picks;
+  const fromProof = proofLead(proof);
+  if (fromProof) lead = 'proof';
+  const [title, text] = fromProof || PRO_LEADS[lead] || PRO_LEADS.picks;
   return `${title} ${text} ${PRO_ALSO} ${tagged('/settings?openBilling=1', campaign, `pro_band_${lead}`)}`;
 }
 

@@ -19,6 +19,7 @@ import h from './home.module.css';
 import { trackPickOpen } from '../../../analytics/sportEvents';
 import { track } from '../../../analytics/index';
 import { startProCheckout, PRO_PRICE_TEXT } from '../../../features/account/upgrade';
+import YourBookLine from '../../picks/YourBookLine';
 
 const MARKET = { moneyline: 'Moneyline', runline: 'Spread', total: 'Over/under' };
 
@@ -232,6 +233,8 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
 
       {summary && <p className={h.logic}>{summary}</p>}
       <ProEdge pick={pick} mode={proNudge} userId={userId} rank={rank} />
+      {/* One Pro line per card: the locked-price note wins when it shows. */}
+      {!(pick.lock?.move && proNudge) && <YourBookLine pick={pick} books={game?.market?.books} sport="nfl" surface="nfl_home" rank={rank} />}
       {children}
 
       <div className={h.pickFoot}>

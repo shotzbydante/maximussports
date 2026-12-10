@@ -216,7 +216,7 @@ export function renderHTML(data = {}) {
       <tr>
         <td style="padding:14px 16px;font-family:${F};">
           <p style="margin:0;font-size:14px;font-weight:700;color:${NAVY};line-height:20px;font-family:${F};">Pro members got ${c.picks.length === 1 ? 'this pick' : 'each of these picks'} by email the moment it locked.</p>
-          <p style="margin:4px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">${moved > 0 ? `${moved === c.picks.length ? (moved === 1 ? 'Its' : 'Each one&rsquo;s') : `${moved} of these picks&rsquo;`} locked number is still better than the market now. ` : ''}Pick alerts, 150 Ask Maximus questions a day and every sportsbook&rsquo;s price side by side, for $7.99 a month.</p>
+          <p style="margin:4px 0 0;font-size:13px;color:${BODY};line-height:19px;font-family:${F};">${moved > 0 ? `${moved === c.picks.length ? (moved === 1 ? 'Its' : 'Each one&rsquo;s') : `${moved} of these picks&rsquo;`} locked number is still better than the market now. ` : ''}Pick alerts the moment a pick locks, and every pick priced at your sportsbook next to the best number, for $7.99 a month.</p>
           <p style="margin:10px 0 0;font-family:${F};"><a href="${PRO_URL}" style="display:inline-block;background-color:${COLOR.blue};color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:9px 16px;border-radius:6px;font-family:${F};">Get pick alerts</a></p>
         </td>
       </tr>

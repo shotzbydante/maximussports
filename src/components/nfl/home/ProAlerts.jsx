@@ -60,7 +60,7 @@ export default function ProAlerts({ isPro, userId, recommended, byGame }) {
         </p>
         <ul className={h.proList}>
           <li><b>Pick alerts</b> by email, the moment a pick locks</li>
-          <li><b>150 questions a day</b> for Ask Maximus, up from 10</li>
+          <li><b>Your sportsbook</b>: every pick priced at your book, next to the best number</li>
           <li><b>Follow every team</b> you want, not just three</li>
         </ul>
         {error && <p className={h.proError} role="alert">{error}</p>}

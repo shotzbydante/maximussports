@@ -166,7 +166,7 @@ ${BENEFITS.map((b, i) => benefitRow(b, i === BENEFITS.length - 1)).join('')}
               <p style="margin:0 0 8px;font-size:12px;color:#4a5568;font-family:${F};line-height:1.65;">
                 Pick alerts the moment a pick locks<br/>
                 Unlimited teams<br/>
-                Every sportsbook&rsquo;s price, and 150 questions a day
+                Every pick priced at your sportsbook
               </p>
               <a href="${SITE}/settings?openBilling=1"
                  style="font-size:12px;color:#2d6ca8;text-decoration:none;font-weight:600;font-family:${F};">
@@ -230,7 +230,7 @@ export function renderText({ confirmUrl = '', code = '', isWelcome = false } = {
     '',
     '-'.repeat(40),
     'Free: every pick, price and reason; the full card for 3 teams; 10 Ask Maximus questions a day',
-    `Pro (${PRO_PRICE_TEXT}): pick alerts the moment a pick locks; unlimited teams; every sportsbook's price; 150 questions a day`,
+    `Pro (${PRO_PRICE_TEXT}): pick alerts the moment a pick locks; unlimited teams; every pick priced at your sportsbook`,
     '',
     `See what Pro adds: ${SITE}/settings?openBilling=1`,
     '',

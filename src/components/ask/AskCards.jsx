@@ -364,7 +364,7 @@ const UpgradeCard = memo(function UpgradeCard({ card, userId, placement = 'ask_p
     <article className={`${a.card} ${a.pro}`}>
       <p className={a.proText}>
         <b>{copy.title}</b>
-        <span>{copy.body} Pro also asks up to {PLAN_LIMITS.pro.askDailyMessages} questions a day and emails each pick the moment it locks.</span>
+        <span>{copy.body} Pro also prices every pick at your sportsbook and emails each pick the moment it locks.</span>
       </p>
       {error && <p className={a.gateError} role="alert">{error}</p>}
       <button type="button" className={a.proBtn} onClick={upgrade} disabled={busy}>

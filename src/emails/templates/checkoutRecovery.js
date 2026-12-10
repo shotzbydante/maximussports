@@ -28,7 +28,7 @@ const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 /** What Pro adds. The first entry leads when the checkout started from that surface. */
 const BENEFITS = {
   alerts: ['Pick alerts', 'An email the moment Maximus locks a pick, with the price and the sportsbook, before the line moves.'],
-  ask: ['More of Ask Maximus', 'Up to 150 questions a day, with every answer priced across the sportsbooks.'],
+  ask: ['Your sportsbook', 'Every pick priced at the book you use, next to the best number across the books.'],
   depth: ['The full board', 'Every pick and insight with its reasoning, and no limit on the teams you follow.'],
 };
 

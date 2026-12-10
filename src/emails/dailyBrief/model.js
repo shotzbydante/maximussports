@@ -270,6 +270,39 @@ function ncaamSection({ scorecard, now }) {
   return { lastNight, tonight: { picks: tonight, pickCount: upcoming.length }, season: nflSeason(scorecard) };
 }
 
+/* ── Proof of the early alert ────────────────────────────────────────────── */
+
+const signedNum = (v) => `${v > 0 ? '+' : ''}${v}`;
+
+/** The pick's label at the closing line: "SIENA +3.5" closed at 2 -> "SIENA +2". */
+function closeLabel(p) {
+  if (!isNum(p.closingLine) || !p.label) return '';
+  const at = p.market === 'total' ? String(p.closingLine) : signedNum(p.closingLine);
+  return /[+-]?\d+(\.\d+)?\s*$/.test(p.label) ? p.label.replace(/[+-]?\d+(\.\d+)?\s*$/, at) : '';
+}
+
+/**
+ * Last night's recommended picks (NFL and college basketball) against the
+ * closing line: how many were locked at a better number than the market
+ * closed at. That gap is what a Pro pick alert is worth, so the Pro band
+ * leads with it. Needs at least two picks with a closing line.
+ */
+export function closingProof({ scorecards = [], now }) {
+  const yesterday = shiftYmd(ymdET(now), -1);
+  const picks = scorecards
+    .flatMap((sc) => (sc && !sc._error ? (sc.slates || []).find((x) => x.date === yesterday)?.picks || [] : []))
+    .filter((p) => p.pickRole === 'hero' && isNum(p.clvPoints));
+  if (picks.length < 2) return null;
+  const beat = picks.filter((p) => p.clvPoints > 0).sort((a, b) => b.clvPoints - a.clvPoints);
+  if (!beat.length) return null;
+  const ex = beat.find((p) => closeLabel(p));
+  return {
+    beat: beat.length,
+    of: picks.length,
+    example: ex ? { label: ex.label, close: closeLabel(ex) } : null,
+  };
+}
+
 /* ── The whole email ─────────────────────────────────────────────────────── */
 
 function writeHeadline(nfl, nba) {
@@ -346,6 +379,7 @@ export function buildDailyBrief({ now = new Date(), nfl = {}, nba = {}, ncaam = 
     nfl: nflPart,
     nba: nbaPart,
     ncaam: ncaamPart,
+    proof: closingProof({ scorecards: [nfl.scorecard, ncaam.scorecard], now }),
     empty: !nflPart && !nbaPart && !ncaamPart,
   };
 }

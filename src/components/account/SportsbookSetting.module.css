@@ -1,0 +1,16 @@
+.note { margin: 4px 0 10px; font-size: 0.875rem; line-height: 1.45; color: var(--ink-2, #3b4d68); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.select {
+  min-height: 40px;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid rgba(11, 27, 51, 0.18);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--ink, #0b1b33);
+}
+.status { font-size: 0.8125rem; color: var(--ink-2, #3b4d68); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
