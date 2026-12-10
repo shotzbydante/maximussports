@@ -102,3 +102,24 @@
 .xGrid { max-width: 400px; }
 .xGridSmall { grid-template-columns: repeat(4, 1fr); max-width: 400px; }
 .versionOff .textPreview { max-height: 90px; }
+
+/* Format tabs */
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.tab { text-align: left; border: 1px solid rgba(15, 35, 70, 0.14); border-radius: 14px; background: #fff; padding: 10px 14px; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
+.tab:hover { border-color: #0b1b33; }
+.tabOn { border-color: #0b1b33; background: #0b1b33; color: #fff; }
+.tabTitle { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.tabBlurb { font-size: 12px; color: #64748b; line-height: 1.35; }
+.tabOn .tabBlurb { color: #cbd5e1; }
+.tabOn .count { background: rgba(255, 255, 255, .2); color: #fff; }
+.autoRow { display: grid; grid-template-columns: 170px minmax(0, 300px) 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eef2f7; }
+.h3 { font-size: 15px; margin: 18px 0 6px; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.table th { text-align: left; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #5d6f8a; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.table td { padding: 8px 10px; border-bottom: 1px solid #eef2f7; }
+.table code { font-size: 12.5px; }
+@media (max-width: 860px) {
+  .tabs { grid-template-columns: 1fr 1fr; }
+  .autoRow { grid-template-columns: 1fr; }
+}

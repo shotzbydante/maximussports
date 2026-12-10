@@ -5,8 +5,10 @@
  *   GET   settings (X status included), the recap queue
  *   GET ?view=connections   live Instagram check + last sent / last failed per destination
  *   POST  { action, ... }:
- *     make        { sport, slateDate, days?, theme?, mascot?, ink? }   draw a Called It recap as a draft
- *                                              (days 1 = that slate, 7 = the 7 slates ending on it)
+ *     make        { kind?, sport, slateDate, days?, topic?, theme?, mascot?, ink? }   draw a draft
+ *                                              kind called_it (default; days 1 = that slate, 7 = the 7 slates ending on it),
+ *                                              tease (tonight's top play), night (same-night result) or explainer (topic)
+ *   GET ?view=scorecard&days=7   visitors and sign-ups by format, from PostHog
  *     restyle     { id, theme?, mascot?, ink? }   redraw the slides in a new look (same results and text)
  *     send_to     { id, instagram, x }           where it goes; at least one stays on
  *     schedule    { id, at: "YYYY-MM-DDTHH:mm" } (in the settings time zone)
@@ -18,7 +20,7 @@
  *     x           { id, enabled }                also send to X
  *     post_now    { id }                         Instagram now (and X when on)
  *     post_x      { id }                         X now (retries a failed X send)
- *     settings    { daily, xDailyEnabled }
+ *     settings    { daily, formats, xDailyEnabled }
  *     x_connect   {}                             returns { url } for X's sign-in page
  *     x_disconnect {}
  *     x_test      {}                             live X check (one read) + credit balance
@@ -28,10 +30,12 @@ import { requireAdminOrCron } from '../_lib/requireAuth.js';
 import { internalBaseUrl } from '../_lib/siteUrl.js';
 import { parseLocalDateTime } from '../_lib/social/clock.js';
 import {
-  SocialError, connectionReport, createCalledItPost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
+  SocialError, connectionReport, createCalledItPost, createExplainerPost, createNightPost, createTeasePost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
   readSettings, rebuildPost, restylePost, saveSettings, setPostDestinations, setPostStatus, setPostX, startXConnect, testX, updatePostText,
 } from '../_lib/social/store.js';
 import { SITE, SPORTS } from '../_lib/social/calledIt.js';
+import { EXPLAINERS } from '../_lib/social/explainers.js';
+import { scorecard } from '../_lib/social/scorecard.js';
 
 export const config = { maxDuration: 300 };
 
@@ -52,9 +56,12 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && req.query?.view === 'connections') {
       return res.status(200).json({ ok: true, ...(await connectionReport(db)) });
     }
+    if (req.method === 'GET' && req.query?.view === 'scorecard') {
+      return res.status(200).json({ ok: true, ...(await scorecard(db, { days: req.query?.days })) });
+    }
     if (req.method === 'GET') {
       const [settings, posts] = await Promise.all([readSettings(db), listPosts(db)]);
-      return res.status(200).json({ ok: true, settings: publicSettings(settings), posts, sports: Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v.label])) });
+      return res.status(200).json({ ok: true, settings: publicSettings(settings), posts, sports: Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v.label])), topics: Object.fromEntries(Object.entries(EXPLAINERS).map(([k, v]) => [k, v.label])) });
     }
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
     const b = await body(req);
@@ -62,10 +69,15 @@ export default async function handler(req, res) {
     const tz = settings.time_zone || 'America/Los_Angeles';
     switch (b.action) {
       case 'make': {
-        const r = await createCalledItPost(db, {
-          sport: b.sport, slateDate: b.slateDate, days: b.days, style: { theme: b.theme, mascot: b.mascot, ink: b.ink },
-          origin: 'manual', status: 'draft', xEnabled: Boolean(settings.x_refresh_sealed && (b.x ?? settings.x_daily_enabled)),
-        });
+        const common = {
+          sport: b.sport, slateDate: b.slateDate, style: { theme: b.theme, mascot: b.mascot, ink: b.ink },
+          // X is ticked on a new draft whenever X is connected; nothing goes out until it is scheduled or posted.
+          origin: 'manual', status: 'draft', xEnabled: Boolean(settings.x_refresh_sealed && (b.x ?? (b.kind && b.kind !== 'called_it' ? true : settings.x_daily_enabled))),
+        };
+        const r = b.kind === 'tease' ? await createTeasePost(db, common)
+          : b.kind === 'night' ? await createNightPost(db, { ...common, force: true })
+            : b.kind === 'explainer' ? await createExplainerPost(db, { ...common, topic: b.topic })
+              : await createCalledItPost(db, { ...common, days: b.days });
         return res.status(200).json({ ok: true, ...r });
       }
       case 'schedule': {

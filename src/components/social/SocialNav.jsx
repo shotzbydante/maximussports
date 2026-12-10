@@ -8,7 +8,7 @@ import styles from './SocialNav.module.css';
 
 const PAGES = [
   { to: '/dashboard', title: 'Content Studio', blurb: 'Design a post by hand and publish it to Instagram.' },
-  { to: '/dashboard/social', title: 'Social queue', blurb: 'Automatic daily "Called It" recaps for Instagram and X: review, schedule, post.' },
+  { to: '/dashboard/social', title: 'Social queue', blurb: 'Recaps, evening teases, same-night results and explainers for Instagram and X: review, schedule, post.' },
 ];
 
 export default function SocialNav() {
