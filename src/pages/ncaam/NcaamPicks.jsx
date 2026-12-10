@@ -6,6 +6,7 @@
  */
 
 import NcaamPicksSection from '../../components/ncaam/NcaamPicks';
+import NcaamCalledNight from '../../components/ncaam/NcaamCalledNight';
 import NcaamSectionTabs from '../../components/ncaam/NcaamSectionTabs';
 import NcaamScorecard from '../../components/ncaam/NcaamScorecard';
 import { SectionHead } from '../../components/nfl/home/HomeParts';
@@ -29,9 +30,16 @@ export default function NcaamPicks() {
       </header>
       <NcaamSectionTabs />
 
-      <NcaamPicksSection variant="full" />
+      {/* A "Called that" recap links here with ?called=<YYYY-MM-DD>; that night's receipts come first. */}
+      <NcaamCalledNight />
 
-      <NcaamScorecard />
+      <div id="today" className={h.anchor}>
+        <NcaamPicksSection variant="full" />
+      </div>
+
+      <div id="record" className={h.anchor}>
+        <NcaamScorecard />
+      </div>
 
       <section className={h.section} aria-label="How college basketball picks are made">
         <SectionHead title="How picks are made" />
