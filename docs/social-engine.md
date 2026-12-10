@@ -58,3 +58,22 @@ Untick every sport and press Save, then Skip anything scheduled.
 - Background `rotate` (daily default): `rotationTheme(sport, slate)` in `src/features/social/calledItStyle.js`. Each sport starts at its own place in a 5-colour cycle and moves one step a day, so two sports never match on one day, NBA and college hoops always pair a dark and a pale look, and a sport never repeats yesterday's colour. Rotating looks use their paired text colour.
 - Headline: `headlineFor(sport, slate)` rotates "Called it." / "Called it again." / "We called it." / "Called that." / "Called it. Cashed it."; the cover carries a one-line subtitle on the slate (`subtitleFor`).
 - "Where they stand" slide (`teams`, also on X): for the highlighted teams (picked side of each spotlight, both sides of a total, up to 4), record + standing + seed (NBA/NFL) or AP rank (college) from ESPN's team page, and season ATS graded against the closing spread on each completed game's ESPN pickcenter (DraftKings). ATS is left off when under 70% of games have a closing line. Best effort: a failure never blocks the post.
+
+## More formats: tease, same-night result, explainer, scorecard (Dec 2026)
+
+The queue (`/dashboard/social`) has one tab per format. Each tab has its own Make button, its own automation switches and its own queue and history. Every format makes an Instagram carousel and an X post together; either can be turned off per post.
+
+| Tab | What it makes | Instagram | X | Link tag |
+|---|---|---|---|---|
+| Called It | The morning recap of winning markets (unchanged) | Full carousel | Up to 4 slides + text | `called_it_<sport>_<date>` |
+| Tonight's top play | The highest-rated recommended pick of the day: the game and the market, the win chance and the break-even. The side, number and book stay on the board. Never a lean. | 3 slides | The same 3 slides + text | `tease_<sport>_<date>` |
+| Final tonight | The same recap, the night the games end. Graded in the engine from ESPN finals because the settle crons run hours later. Same bar: winning markets only, nothing on a losing night. | 4 to 5 slides | Up to 4 slides + text | `night_<sport>_<date>` |
+| Explainers | How the picks are priced and graded (`api/_lib/social/explainers.js`). One topic a week, in rotation. | 5 to 6 slides | A thread, slides on the first post | `explainer_<topic>` |
+| Scorecard | Visitors, emails and sign-ups per format and per campaign, from PostHog | | | |
+
+- Result posts on X carry `21+ · Problem? 1-800-GAMBLER`. Instagram captions already carry the help line.
+- Automations (`social_settings.formats`) are all off by default. Tease: made from 10 minutes before its time to an hour after, skipped when there is no recommended pick. Night: checked from 5 PM to 3 AM Pacific, posts once every game on the slate is final, records a skip when no market wins. Explainer: one weekday and time.
+- Format colours rotate with the Called It colours but are shifted, so two posts for the same sport on the same day do not match.
+- Migration: `docs/social-formats-migration.sql` (one new settings column and two unique indexes). The tabs and Make buttons work without it; saving an automation needs it.
+- Scorecard needs `POSTHOG_PERSONAL_API_KEY` in Vercel (a PostHog personal API key with the Query Read scope). Optional `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST`. Without the key it shows what was sent only.
+- A night result and the next morning's Called It cover the same slate. Run one or the other for a sport on Instagram, or keep the night result to X.

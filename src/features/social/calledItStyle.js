@@ -84,13 +84,13 @@ const ROTATION_OFFSET = { nba: 0, ncaam: 2, nfl: 4 };
 export function dayNumber(slateDate) {
   return Math.floor(Date.parse(`${slateDate}T12:00:00Z`) / 86_400_000);
 }
-export function rotationTheme(sport, slateDate) {
-  const i = dayNumber(slateDate) + (ROTATION_OFFSET[sport] ?? 1);
+export function rotationTheme(sport, slateDate, shift = 0) {
+  const i = dayNumber(slateDate) + (ROTATION_OFFSET[sport] ?? 1) + shift;
   return ROTATION[((i % ROTATION.length) + ROTATION.length) % ROTATION.length];
 }
 /** A daily look with 'rotate' resolved for one slate. */
-export function resolveDailyStyle(style, sport, slateDate) {
-  const theme = style?.theme === ROTATE ? rotationTheme(sport, slateDate) : style?.theme;
+export function resolveDailyStyle(style, sport, slateDate, shift = 0) {
+  const theme = style?.theme === ROTATE ? rotationTheme(sport, slateDate, shift) : style?.theme;
   // A rotating background takes its paired text colour, so every day reads well.
   const ink = style?.theme === ROTATE ? 'auto' : style?.ink;
   return normalizeStyle({ ...style, theme, ink });
@@ -244,3 +244,29 @@ export function palette(theme, ink = 'auto') {
     grain: light ? 'rgba(11,27,51,.03)' : 'rgba(255,255,255,.018)',
   };
 }
+
+// ── Formats (queue tabs) ───────────────────────────────────────────────────
+
+/**
+ * The kinds of post the queue makes. `shift` moves a format along the colour
+ * cycle, so a sport's tease, same-night result and morning recap never share
+ * a colour on one day.
+ */
+export const FORMATS = {
+  called_it: { label: 'Called It', shift: 0 },
+  tease: { label: 'Tonight\'s top play', shift: 1 },
+  night: { label: 'Final tonight', shift: 3 },
+  explainer: { label: 'Explainers', shift: 2 },
+};
+export const FORMAT_KEYS = Object.keys(FORMATS);
+export const formatOf = (kind) => (FORMATS[kind] ? kind : 'called_it');
+
+/** The (up to four) slides X carries, by name: the cover first, then the ones that prove the most. */
+export function pickXSlides(names) {
+  const wanted = ['cover', 'why', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'p1', 'p2', 'p3', 'cta'];
+  return wanted.filter((n) => names.includes(n)).slice(0, 4);
+}
+
+/** An explainer's X thread is stored as one text, posts separated by a line of three dashes. */
+export const THREAD_BREAK = '\n---\n';
+export const splitThread = (text) => String(text ?? '').split(/\n\s*---\s*\n/).map((t) => t.trim()).filter(Boolean);

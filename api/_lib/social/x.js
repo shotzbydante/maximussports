@@ -140,6 +140,15 @@ export async function createXPost(token, text, mediaIds, fetcher = fetch) {
   return { id: r.data.id };
 }
 
+/** One more post in a thread: a reply to our own post. Not retried, for the same reason. */
+export async function createXReply(token, text, replyToId, fetcher = fetch) {
+  if (xLength(text) > X_TEXT_LIMIT) throw new XError('validate', `the text is over ${X_TEXT_LIMIT} characters`);
+  const body = { text, reply: { in_reply_to_tweet_id: String(replyToId) } };
+  const r = await request(fetcher, 'post', '/2/tweets', { method: 'POST', headers: { ...bearer(token), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.data?.id) throw new XError('post', 'no post id in the reply');
+  return { id: r.data.id };
+}
+
 export const xPostUrl = (username, id) => `https://x.com/${encodeURIComponent(username)}/status/${encodeURIComponent(id)}`;
 
 const LINK = /https?:\/\/\S+|\b(?:[a-z0-9-]+\.)+(?:com|org|net|gov|ai|io|us)(?:\/\S*)?/gi;

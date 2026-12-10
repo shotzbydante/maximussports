@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { failureCause } from '../lib/socialFailure';
-import { INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, inkIsFaint, rotationTheme, inkLabel, inkOptions, normalizeStyle, themeLabel, themeSwatch } from '../features/social/calledItStyle';
+import { FORMATS, INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, formatOf, inkIsFaint, rotationTheme, inkLabel, inkOptions, normalizeStyle, pickXSlides, splitThread, themeLabel, themeSwatch } from '../features/social/calledItStyle';
 import ConnectionsCard from '../components/social/ConnectionsCard';
 import SocialNav from '../components/social/SocialNav';
 import StyleFields from '../components/social/StyleFields';
@@ -30,11 +30,22 @@ const SKIP_TEXT = {
   no_winning_market: 'no market had a winning record',
   not_graded_yet: 'most picks are not graded yet',
   no_picks: 'no picks in that window',
-  already_made: 'the daily recap for that slate already exists',
+  already_made: 'the automatic post for that slate already exists',
+  no_recommended_pick: 'no recommended pick is on the board that has not started yet (leans are never teased)',
+  games_not_final: 'not every game with a pick is final yet',
+  unknown_topic: 'pick a topic',
 };
+const TABS = [
+  { key: 'called_it', label: 'Called It', blurb: 'Morning recap of what we got right' },
+  { key: 'tease', label: 'Tonight\'s top play', blurb: 'Evening tease that sends people to the board' },
+  { key: 'night', label: 'Final tonight', blurb: 'Results the same night' },
+  { key: 'explainer', label: 'Explainers', blurb: 'How the picks work, weekly' },
+  { key: 'scorecard', label: 'Scorecard', blurb: 'Which format brings people in' },
+];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-async function api(method, body) {
-  const res = await fetch('/api/social/engine', {
+async function api(method, body, query = '') {
+  const res = await fetch(`/api/social/engine${query}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: body ? JSON.stringify(body) : undefined,
@@ -51,6 +62,9 @@ function localInput(date) {
   return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
 }
 const yesterday = () => localInput(new Date(Date.now() - 86_400_000)).slice(0, 10);
+const today = () => localInput(new Date()).slice(0, 10);
+// "Tonight" until 4 AM Pacific, as the job counts it.
+const tonight = () => localInput(new Date(Date.now() - 4 * 3_600_000)).slice(0, 10);
 // The slate the next daily draw (3 AM Pacific) will recap: today's, until 3 AM tomorrow.
 const nextDailySlate = () => localInput(new Date(Date.now() - 3 * 3_600_000)).slice(0, 10);
 const clock = (h, m) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h ?? 0, m ?? 0)));
@@ -62,15 +76,17 @@ function xCount(text) {
   return n;
 }
 
-/** Same order the server sends to X (api/_lib/social/calledItSlides.js pickXSlides). */
+/** The slides the server sends to X, in its order (pickXSlides is shared with the server). */
 function xSlides(slides) {
-  const wanted = ['cover', 'list1', 'spotlight1', 'spotlight2', 'list2', 'cta'];
-  return wanted.map((n) => slides.find((s) => s.name === n)).filter(Boolean).slice(0, 4);
+  return pickXSlides(slides.map((s) => s.name)).map((n) => slides.find((s) => s.name === n));
 }
 
 function postTitle(post, sports) {
   const d = post.deck || {};
   const sport = sports[post.sport] || post.sport?.toUpperCase() || 'Recap';
+  if (post.kind === 'tease') return d.away ? `${sport} top play: ${d.away.name} at ${d.home.name} · ${d.day}` : `${sport} top play · ${post.slate_date}`;
+  if (post.kind === 'night') return `${sport}: final tonight · ${d.day ?? post.slate_date}`;
+  if (post.kind === 'explainer') return `Explainer: ${d.topicLabel ?? post.title}`;
   const span = d.days > 1 ? `${d.day ?? post.slate_date} (${d.days} days)` : d.day ?? post.slate_date;
   return `${sport}: what we got right · ${span}`;
 }
@@ -110,6 +126,11 @@ function PostCard({ post, busy, run, x, sports }) {
   const dirty = caption !== (post.caption || '') || xText !== (post.x_text || '');
   const restyled = restyle.theme !== look.theme || restyle.mascot !== look.mascot || restyle.ink !== look.ink;
   const where = [toInstagram && 'Instagram', toX && 'X'].filter(Boolean).join(' and ') || 'nowhere';
+  const kind = formatOf(post.kind);
+  // An explainer goes to X as a thread: each post has its own 280, so count the longest.
+  const thread = kind === 'explainer' ? splitThread(xText) : null;
+  const xLen = thread ? Math.max(0, ...thread.map(xCount)) : xCount(xText);
+  const xLimit = thread ? 280 : X_TARGET;
 
   return (
     <article className={`${styles.card} ${styles[`s_${post.lifecycle_status}`] || ''}`}>
@@ -154,7 +175,7 @@ function PostCard({ post, busy, run, x, sports }) {
               <div className={styles.textPreview}>{caption}</div>
             </section>
             <section className={`${styles.version} ${toX ? '' : styles.versionOff}`} aria-label="X version">
-              <div className={styles.versionHead}><b>X</b><span>· {sx.length} slides, full 4:5 · text {xCount(xText)}/{X_TARGET}</span>{!toX && <Chip tone="muted">Not sending</Chip>}</div>
+              <div className={styles.versionHead}><b>X</b><span>· {sx.length} slides, full 4:5 · {thread ? `thread of ${thread.length}, longest ${xLen}/${xLimit}` : `text ${xLen}/${xLimit}`}</span>{!toX && <Chip tone="muted">Not sending</Chip>}</div>
               {!toX && <p className={styles.dim}>This post is not going to X. Tick X under Send to to add it; these are the 4 slides it would use.</p>}
               <div className={`${styles.xGrid} ${toX ? '' : styles.xGridSmall}`}>
                 {sx.map((s, i) => (
@@ -178,7 +199,7 @@ function PostCard({ post, busy, run, x, sports }) {
                   <textarea className={styles.ta} rows={12} maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} />
                 </label>
                 <label className={styles.field}>
-                  <span className={styles.lbl}>X post · <span className={xCount(xText) > X_TARGET ? styles.err : ''}>{xCount(xText)}/{X_TARGET}</span> (a link counts as 23)</span>
+                  <span className={styles.lbl}>{thread ? `X thread · ${thread.length} posts · longest ` : 'X post · '}<span className={xLen > xLimit ? styles.err : ''}>{xLen}/{xLimit}</span> {thread ? '(a line of --- starts the next post)' : '(a link counts as 23)'}</span>
                   <textarea className={styles.ta} rows={12} value={xText} onChange={(e) => setXText(e.target.value)} disabled={post.x_status === 'posted'} />
                 </label>
               </div>
@@ -219,7 +240,7 @@ function PostCard({ post, busy, run, x, sports }) {
             </div>
 
             <details className={styles.fold}>
-              <summary><b>Restyle, rebuild or delete</b> <span className={styles.dim}>background, text colour, mascot, last night or last 7 days</span></summary>
+              <summary><b>Restyle, rebuild or delete</b> <span className={styles.dim}>background, text colour, mascot{kind === 'called_it' ? ', last night or last 7 days' : ''}</span></summary>
               <div className={styles.restyle}>
                 <div>
                   <StyleFields name={`look-${post.id}`} value={restyle} onChange={setRestyle} />
@@ -229,17 +250,22 @@ function PostCard({ post, busy, run, x, sports }) {
                   </div>
                 </div>
                 <div className={styles.rebuildBox}>
-                  <span className={styles.lbl}>Results window</span>
-                  <div className={styles.segment} role="radiogroup" aria-label="Results window">
-                    {WINDOW_DAYS.map((d) => (
-                      <label key={d} className={days === d ? styles.segOn : ''}>
-                        <input type="radio" name={`days-${post.id}`} checked={days === d} onChange={() => setDays(d)} className={styles.sr} />
-                        {WINDOWS[d].label}
-                      </label>
-                    ))}
-                  </div>
+                  {kind === 'called_it' && (
+                    <>
+                      <span className={styles.lbl}>Results window</span>
+                      <div className={styles.segment} role="radiogroup" aria-label="Results window">
+                        {WINDOW_DAYS.map((d) => (
+                          <label key={d} className={days === d ? styles.segOn : ''}>
+                            <input type="radio" name={`days-${post.id}`} checked={days === d} onChange={() => setDays(d)} className={styles.sr} />
+                            {WINDOWS[d].label}
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {kind !== 'called_it' && <span className={styles.dim}>{kind === 'tease' ? 'Rebuild picks the top play again from the board as it is now.' : kind === 'night' ? 'Rebuild grades tonight again from the final scores.' : 'Rebuild restores the original text.'}</span>}
                   <div className={styles.actions}>
-                    <button type="button" className={styles.btn} disabled={busy} onClick={() => window.confirm('Rebuild from the latest grades? Text edits are replaced.') && run({ action: 'rebuild', id: post.id, days, ...restyle }, 'Grading and drawing again…')}>Rebuild with today&apos;s data</button>
+                    <button type="button" className={styles.btn} disabled={busy} onClick={() => window.confirm('Rebuild from the latest data? Text edits are replaced.') && run({ action: 'rebuild', id: post.id, ...(kind === 'called_it' ? { days } : {}), ...restyle }, 'Drawing again…')}>Rebuild with today&apos;s data</button>
                     <button type="button" className={styles.btn} disabled={busy} onClick={() => run({ action: 'skip', id: post.id })}>Skip</button>
                     {post.origin !== 'daily' && (
                       <button type="button" className={styles.danger} disabled={busy} onClick={() => window.confirm('Delete this draft and its slides?') && run({ action: 'delete', id: post.id })}>Delete</button>
@@ -298,6 +324,107 @@ function DailyRow({ sportKey, label, value, saved, onChange }) {
   );
 }
 
+function TimeInput({ label, value, onChange }) {
+  return (
+    <input type="time" className={styles.input} aria-label={label} value={`${String(value.hour ?? 0).padStart(2, '0')}:${String(value.minute ?? 0).padStart(2, '0')}`}
+      onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); onChange({ ...value, hour: h, minute: m }); }} />
+  );
+}
+
+/** One sport's switch for a format's automation, with its time when the format has one. */
+function AutoRow({ label, value, saved, onChange, timed, onText }) {
+  const on = Boolean(saved?.enabled);
+  return (
+    <div className={styles.autoRow}>
+      <label className={styles.dailySport}><input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => onChange({ ...value, enabled: e.target.checked })} /> <b>{label}</b></label>
+      {timed ? <TimeInput label={`${label} posting time`} value={value} onChange={onChange} /> : <span className={styles.dim}>When the last game is final</span>}
+      <span className={on ? styles.pillOn : styles.pillOff}>{on ? onText(saved) : 'Off: make drafts by hand'}</span>
+    </div>
+  );
+}
+
+const SOURCE_LABEL = { x: 'X', instagram: 'Instagram' };
+
+function Scorecard() {
+  const [days, setDays] = useState(7);
+  const [state, setState] = useState({ days: 0, data: null, error: '' });
+  useEffect(() => {
+    let live = true;
+    api('GET', null, `?view=scorecard&days=${days}`)
+      .then((d) => live && setState({ days, data: d, error: '' }))
+      .catch((e) => live && setState({ days, data: null, error: e.message }));
+    return () => { live = false; };
+  }, [days]);
+  const fresh = state.days === days;
+  const data = fresh ? state.data : null;
+  const error = fresh ? state.error : '';
+  return (
+    <section className={styles.panel}>
+      <h2>Scorecard</h2>
+      <p className={styles.dim}>
+        Which format brings people to the site and gets them to sign up. Every X post carries its own tagged link, so X is measured post by post.
+        Instagram posts cannot carry a link, so Instagram is measured through the bio link and any boosted post&apos;s own link.
+      </p>
+      <div className={styles.segment} role="radiogroup" aria-label="Period">
+        {[7, 14, 30].map((d) => (
+          <label key={d} className={days === d ? styles.segOn : ''}>
+            <input type="radio" name="score-days" checked={days === d} onChange={() => setDays(d)} className={styles.sr} />
+            Last {d} days
+          </label>
+        ))}
+      </div>
+      {error && <p className={styles.errBox}>{error}</p>}
+      {!data && !error && <p className={styles.dim}>Loading…</p>}
+      {data && !data.configured && (
+        <p className={styles.note}>
+          Visitors and sign-ups need a PostHog key. In PostHog, create a personal API key with the <b>Query Read</b> scope, add it in Vercel as <code>POSTHOG_PERSONAL_API_KEY</code> (Production), and redeploy. Until then this shows what was sent.
+        </p>
+      )}
+      {data?.problem && <p className={styles.errBox}>{data.problem}</p>}
+      {data && (
+        <>
+          <h3 className={styles.h3}>By format</h3>
+          {data.formats.length === 0 ? <p className={styles.empty}>Nothing sent and no tagged visits in this period.</p> : (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead><tr><th>Format</th><th>From</th><th>Posts sent</th><th>Visitors</th><th>Visitors per post</th><th>Emails</th><th>Sign-ups</th></tr></thead>
+                <tbody>
+                  {data.formats.map((r) => (
+                    <tr key={`${r.format}-${r.source}`}>
+                      <td><b>{r.label}</b></td><td>{SOURCE_LABEL[r.source] || r.source}</td>
+                      <td>{r.posts ?? '·'}</td><td>{data.configured ? r.visitors : '·'}</td><td>{r.perPost ?? '·'}</td>
+                      <td>{data.configured ? r.emails : '·'}</td><td>{data.configured ? r.signups : '·'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.campaigns.length > 0 && (
+            <>
+              <h3 className={styles.h3}>By link</h3>
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead><tr><th>Link (utm_campaign)</th><th>From</th><th>Kind</th><th>Visitors</th><th>Emails</th><th>Sign-ups</th></tr></thead>
+                  <tbody>
+                    {data.campaigns.map((r) => (
+                      <tr key={`${r.source}-${r.medium}-${r.campaign}`}>
+                        <td><code>{r.campaign}</code></td><td>{SOURCE_LABEL[r.source] || r.source}</td><td>{r.medium === 'paid_social' ? 'Boosted' : 'Organic'}</td>
+                        <td>{r.visitors}</td><td>{r.emails}</td><td>{r.signups}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <p className={styles.dim}>Visitors are people who opened the site from a tagged link. Emails are people who gave an email. Sign-ups are confirmed accounts. Numbers refresh every 10 minutes.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SocialQueue() {
   const { user, loading } = useAuth();
   const admin = !loading && isAdminUser(user?.email);
@@ -306,16 +433,20 @@ export default function SocialQueue() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(params.get('notice') || '');
   const [error, setError] = useState(params.get('error') || '');
+  const [tab, setTab] = useState(() => (TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'called_it'));
   const [daily, setDaily] = useState(null);
+  const [formats, setFormats] = useState(null);
   const [xDaily, setXDaily] = useState(false);
   const [make, setMake] = useState({ sport: 'nba', slateDate: yesterday(), days: 1 });
   const [makeLook, setMakeLook] = useState({ theme: 'midnight', mascot: '3d', ink: 'auto' });
+  const [makeOther, setMakeOther] = useState({ sport: 'ncaam', topic: 'fair_price' });
 
   const load = useCallback(async () => {
     try {
       const d = await api('GET');
       setData(d);
       setDaily(d.settings.daily);
+      setFormats(d.settings.formats);
       setXDaily(d.settings.xDailyEnabled);
     } catch (e) {
       setError(e.message);
@@ -323,7 +454,8 @@ export default function SocialQueue() {
   }, []);
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
-  useEffect(() => { if (params.get('notice') || params.get('error')) setParams({}, { replace: true }); }, [params, setParams]);
+  useEffect(() => { if (params.get('notice') || params.get('error')) setParams(tab === 'called_it' ? {} : { tab }, { replace: true }); }, [params, setParams, tab]);
+  const pickTab = (key) => { setTab(key); setParams(key === 'called_it' ? {} : { tab: key }, { replace: true }); };
 
   const run = useCallback(async (body, pending) => {
     setBusy(true);
@@ -345,8 +477,11 @@ export default function SocialQueue() {
   }, [load]);
 
   const posts = useMemo(() => data?.posts ?? [], [data]);
-  const upcoming = posts.filter((p) => ['draft', 'scheduled', 'publishing', 'failed'].includes(p.lifecycle_status));
-  const past = posts.filter((p) => !upcoming.includes(p));
+  const waiting = (p) => ['draft', 'scheduled', 'publishing', 'failed'].includes(p.lifecycle_status);
+  const inTab = posts.filter((p) => formatOf(p.kind) === tab);
+  const upcoming = inTab.filter(waiting);
+  const past = inTab.filter((p) => !waiting(p));
+  const counts = Object.fromEntries(TABS.map((t) => [t.key, posts.filter((p) => formatOf(p.kind) === t.key && waiting(p)).length]));
 
   if (loading) return <div className={styles.page}>Loading…</div>;
   if (!admin) {
@@ -358,11 +493,40 @@ export default function SocialQueue() {
       </div>
     );
   }
-  if (!data) return <div className={styles.page}>{error ? <p className={styles.err}>{error}</p> : 'Loading the queue…'}</div>;
+  if (!data) return <div className={styles.page}>{error ? <p className={styles.errBox}>{error}</p> : 'Loading the queue…'}</div>;
 
-  const { settings, sports } = data;
+  const { settings, sports, topics = {} } = data;
   const x = settings.x;
-  const dirtySettings = Boolean(daily) && (xDaily !== settings.xDailyEnabled || JSON.stringify(daily) !== JSON.stringify(settings.daily));
+  const dirtyDaily = Boolean(daily) && JSON.stringify(daily) !== JSON.stringify(settings.daily);
+  const dirtyFormat = (k) => Boolean(formats) && JSON.stringify(formats[k]) !== JSON.stringify(settings.formats?.[k]);
+  const dirtyX = xDaily !== settings.xDailyEnabled;
+  const xCheck = x.connected
+    ? <label className={styles.check}><input type="checkbox" checked={xDaily} onChange={(e) => setXDaily(e.target.checked)} /> Also send automatic posts to X (about ${X_COST.toFixed(2)} each; applies to every tab)</label>
+    : <p className={styles.dim}>Connect X above to also send automatic posts to X.</p>;
+  // One save for a tab's automation: confirms before anything is switched on.
+  const saveAuto = (names, what) => {
+    if (names.length && !window.confirm(`Turn on automatic ${what} for ${names.join(', ')}? They will go live on Instagram${xDaily ? ' and X' : ''} without review.`)) return;
+    run({ action: 'settings', daily, formats, xDailyEnabled: xDaily });
+  };
+  const queue = (emptyText, pastText) => (
+    <section>
+      <h2>Queue <span className={styles.count}>{upcoming.length}</span></h2>
+      <p className={styles.dim}>Drafts, scheduled posts and anything that did not go out.</p>
+      {upcoming.length === 0 && <p className={styles.empty}>{emptyText}</p>}
+      {upcoming.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} x={x} sports={sports} />)}
+      <h2>History <span className={styles.count}>{past.length}</span></h2>
+      <p className={styles.dim}>{pastText}</p>
+      {past.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} x={x} sports={sports} />)}
+    </section>
+  );
+  const sportSelect = (
+    <label className={styles.field}>
+      <span className={styles.lbl}>Sport</span>
+      <select className={styles.input} value={makeOther.sport} onChange={(e) => setMakeOther({ ...makeOther, sport: e.target.value })}>
+        {Object.entries(sports).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+      </select>
+    </label>
+  );
 
   return (
     <div className={styles.page}>
@@ -370,8 +534,8 @@ export default function SocialQueue() {
       <div className={styles.top}>
         <h1>Social queue</h1>
         <p className={styles.lede}>
-          &ldquo;Called It&rdquo; recaps show what we got right, by sport, over last night or the last 7 days. Only markets with a winning record make it in.
-          Each morning a recap is drawn for every sport and lands here as a draft. Nothing goes public until you press Post now, schedule one, or turn on automatic posting.
+          Every post here is made for Instagram and X together: a carousel and caption for Instagram, the strongest slides and a short tagged post for X.
+          Pick a format below. Nothing goes public until you press Post now, schedule a draft, or turn on that format&apos;s automatic posting.
         </p>
       </div>
       {note && <p className={styles.note} role="status">{note}</p>}
@@ -379,71 +543,184 @@ export default function SocialQueue() {
 
       <ConnectionsCard />
 
-      <section className={styles.panel}>
-        <h2>Make a recap</h2>
-        <p className={styles.dim}>Draws a draft from the graded picks. It does not post; it lands in the queue below for review.</p>
-        <div className={styles.makeGrid}>
-          <div className={styles.makeFields}>
-            <label className={styles.field}>
-              <span className={styles.lbl}>Sport</span>
-              <select className={styles.input} value={make.sport} onChange={(e) => setMake({ ...make, sport: e.target.value })}>
-                {Object.entries(sports).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span className={styles.lbl}>{make.days > 1 ? 'Last day' : 'Slate date'}</span>
-              <input type="date" className={styles.input} value={make.slateDate} onChange={(e) => setMake({ ...make, slateDate: e.target.value })} />
-            </label>
-            <div className={styles.field}>
-              <span className={styles.lbl}>Window</span>
-              <div className={styles.segment} role="radiogroup" aria-label="Results window">
-                {WINDOW_DAYS.map((d) => (
-                  <label key={d} className={make.days === d ? styles.segOn : ''}>
-                    <input type="radio" name="make-days" checked={make.days === d} onChange={() => setMake({ ...make, days: d })} className={styles.sr} />
-                    {WINDOWS[d].label}
-                  </label>
-                ))}
-              </div>
-            </div>
-          </div>
-          <StyleFields name="make" value={makeLook} onChange={setMakeLook} />
-        </div>
-        <div className={styles.actions}>
-          <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', ...make, ...makeLook }, 'Grading and drawing the slides… about a minute.')}>Make draft</button>
-        </div>
-      </section>
-
-      <section className={styles.panel}>
-        <h2>Automatic daily recaps</h2>
-        <p className={styles.dim}>
-          Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
-        </p>
-        <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
-        {daily && Object.entries(sports).map(([k, label]) => (
-          <DailyRow key={k} sportKey={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
+      <div className={styles.tabs} role="tablist" aria-label="Post formats">
+        {TABS.map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`${styles.tab} ${tab === t.key ? styles.tabOn : ''}`} onClick={() => pickTab(t.key)}>
+            <span className={styles.tabTitle}>{t.label}{counts[t.key] > 0 && <span className={styles.count}>{counts[t.key]}</span>}</span>
+            <span className={styles.tabBlurb}>{t.blurb}</span>
+          </button>
         ))}
-        {x.connected
-          ? <label className={styles.check}><input type="checkbox" checked={xDaily} onChange={(e) => setXDaily(e.target.checked)} /> Also send daily recaps to X (about ${X_COST.toFixed(2)} each)</label>
-          : <p className={styles.dim}>Connect X above to also send recaps to X.</p>}
-        <div className={styles.actions}>
-          {dirtySettings && <span className={styles.warn}>Unsaved changes</span>}
-          <button type="button" className={styles.primary} disabled={busy || !dirtySettings} onClick={() => {
-            const on = Object.entries(daily).filter(([, v]) => v.enabled).map(([k]) => sports[k]);
-            if (on.length && !window.confirm(`Turn on automatic posting for ${on.join(', ')}? Recaps will go live on Instagram${xDaily ? ' and X' : ''} at the set time without review.`)) return;
-            run({ action: 'settings', daily, xDailyEnabled: xDaily });
-          }}>Save daily settings</button>
-        </div>
-      </section>
+      </div>
 
-      <section>
-        <h2>Queue <span className={styles.count}>{upcoming.length}</span></h2>
-        <p className={styles.dim}>Drafts, scheduled posts and anything that did not go out.</p>
-        {upcoming.length === 0 && <p className={styles.empty}>Nothing waiting. The next recaps are drawn from 3 AM Pacific, or make one above.</p>}
-        {upcoming.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} x={x} sports={sports} />)}
-        <h2>History <span className={styles.count}>{past.length}</span></h2>
-        <p className={styles.dim}>Posted and skipped recaps. Posts made in Content Studio are listed there, under Instagram post history.</p>
-        {past.map((p) => <PostCard key={`${p.id}-${p.updated_at}`} post={p} busy={busy} run={run} x={x} sports={sports} />)}
-      </section>
+      {tab === 'called_it' && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make a recap</h2>
+            <p className={styles.dim}>&ldquo;Called It&rdquo; recaps show what we got right, by sport, over last night or the last 7 days. Only markets with a winning record make it in. This draws a draft; it does not post.</p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>
+                <label className={styles.field}>
+                  <span className={styles.lbl}>Sport</span>
+                  <select className={styles.input} value={make.sport} onChange={(e) => setMake({ ...make, sport: e.target.value })}>
+                    {Object.entries(sports).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.lbl}>{make.days > 1 ? 'Last day' : 'Slate date'}</span>
+                  <input type="date" className={styles.input} value={make.slateDate} onChange={(e) => setMake({ ...make, slateDate: e.target.value })} />
+                </label>
+                <div className={styles.field}>
+                  <span className={styles.lbl}>Window</span>
+                  <div className={styles.segment} role="radiogroup" aria-label="Results window">
+                    {WINDOW_DAYS.map((d) => (
+                      <label key={d} className={make.days === d ? styles.segOn : ''}>
+                        <input type="radio" name="make-days" checked={make.days === d} onChange={() => setMake({ ...make, days: d })} className={styles.sr} />
+                        {WINDOWS[d].label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <StyleFields name="make" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', ...make, ...makeLook }, 'Grading and drawing the slides… about a minute.')}>Make draft</button>
+            </div>
+          </section>
+
+          <section className={styles.panel}>
+            <h2>Automatic daily recaps</h2>
+            <p className={styles.dim}>
+              Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
+            </p>
+            <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
+            {daily && Object.entries(sports).map(([k, label]) => (
+              <DailyRow key={k} sportKey={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
+            ))}
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyDaily || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyDaily || dirtyX)} onClick={() => saveAuto(Object.entries(daily).filter(([, v]) => v.enabled).map(([k]) => sports[k]), 'recaps')}>Save daily settings</button>
+            </div>
+          </section>
+          {queue('Nothing waiting. The next recaps are drawn from 3 AM Pacific, or make one above.', 'Posted and skipped recaps. Posts made in Content Studio are listed there, under Instagram post history.')}
+        </>
+      )}
+
+      {tab === 'tease' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make tonight&apos;s tease</h2>
+            <p className={styles.dim}>
+              Takes the highest-rated <b>recommended</b> pick on today&apos;s board that has not started (Top Play first) and announces that it is locked. It names the game and the market, and shows the win chance and fair price behind it. It never shows the side, the number or the book: those send people to the board. A lean is never teased, so some days there is nothing to make.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>{sportSelect}<span /></div>
+              <StyleFields name="make-tease" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'tease', sport: makeOther.sport, slateDate: today(), ...makeLook }, 'Finding the top play and drawing the slides…')}>Make draft</button>
+              <span className={styles.dim}>Instagram: 3 slides (the game, why it made the cut, where to find it). X: the same 3 slides and a tagged link to the board.</span>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic evening tease</h2>
+            <p className={styles.dim}>Off until you turn a sport on. When on, the tease is made at the sport&apos;s time and goes out within 10 minutes, in that day&apos;s rotating colour. If no recommended pick is left on the board, nothing posts and the reason is listed under History. Around 2 PM Pacific (5 PM Eastern) catches people before the evening games.</p>
+            {Object.entries(sports).map(([k, label]) => (
+              <AutoRow key={k} label={label} timed value={formats.tease[k]} saved={settings.formats?.tease?.[k]} onChange={(v) => setFormats({ ...formats, tease: { ...formats.tease, [k]: v } })} onText={(v) => `On: posts itself at ${clock(v.hour, v.minute)} PT`} />
+            ))}
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('tease') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('tease') || dirtyX)} onClick={() => saveAuto(Object.entries(formats.tease).filter(([, v]) => v.enabled).map(([k]) => sports[k]), 'evening teases')}>Save tease settings</button>
+            </div>
+          </section>
+          {queue('No tease waiting. Make one above once today\'s picks are on the board.', 'Posted teases, and days when there was no recommended pick to tease.')}
+        </>
+      )}
+
+      {tab === 'night' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make tonight&apos;s result</h2>
+            <p className={styles.dim}>
+              A short recap the same night, without waiting for the morning. Once every game with a pick is final, the slate is graded from the final scores and drawn as 4 slides. The rule is the same as Called It: only markets with a winning record are shown, so a losing night makes no post. The fuller morning recap still runs from the Called It tab; if you post both, they cover the same games.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>{sportSelect}<span /></div>
+              <StyleFields name="make-night" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'night', sport: makeOther.sport, slateDate: tonight(), ...makeLook }, 'Checking the finals and drawing the slides…')}>Make draft</button>
+              <span className={styles.dim}>Works once tonight&apos;s games are over. Before that it tells you which is still to finish.</span>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic same-night result</h2>
+            <p className={styles.dim}>Off until you turn a sport on. When on, the job checks from 5 PM Pacific and posts within about 10 minutes of the last game ending, in that day&apos;s rotating colour. On a late West Coast night that can be after 10 PM Pacific.</p>
+            {Object.entries(sports).map(([k, label]) => (
+              <AutoRow key={k} label={label} value={formats.night[k]} saved={settings.formats?.night?.[k]} onChange={(v) => setFormats({ ...formats, night: { ...formats.night, [k]: v } })} onText={() => 'On: posts itself after the last final'} />
+            ))}
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('night') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('night') || dirtyX)} onClick={() => saveAuto(Object.entries(formats.night).filter(([, v]) => v.enabled).map(([k]) => sports[k]), 'same-night results')}>Save result settings</button>
+            </div>
+          </section>
+          {queue('No same-night result waiting. Make one above after tonight\'s last game.', 'Posted results, and nights with no winning market.')}
+        </>
+      )}
+
+      {tab === 'explainer' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make an explainer</h2>
+            <p className={styles.dim}>
+              One idea about how the picks work, told plainly. Instagram gets a swipeable carousel (cover, one point a slide, a closing slide) with a caption built to be saved. X gets the same points as a thread, with the cover image on the first post and the link to the public record on the last. You can edit the caption and the thread on the draft.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>
+                <label className={styles.field}>
+                  <span className={styles.lbl}>Topic</span>
+                  <select className={styles.input} value={makeOther.topic} onChange={(e) => setMakeOther({ ...makeOther, topic: e.target.value })}>
+                    {Object.entries(topics).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                  </select>
+                </label>
+                <span />
+              </div>
+              <StyleFields name="make-explainer" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'explainer', topic: makeOther.topic, slateDate: today(), ...makeLook }, 'Drawing the slides…')}>Make draft</button>
+              <span className={styles.dim}>A thread costs a little more on X: one post with a link plus a few cents for the others.</span>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic weekly explainer</h2>
+            <p className={styles.dim}>Off until you turn it on. When on, the next topic in the list goes out once a week at this time, then the list starts over.</p>
+            <div className={styles.autoRow}>
+              <label className={styles.dailySport}><input type="checkbox" checked={Boolean(formats.explainer.enabled)} onChange={(e) => setFormats({ ...formats, explainer: { ...formats.explainer, enabled: e.target.checked } })} /> <b>Weekly</b></label>
+              <span className={styles.sendRow}>
+                <select className={styles.input} aria-label="Day of the week" value={formats.explainer.weekday ?? 3} onChange={(e) => setFormats({ ...formats, explainer: { ...formats.explainer, weekday: Number(e.target.value) } })}>
+                  {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+                </select>
+                <TimeInput label="Explainer posting time" value={formats.explainer} onChange={(v) => setFormats({ ...formats, explainer: v })} />
+              </span>
+              <span className={settings.formats?.explainer?.enabled ? styles.pillOn : styles.pillOff}>
+                {settings.formats?.explainer?.enabled ? `On: ${WEEKDAYS[settings.formats.explainer.weekday ?? 3]}s at ${clock(settings.formats.explainer.hour, settings.formats.explainer.minute)} PT` : 'Off: make drafts by hand'}
+              </span>
+            </div>
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('explainer') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('explainer') || dirtyX)} onClick={() => saveAuto(formats.explainer.enabled ? ['the weekly explainer'] : [], 'posting')}>Save explainer settings</button>
+            </div>
+          </section>
+          {queue('No explainer waiting. Make one above.', 'Posted explainers.')}
+        </>
+      )}
+
+      {tab === 'scorecard' && <Scorecard />}
     </div>
   );
 }

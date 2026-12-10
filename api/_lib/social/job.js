@@ -10,8 +10,8 @@
  * a draft, is the owner's own action in the dashboard.
  */
 import { SPORT_KEYS } from './calledIt.js';
-import { localDate, todayAt } from './clock.js';
-import { createCalledItPost, keepXAlive, readSettings, sendClaimedPost } from './store.js';
+import { localDate, todayAt, zonedParts } from './clock.js';
+import { createCalledItPost, createExplainerPost, createNightPost, createTeasePost, keepXAlive, readSettings, sendClaimedPost, upcomingExplainer } from './store.js';
 
 /** A scheduled post this late is not sent: yesterday's missed post must not surprise anyone today. */
 export const MAX_LATE_MS = 6 * 3_600_000;
@@ -37,6 +37,51 @@ export function lineupNeeds({ now, settings, made }) {
     const schedule = Boolean(d.enabled) && slot.getTime() - now.getTime() > 5 * 60_000;
     return { sport, slateDate: slate, schedule, slot };
   });
+}
+
+/** A tease or explainer is made from 10 minutes before its time until an hour after; later than that it is skipped for the day. */
+const SLOT_EARLY_MS = 10 * 60_000;
+const SLOT_LATE_MS = 60 * 60_000;
+/** The same-night result is looked for from 5 PM until 3 AM Pacific. */
+const NIGHT_FROM_HOUR = 17;
+const NIGHT_UNTIL_HOUR = 3;
+
+/** The slate "tonight" belongs to: the local date four hours ago, so 1 AM still means last night. */
+export const nightSlate = (now, tz) => localDate(new Date(now.getTime() - 4 * 3_600_000), tz, 0);
+
+/**
+ * Which of the other formats is due now, for the automations that are turned
+ * on: [{ kind, sport?, slateDate, at }]. `made` holds "kind|sport|slate" for
+ * rows that already exist. Nothing is due for a format that is off. Pure.
+ */
+export function formatNeeds({ now, settings, made }) {
+  const tz = settings.time_zone || 'America/Los_Angeles';
+  const f = settings.formats ?? {};
+  const today = localDate(now, tz, 0);
+  const out = [];
+  const inSlot = (slot) => now.getTime() >= slot.getTime() - SLOT_EARLY_MS && now.getTime() - slot.getTime() < SLOT_LATE_MS;
+  const later = (slot) => (slot.getTime() > now.getTime() ? slot : now);
+  for (const sport of SPORT_KEYS) {
+    const t = f.tease?.[sport];
+    if (t?.enabled && !made.has(`tease|${sport}|${today}`)) {
+      const slot = todayAt(now, t.hour ?? 14, t.minute ?? 0, tz);
+      if (inSlot(slot)) out.push({ kind: 'tease', sport, slateDate: today, at: later(slot) });
+    }
+  }
+  const hour = zonedParts(now, tz).h;
+  if (hour >= NIGHT_FROM_HOUR || hour < NIGHT_UNTIL_HOUR) {
+    const slate = nightSlate(now, tz);
+    for (const sport of SPORT_KEYS) {
+      if (f.night?.[sport]?.enabled && !made.has(`night|${sport}|${slate}`)) out.push({ kind: 'night', sport, slateDate: slate, at: now });
+    }
+  }
+  const e = f.explainer;
+  if (e?.enabled && !made.has(`explainer||${today}`)) {
+    const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+    const slot = todayAt(now, e.hour ?? 11, e.minute ?? 0, tz);
+    if (weekday === (e.weekday ?? 3) && inSlot(slot)) out.push({ kind: 'explainer', sport: null, slateDate: today, at: later(slot) });
+  }
+  return out;
 }
 
 export async function runSocialJob({ db, now = new Date(), deadline, log = () => {} }) {
@@ -91,6 +136,35 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
         kind: 'called_it', sport: need.sport, slate_date: need.slateDate, origin: 'daily', lifecycle_status: 'failed',
         error_message: `The recap could not be drawn: ${message}`,
       }]);
+    }
+  }
+  // 3. The other formats, only for automations the owner has turned on.
+  const anyOn = SPORT_KEYS.some((k) => settings.formats?.tease?.[k]?.enabled || settings.formats?.night?.[k]?.enabled) || settings.formats?.explainer?.enabled;
+  if (anyOn) {
+    const today = localDate(now, tz, 0);
+    const { data: frows } = await db.from('social_posts').select('kind, sport, slate_date').in('kind', ['tease', 'night', 'explainer']).eq('origin', 'daily').in('slate_date', [...new Set([today, nightSlate(now, tz)])]);
+    const fmade = new Set((frows ?? []).map((r) => `${r.kind}|${r.sport ?? ''}|${r.slate_date}`));
+    const xEnabled = Boolean(settings.x_daily_enabled && settings.x_refresh_sealed);
+    for (const need of formatNeeds({ now, settings, made: fmade })) {
+      if (timeLeft() < BUILD_MS) break;
+      const common = { sport: need.sport, slateDate: need.slateDate, origin: 'daily', style: { theme: 'rotate', mascot: '3d' }, status: 'scheduled', scheduledFor: need.at, xEnabled, log, now };
+      try {
+        const r = need.kind === 'tease' ? await createTeasePost(db, common)
+          : need.kind === 'night' ? await createNightPost(db, common)
+            : await createExplainerPost(db, { ...common, topic: await upcomingExplainer(db) });
+        if (r.post) report.lined.push(`${need.kind}:${need.sport ?? 'all'}:${r.post.lifecycle_status}`);
+        // "games_not_final" is the normal answer all evening; it is not worth a line every 10 minutes.
+        else if (r.skip !== 'games_not_final') report.skipped.push(`${need.kind}:${need.sport ?? 'all'}:${r.skip}`);
+      } catch (e) {
+        const message = String(e?.message || e).slice(0, 400);
+        report.errors.push(`${need.kind} ${need.sport ?? ''}: ${message}`);
+        await db.from('social_posts').insert([{
+          platform: 'instagram', content_type: 'carousel', title: `${need.kind} · ${(need.sport ?? 'all').toUpperCase()} · ${need.slateDate}`,
+          content_studio_section: 'called-it', template_type: 'called-it', generated_by: 'social_engine', triggered_by: 'cron_daily',
+          kind: need.kind, sport: need.sport, slate_date: need.slateDate, origin: 'daily', lifecycle_status: 'failed',
+          error_message: `The post could not be drawn: ${message}`,
+        }]);
+      }
     }
   }
   log('social_job', report);

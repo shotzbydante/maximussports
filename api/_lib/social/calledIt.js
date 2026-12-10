@@ -130,7 +130,13 @@ export async function loadTeams(sport, gameIds, fetcher = fetch) {
           logo: t.logos?.[0]?.href || t.logo || null,
         };
       };
-      out.set(String(id), { away: side('away'), home: side('home') });
+      const score = (ha) => {
+        const n = Number(comps.find((x) => x.homeAway === ha)?.score);
+        return Number.isFinite(n) ? n : null;
+      };
+      // Whether the game is over, with the score: the same-night post grades from this.
+      const final = { completed: body?.header?.competitions?.[0]?.status?.type?.completed === true, awayScore: score('away'), homeScore: score('home') };
+      out.set(String(id), { away: side('away'), home: side('home'), final });
     } catch { /* fall back to the slug */ }
   }));
   return out;
@@ -162,7 +168,7 @@ function tally(picks) {
   return t;
 }
 
-const winning = (t, min) => t.w > t.l && t.w >= min && t.units > 0;
+export const winning = (t, min) => t.w > t.l && t.w >= min && t.units > 0;
 
 /** Records by market, Top Play and Over/Under, plus which of them clear the bar. */
 export function summarize(picks) {
@@ -245,27 +251,28 @@ export const HEADLINES = [
   ['Called it.', 'Cashed it.'],
 ];
 const HEADLINE_OFFSET = { nba: 0, ncaam: 2, nfl: 4 };
-export function headlineFor(sport, slateDate) {
-  const i = dayNumber(slateDate) + (HEADLINE_OFFSET[sport] ?? 1);
+export function headlineFor(sport, slateDate, shift = 0) {
+  const i = dayNumber(slateDate) + (HEADLINE_OFFSET[sport] ?? 1) + shift;
   return HEADLINES[((i % HEADLINES.length) + HEADLINES.length) % HEADLINES.length];
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** "Monday night", "Sunday" or "Dec 6–8": when the games were. */
-function whenLabel(cfg, slateDate, span) {
+function whenLabel(cfg, slateDate, span, variant) {
+  if (variant === 'night') return cfg.noun === 'night' ? 'Tonight' : 'Today';
   if (span !== 1) return dayLabel(slateDate, span);
   const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${slateDate}T12:00:00Z`));
   return cfg.noun === 'night' ? `${wd} night` : wd;
 }
 
 /** One line on the slate, varied by day: how many cashed and the best call. */
-export function subtitleFor(cfg, slateDate, span, rows) {
+export function subtitleFor(cfg, slateDate, span, rows, variant = null) {
   const graded = rows.filter((r) => !r.push);
   const w = graded.filter((r) => r.won).length;
   const pushes = rows.length - graded.length;
   const best = rows.find((r) => r.won && r.margin > 0);
-  const when = whenLabel(cfg, slateDate, span);
+  const when = whenLabel(cfg, slateDate, span, variant);
   const lead = [
     `${when}: ${w} of ${graded.length} cashed.`,
     `${plural(w, 'winner', 'winners')} from ${span === 1 ? when : `the last ${span} days`}.`,
@@ -302,7 +309,7 @@ export function spanWord(cfg, span) {
  * The deck for one sport and slate, or { skip: reason } when nothing clears
  * the bar. Only winning markets appear anywhere in it.
  */
-export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = null }) {
+export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = null, variant = null }) {
   const cfg = SPORTS[sport];
   const span = normalizeDays(days);
   if (!cfg) return { skip: 'unknown_sport' };
@@ -356,8 +363,10 @@ export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = nu
     day: dayLabel(slateDate, span),
     // "Dec 8" reads as one night; a week reads as "this week".
     period: span === 1 ? dayLabel(slateDate, 1) : `the last ${span} days (${dayLabel(slateDate, span)})`,
-    headline: headlineFor(sport, slateDate),
-    subtitle: subtitleFor(cfg, slateDate, span, rows),
+    // 'night': the same-night post. Its headline sits two steps from the next morning's recap.
+    variant,
+    headline: headlineFor(sport, slateDate, variant === 'night' ? 2 : 0),
+    subtitle: subtitleFor(cfg, slateDate, span, rows, variant),
     teamSheet: [],
     style,
     hero,
@@ -397,7 +406,10 @@ export function buildCaption(deck) {
   const cfg = SPORTS[deck.sport];
   const lines = [];
   const span = normalizeDays(deck.days);
-  lines.push(span === 7
+  const night = deck.variant === 'night';
+  lines.push(night
+    ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} ${cfg.noun === 'night' ? "Tonight's" : "Today's"} ${deck.sportLabel} finals are in.`
+    : span === 7
     ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} A week of ${deck.sportLabel} receipts, ${deck.day}.`
     : span > 1
       ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} ${deck.sportLabel} receipts, ${deck.day}.`
@@ -410,35 +422,45 @@ export function buildCaption(deck) {
     lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
   }
   if (deck.stats.length > 1) {
-    lines.push([`📊 The ${spanWord(cfg, span)} in numbers:`, ...deck.stats.map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));
+    lines.push([`📊 ${night ? (cfg.noun === 'night' ? 'Tonight' : 'Today') : `The ${spanWord(cfg, span)}`} in numbers:`, ...deck.stats.map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));
   }
   const sheet = (deck.teamSheet ?? []).filter((t) => teamLine(t));
   if (sheet.length) {
     lines.push(['📋 Where they stand:', ...sheet.map((t) => `${t.name}: ${teamLine(t)}`)].join('\n'));
   }
-  lines.push(`🔒 Every pick is locked before ${cfg.start} and graded in public, win or lose.\n👉 Today's board is up. Link in bio 🔗`);
+  lines.push(`🔒 Every pick is locked before ${cfg.start} and graded in public, win or lose.\n👉 ${night ? 'The full record is at the link in bio' : "Today's board is up. Link in bio"} 🔗`);
   const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 4);
   const body = ensureResponsibleLine(lines.join('\n\n'));
   return `${body}\n\n${[...cfg.tags, ...teamTags, '#MaximusSports'].join(' ')}`;
 }
 
 /** The X post: under 250 characters as X counts them, with a tagged link. */
+/** The age and help line on X: short, because the whole post has 250 characters. */
+export const X_RESPONSIBLE = '21+ · Problem? 1-800-GAMBLER';
+
 export function buildXText(deck) {
   const cfg = SPORTS[deck.sport];
   const span = normalizeDays(deck.days);
-  const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${span > 1 ? `_${span}d` : ''}`;
-  const head = span > 1 ? `✅ ${headlineText(deck)} ${cfg.emoji} ${deck.sportLabel}, last ${span} days:` : `✅ ${headlineText(deck)} ${cfg.emoji} ${deck.sportLabel}, ${deck.day}:`;
+  const night = deck.variant === 'night';
+  const campaign = night ? `night_${deck.sport}_${deck.slateDate.replace(/-/g, '')}` : `called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${span > 1 ? `_${span}d` : ''}`;
+  const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=${campaign}`;
+  const when = night ? (cfg.noun === 'night' ? 'tonight' : 'today') : span > 1 ? `last ${span} days` : deck.day;
+  const head = `✅ ${headlineText(deck)} ${cfg.emoji} ${deck.sportLabel}, ${when}:`;
   const main = `${statEmoji(deck.hero)} ${statLine(deck.hero)}`;
   const more = deck.stats.slice(1, 3).map((st) => `${statEmoji(st)} ${statLine(st)}`).join('\n');
   const best = deck.spotlights[0] ? `${rowEmoji(deck.spotlights[0])} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
   const proof = `🔒 Locked before ${cfg.start}, graded in public.`;
-  const cta = `Today's board 👇\n${link}`;
+  const cta = `${night ? 'The record and the next board' : "Today's board"} 👇\n${link}`;
   const tags = cfg.tags.slice(0, 2).join(' ');
+  const rg = X_RESPONSIBLE;
+  // The help line stays as long as anything else does; hashtags and extra stats go first.
   const options = [
-    [head, main, more, best, proof, cta, tags],
-    [head, main, more, proof, cta, tags],
-    [head, main, best, proof, cta],
-    [head, main, proof, cta],
+    [head, main, more, best, proof, cta, rg, tags],
+    [head, main, more, best, proof, cta, rg],
+    [head, main, more, proof, cta, rg],
+    [head, main, best, proof, cta, rg],
+    [head, main, proof, cta, rg],
+    [head, main, cta, rg],
     [head, main, link],
   ];
   for (const o of options) {

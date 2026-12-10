@@ -11,9 +11,9 @@
  * src/features/social/calledItStyle.js): CSS variables carry the theme, so a
  * pale theme gets navy text and the navy wordmark.
  */
-import { normalizeStyle, palette } from '../../../src/features/social/calledItStyle.js';
+import { normalizeStyle, palette, pickXSlides } from '../../../src/features/social/calledItStyle.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ROWS = 8;
 
@@ -65,28 +65,28 @@ function field(kind, color = '#fff') {
   <path d="M90 0 V300 A450 450 0 0 0 990 300 V0"/></g></svg>`;
 }
 
-function badge(team, size, logos) {
+export function badge(team, size, logos) {
   const ring = `box-shadow:0 0 0 ${Math.max(3, Math.round(size / 28))}px ${esc(team.color)}, 0 10px 26px rgba(0,0,0,.4)`;
   const src = team.logo && logos[team.logo];
   if (src) return `<span class="badge" style="width:${size}px;height:${size}px;${ring}"><img src="${src}" style="width:${Math.round(size * 0.8)}px;height:${Math.round(size * 0.8)}px;object-fit:contain"></span>`;
   return `<span class="badge" style="width:${size}px;height:${size}px;${ring};background:${esc(team.color)}"><span class="mono" style="font-size:${Math.round(size * 0.3)}px">${esc(team.abbr || team.name.slice(0, 3))}</span></span>`;
 }
 
-const check = (size) => `<span class="hit" style="width:${size}px;height:${size}px;box-shadow:0 8px 20px -6px rgba(0,0,0,.45)"><svg width="${size * 0.6}" height="${size * 0.6}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+export const check = (size) => `<span class="hit" style="width:${size}px;height:${size}px;box-shadow:0 8px 20px -6px rgba(0,0,0,.45)"><svg width="${size * 0.6}" height="${size * 0.6}" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
 const cross = (size) => `<span class="miss" style="width:${size}px;height:${size}px"><svg width="${size * 0.46}" height="${size * 0.46}" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#94a3b8" stroke-width="3.4" stroke-linecap="round"/></svg></span>`;
 const push = (size) => `<span class="miss" style="width:${size}px;height:${size}px;font-weight:800;font-size:${Math.round(size * 0.32)}px;color:#64748b">P</span>`;
 
-function header(right) {
+export function header(right, [lead, accent] = ['Called', 'it.']) {
   return `<div class="row" style="justify-content:space-between">
-  <div class="m" style="font-size:54px;line-height:1;letter-spacing:-.02em">Called <span class="ht">it.</span></div>
+  <div class="m" style="font-size:54px;line-height:1;letter-spacing:-.02em">${esc(lead)} <span class="ht">${esc(accent)}</span></div>
   <span class="chip">${esc(right)}</span></div><div class="line" style="width:300px;margin-top:14px"></div>`;
 }
 
 // Manrope's Latin subset has no arrow glyph, so the arrow is drawn.
 const arrow = '<svg width="26" height="18" viewBox="0 0 26 18" style="margin-left:10px;vertical-align:-2px"><path d="M1 9h22M15 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:52px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
+export const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:52px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
 
-function page(a, fieldKind, body) {
+export function page(a, fieldKind, body) {
   const p = a.palette;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a, p)}</style></head><body><div class="s">${field(fieldKind, p.lines)}<div class="grain"></div>${body}</div></body></html>`;
 }
@@ -109,10 +109,25 @@ function gameRow(r, i, logos, compact) {
   ${r.won ? check(46) : r.push ? push(46) : cross(46)}</div>`;
 }
 
-function fitTitle(lead, accent) {
+export function fitTitle(lead, accent) {
   // Width at Manrope 800 is about 0.6em a character; keep inside 944px.
   const n = `${lead} ${accent}`.length;
   return Math.max(72, Math.min(124, Math.floor(944 / (n * 0.6))));
+}
+
+/** The teams a row names: the side we took, or both teams for a total. */
+export function namedTeams(row) {
+  if (!row) return [];
+  if (row.market === 'total') return [row.away, row.home].filter(Boolean);
+  return [row.side === 'home' ? row.home : row.away].filter(Boolean);
+}
+
+/** The cover's "best call" names a team, so its logo sits beside the line. */
+function bestBadges(deck, logos) {
+  const best = (deck.rows ?? []).find((r) => r.won && r.pick && String(deck.subtitle ?? '').includes(r.pick));
+  const teams = namedTeams(best);
+  if (!teams.length) return '';
+  return `<div class="row" style="gap:${teams.length > 1 ? -14 : 0}px;flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-16px' : ''}">${badge(t, 76, logos)}</span>`).join('')}</div>`;
 }
 
 function coverSlide(deck, a, cfg) {
@@ -123,10 +138,10 @@ function coverSlide(deck, a, cfg) {
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 40%, rgba(255,120,31,.22), transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts'}</span></span></div>
+    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.variant === 'night' ? 'Final tonight' : deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts'}</span></span></div>
     <div class="m" style="margin-top:18px;font-size:${fitTitle(lead, accent)}px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg);white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
     <div class="line" style="width:460px;margin-top:22px"></div>
-    ${deck.subtitle ? `<div class="m" style="margin-top:22px;width:${a.mascot ? 560 : 944}px;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div>` : ''}
+    ${deck.subtitle ? `<div class="row" style="margin-top:22px;width:${a.mascot ? 600 : 944}px;gap:18px;align-items:center">${bestBadges(deck, a.logos)}<div class="m" style="flex:1;min-width:0;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div></div>` : ''}
   </div>
   ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 330 : 300}px;height:${a.flat ? 440 : 500}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;top:${deck.subtitle ? 470 : 380}px;width:600px">
@@ -162,7 +177,7 @@ function listSlide(deck, a, cfg, rows, idx, pages, extra) {
 
 function spotlightSlide(deck, a, cfg, r) {
   const num = (v) => (Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : String(Math.abs(v)));
-  const line = (r.pick.match(/[+-]?\d+(\.\d+)?$/) || [''])[0];
+  const line = (r.pick.match(/[+-]?\d+(\.\d+)?$|PK$/) || [''])[0];
   const facts = r.market === 'total'
     ? [[line, 'The line'], [String(r.total), 'Final total'], [num(r.margin), 'Points to spare']]
     : r.market === 'runline'
@@ -226,7 +241,7 @@ function ctaSlide(deck, a, cfg) {
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
   ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:110px;height:470px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;right:68px;top:620px;text-align:center">
-    <div class="kick hot">Today's board is up</div>
+    <div class="kick hot">${deck.variant === 'night' ? 'Tomorrow\'s board is next' : 'Today\'s board is up'}</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Next slate.<br><span class="ht">Same receipts.</span></div>
     <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:28px">Every ${esc(deck.sportLabel)} pick posted before ${esc(cfg.start)},<br>graded in public, win or lose.</div>
     <div class="card m" style="display:inline-block;margin-top:40px;padding:24px 40px;font-size:34px">${esc(host)}</div>
@@ -242,21 +257,18 @@ export function slidesFor(deck, rawAssets, cfg) {
   // A pale theme takes the navy wordmark; "none" drops the mascot from the cover and the last slide.
   const assets = { ...rawAssets, palette: pal, logo: pal.light && rawAssets.logoNavy ? rawAssets.logoNavy : rawAssets.logo, mascot: style.mascot === 'none' ? null : rawAssets.mascot, flat: style.mascot === '2d' };
   const out = [{ name: 'cover', html: coverSlide(deck, assets, cfg) }];
-  const pages = Math.min(2, Math.ceil(deck.rows.length / ROWS));
+  const pages = Math.min(deck.variant === 'night' ? 1 : 2, Math.ceil(deck.rows.length / ROWS));
   for (let i = 0; i < pages; i++) {
     const rows = deck.rows.slice(i * ROWS, (i + 1) * ROWS);
     const left = deck.rows.length - (i + 1) * ROWS;
     const extra = i === pages - 1 && left > 0 ? `+${left} more on the record page` : null;
     out.push({ name: `list${i + 1}`, html: listSlide(deck, assets, cfg, rows, i, pages, extra) });
   }
-  deck.spotlights.forEach((r, i) => out.push({ name: `spotlight${i + 1}`, html: spotlightSlide(deck, assets, cfg, r) }));
-  if ((deck.teamSheet ?? []).length) out.push({ name: 'teams', html: teamsSlide(deck, assets, cfg) });
+  // The same-night post is the short version: one spotlight, no team sheet.
+  deck.spotlights.slice(0, deck.variant === 'night' ? 1 : 2).forEach((r, i) => out.push({ name: `spotlight${i + 1}`, html: spotlightSlide(deck, assets, cfg, r) }));
+  if ((deck.teamSheet ?? []).length && deck.variant !== 'night') out.push({ name: 'teams', html: teamsSlide(deck, assets, cfg) });
   out.push({ name: 'cta', html: ctaSlide(deck, assets, cfg) });
   return out;
 }
 
-/** The four slides for X: cover, first results page, then spotlights, then whatever is left. */
-export function pickXSlides(names) {
-  const wanted = ['cover', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'cta'];
-  return wanted.filter((n) => names.includes(n)).slice(0, 4);
-}
+export { pickXSlides };

@@ -13,12 +13,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getInstagramCredentials } from '../instagramAuth.js';
 import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel } from './instagram.js';
-import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
+import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
-import { AUTO_SPANS, AUTO_WINDOW, ROTATE, normalizeDays, normalizeStyle, normalizeWindow, resolveDailyStyle } from '../../../src/features/social/calledItStyle.js';
+import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, normalizeDays, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
-import { pickXSlides, slidesFor } from './calledItSlides.js';
+import { slidesFor } from './formatSlides.js';
+import { buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
+import { EXPLAINERS, buildExplainerCaption, buildExplainerDeck, buildExplainerThread, nextExplainer } from './explainers.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
 
 export const BUCKET = 'social-assets';
@@ -39,11 +41,28 @@ const DEFAULT_DAILY = {
   nfl: { enabled: false, hour: 9, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d' },
 };
 
+/**
+ * The other formats' automations, all off until the owner turns one on.
+ * tease: posts at the sport's time when a recommended pick is on the board.
+ * night: posts once the slate's last game is final. explainer: one a week.
+ */
+const DEFAULT_FORMATS = {
+  tease: { nba: { enabled: false, hour: 14, minute: 0 }, ncaam: { enabled: false, hour: 14, minute: 30 }, nfl: { enabled: false, hour: 9, minute: 30 } },
+  night: { nba: { enabled: false }, ncaam: { enabled: false }, nfl: { enabled: false } },
+  explainer: { enabled: false, weekday: 3, hour: 11, minute: 0 },
+};
+
+function mergeFormats(saved) {
+  const perSport = (kind) => Object.fromEntries(Object.entries(DEFAULT_FORMATS[kind]).map(([k, d]) => [k, { ...d, ...(saved?.[kind]?.[k] ?? {}) }]));
+  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) } };
+}
+
 export async function readSettings(db) {
   const { data, error } = await db.from('social_settings').select('*').eq('id', true).maybeSingle();
   if (error) throw new SocialError('settings_unavailable', `social_settings: ${error.message}`);
   const s = data ?? { id: true, time_zone: 'America/Los_Angeles', x_daily_enabled: false };
   s.daily = Object.fromEntries(Object.entries(DEFAULT_DAILY).map(([k, d]) => [k, { ...d, ...(s.daily?.[k] ?? {}) }]));
+  s.formats = mergeFormats(s.formats);
   return s;
 }
 
@@ -51,6 +70,7 @@ export async function readSettings(db) {
 export function publicSettings(s) {
   return {
     daily: s.daily,
+    formats: s.formats,
     timeZone: s.time_zone,
     xDailyEnabled: Boolean(s.x_daily_enabled),
     x: {
@@ -92,6 +112,26 @@ export async function saveSettings(db, input) {
     };
   }
   const patch = { daily, updated_at: new Date().toISOString() };
+  if (input?.formats) {
+    const clock = (v, d) => {
+      const hour = Number(v?.hour);
+      const minute = Number(v?.minute);
+      return { hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : d.hour, minute: Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : d.minute };
+    };
+    const f = mergeFormats(current.formats);
+    for (const k of Object.keys(SPORTS)) {
+      const t = input.formats.tease?.[k];
+      if (t) f.tease[k] = { enabled: Boolean(t.enabled), ...clock(t, f.tease[k]) };
+      const n = input.formats.night?.[k];
+      if (n) f.night[k] = { enabled: Boolean(n.enabled) };
+    }
+    const e = input.formats.explainer;
+    if (e) {
+      const weekday = Number(e.weekday);
+      f.explainer = { ...f.explainer, enabled: Boolean(e.enabled), weekday: Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 ? weekday : f.explainer.weekday, ...clock(e, f.explainer) };
+    }
+    patch.formats = f;
+  }
   if (typeof input?.xDailyEnabled === 'boolean') patch.x_daily_enabled = input.xDailyEnabled && Boolean(current.x_refresh_sealed);
   const { error } = await db.from('social_settings').upsert({ id: true, ...patch });
   if (error) throw new SocialError('save_failed', error.message);
@@ -273,7 +313,7 @@ async function checkXBalance(db, token) {
 
 const POST_FIELDS = 'id, lifecycle_status, title, caption, image_url, slide_urls, deck, kind, sport, slate_date, origin, scheduled_for, posted_at, published_media_id, ig_permalink, error_message, x_enabled, x_text, x_status, x_post_id, x_posted_at, x_error, response_stage, created_at, updated_at, content_studio_section';
 
-export async function listPosts(db, limit = 40) {
+export async function listPosts(db, limit = 90) {
   const { data, error } = await db.from('social_posts').select(POST_FIELDS).eq('content_studio_section', SECTION).order('created_at', { ascending: false }).limit(limit);
   if (error) throw new SocialError('list_failed', error.message);
   return data ?? [];
@@ -292,15 +332,17 @@ const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('
 async function drawSlides(db, deck, fetcher) {
   const cfg = SPORTS[deck.sport];
   const style = normalizeStyle(deck.style);
+  const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
-    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, cfg.leagueLogo ?? null),
-    loadLogos(deck.rows.flatMap((r) => [r.away.logo, r.home.logo]), fetcher),
+    // An explainer belongs to no league, so it carries no league mark.
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null),
+    loadLogos([...(deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
   const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
   const slides = [];
   for (const s of rendered) {
-    const path = `called-it/${deck.sport}/${deck.slateDate}/${stamp}-${s.name}.jpg`;
+    const path = `${folder}/${deck.kind === 'explainer' ? deck.topic : deck.sport}/${deck.slateDate}/${stamp}-${s.name}.jpg`;
     const { error } = await db.storage.from(BUCKET).upload(path, s.jpeg, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
     if (error) throw new SocialError('upload_failed', `Slide upload failed: ${error.message}`);
     slides.push({ name: s.name, path, url: db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl });
@@ -379,7 +421,7 @@ export async function createCalledItPost(db, { sport, slateDate, days = 1, style
 /** New colours or mascot on the same results: redraws the slides only. Text and schedule stay. */
 export async function restylePost(db, id, style, fetcher = fetch) {
   const post = await getPost(db, id);
-  if (!post || post.kind !== 'called_it' || !post.deck?.rows) throw new SocialError('not_found', 'Only Called It recaps can be restyled.');
+  if (!post || !FORMATS[post.kind] || !post.deck?.kind) throw new SocialError('not_found', 'This post has no slides to redraw.');
   if (!['draft', 'scheduled', 'failed'].includes(post.lifecycle_status) || post.x_status === 'posted') throw new SocialError('posted', 'A post that went out stays as it is.');
   const deck = { ...post.deck, style: normalizeStyle({ ...post.deck.style, ...given(style) }) };
   const slides = await drawSlides(db, deck, fetcher);
@@ -418,7 +460,11 @@ export async function updatePostText(db, id, { caption, xText }) {
     patch.caption_snapshot = caption;
   }
   if (typeof xText === 'string') {
-    if (xLength(xText) > X_TEXT_LIMIT) throw new SocialError('bad_x_text', `The X text is over ${X_TEXT_LIMIT} characters as X counts them.`);
+    const post = await getPost(db, id);
+    const parts = post?.kind === 'explainer' ? splitThread(xText) : [xText];
+    if (parts.some((t) => xLength(t) > X_TEXT_LIMIT)) throw new SocialError('bad_x_text', parts.length > 1 ? `A post in the thread is over ${X_TEXT_LIMIT} characters as X counts them.` : `The X text is over ${X_TEXT_LIMIT} characters as X counts them.`);
+    const xIssues = textProblems('', xText);
+    if (xIssues.length) throw new SocialError('voice', `The X text uses banned phrasing: ${xIssues.join(', ')}`);
     patch.x_text = xText;
   }
   const { error } = await db.from('social_posts').update(patch).eq('id', id).in('lifecycle_status', ['draft', 'scheduled', 'failed']);
@@ -528,6 +574,11 @@ export async function publishToX(db, postId, { retryFailed = false, fetcher = fe
     const credits = await checkXBalance(db, token).catch(() => null);
     if (credits && credits.total < X_COST_WITH_LINK) return fail(`X credit balance is $${credits.total.toFixed(2)}, below the $${X_COST_WITH_LINK.toFixed(2)} a post costs. Nothing was posted. Add credit in the X Developer Console.`);
     const text = post.x_text?.trim() || (post.deck?.kind === 'called_it' ? buildXText(post.deck) : post.title);
+    // An explainer is a thread: the first post carries the slides, the rest are replies to it.
+    const parts = post.kind === 'explainer' ? splitThread(text) : [text];
+    if (!parts.length) return fail('The X text is empty. Nothing was posted to X.');
+    const long = parts.findIndex((t) => xLength(t) > X_TEXT_LIMIT);
+    if (long >= 0) return fail(`Post ${long + 1} of the thread is over ${X_TEXT_LIMIT} characters. Shorten it, then try again. Nothing was posted to X.`);
     const slides = post.slide_urls ?? [];
     const names = pickXSlides(slides.map((s) => s.name));
     const mediaIds = [];
@@ -539,9 +590,20 @@ export async function publishToX(db, postId, { retryFailed = false, fetcher = fe
       mediaIds.push(await uploadXImage(token, Buffer.from(await res.arrayBuffer()), fetcher));
     }
     sent = true;
-    const created = await createXPost(token, text, mediaIds, fetcher);
+    const created = await createXPost(token, parts[0], mediaIds, fetcher);
+    let last = created.id;
+    let threadNote = null;
+    for (let i = 1; i < parts.length; i++) {
+      try {
+        last = (await createXReply(token, parts[i], last, fetcher)).id;
+      } catch (e) {
+        // The first post is live; say how far the thread got instead of calling the whole send failed.
+        threadNote = `The thread stopped after post ${i} of ${parts.length}: ${e instanceof XError ? e.message : 'X did not take the reply'}. The first ${i === 1 ? 'post is' : `${i} posts are`} live on X.`;
+        break;
+      }
+    }
     await checkXBalance(db, token).catch(() => null);
-    return finish({ x_status: 'posted', x_post_id: created.id, x_posted_at: new Date().toISOString(), x_error: null });
+    return finish({ x_status: 'posted', x_post_id: created.id, x_posted_at: new Date().toISOString(), x_error: threadNote });
   } catch (e) {
     const msg = e instanceof XError || e instanceof SocialError ? e.message : 'X publishing failed.';
     if (e instanceof XError && e.step === 'image' && /media\.write|scope|forbidden/i.test(e.message)) return fail(`X refused the images: the token lacks media.write. Connect with X again. Nothing was posted to X. (${msg})`);
@@ -550,19 +612,130 @@ export async function publishToX(db, postId, { retryFailed = false, fetcher = fe
   }
 }
 
-/** Draws a recap again from today's data (replacing a draft, failed or skipped one). Text edits are lost. */
+/** Draws a post again from today's data (replacing a draft, failed or skipped one). Text edits are lost. */
 export async function rebuildPost(db, id, opts = {}) {
   const post = await getPost(db, id);
-  if (!post || post.kind !== 'called_it') throw new SocialError('not_found', 'Only Called It recaps can be rebuilt.');
+  if (!post || !FORMATS[post.kind]) throw new SocialError('not_found', 'This post cannot be rebuilt.');
   if (!['draft', 'failed', 'skipped', 'scheduled'].includes(post.lifecycle_status) || post.x_status === 'posted') throw new SocialError('posted', 'A post that went out stays as it is.');
   const paths = (post.slide_urls ?? []).map((s) => s.path).filter(Boolean);
   await db.from('social_posts').delete().eq('id', id);
   if (paths.length) await db.storage.from(BUCKET).remove(paths);
   const keepSchedule = post.lifecycle_status === 'scheduled' && post.scheduled_for;
-  return createCalledItPost(db, {
+  const common = {
     sport: post.sport, slateDate: post.slate_date, origin: post.origin,
-    days: opts.days ?? post.deck?.days ?? 1, style: { ...(post.deck?.style ?? {}), ...given(opts.style) }, sendInstagram: post.deck?.sendInstagram !== false,
+    style: { ...(post.deck?.style ?? {}), ...given(opts.style) }, sendInstagram: post.deck?.sendInstagram !== false,
     status: keepSchedule ? 'scheduled' : 'draft', scheduledFor: keepSchedule ? post.scheduled_for : null,
     xEnabled: post.x_enabled, fetcher: opts.fetcher, log: opts.log,
-  });
+  };
+  if (post.kind === 'tease') return createTeasePost(db, common);
+  if (post.kind === 'night') return createNightPost(db, { ...common, force: true });
+  if (post.kind === 'explainer') return createExplainerPost(db, { ...common, topic: post.deck?.topic });
+  return createCalledItPost(db, { ...common, days: opts.days ?? post.deck?.days ?? 1 });
+}
+
+// ── The other formats ──────────────────────────────────────────────────────
+
+const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer' };
+
+/** Checks the text, draws the slides and stores one post of any format. */
+async function storePost(db, { kind, sport, slateDate, title, deck, caption, xText, origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log }) {
+  const problems = textProblems(caption, xText);
+  if (problems.length) throw new SocialError('voice', `Caption uses banned phrasing: ${problems.join(', ')}`);
+  const slides = await drawSlides(db, deck, fetcher);
+  const row = {
+    platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine',
+    triggered_by: origin === 'daily' ? 'cron_daily' : 'dashboard', kind, sport, slate_date: slateDate, origin,
+    lifecycle_status: status, scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+    caption, caption_snapshot: caption, x_text: xText, x_enabled: Boolean(xEnabled),
+    image_url: slides[0].url, image_snapshot_url: slides[0].url, slide_urls: slides,
+    deck: { ...deck, sendInstagram: sendInstagram !== false, autoCaption: caption, autoXText: xText },
+  };
+  const { data, error } = await db.from('social_posts').insert([row]).select(POST_FIELDS).single();
+  if (error) {
+    await db.storage.from(BUCKET).remove(slides.map((x) => x.path));
+    if (/social_posts_format_once|duplicate key/i.test(error.message)) return { skip: 'already_made' };
+    throw new SocialError('save_failed', error.message);
+  }
+  log(`${kind}_created`, { sport, slateDate, id: data.id, slides: slides.length, status });
+  return { post: data };
+}
+
+/** Records why an automatic post was not made, so the job asks once per slate. */
+async function recordSkip(db, { kind, sport, slateDate, title, message }) {
+  await db.from('social_posts').insert([{
+    platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: 'cron_daily',
+    kind, sport, slate_date: slateDate, origin: 'daily', lifecycle_status: 'skipped', error_message: message,
+  }]);
+}
+
+const checkSlate = (cfg, slateDate) => {
+  if (!cfg) throw new SocialError('bad_sport', 'Unknown sport.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
+};
+const dayBefore = (slateDate) => {
+  const d = new Date(`${slateDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * "Tonight's top play is locked": the slate's highest-rated recommended pick
+ * that has not started. Names the game and the market only. Returns { post }
+ * or { skip } when the board has no recommended pick left to tease.
+ */
+export async function createTeasePost(db, { sport, slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  const cfg = SPORTS[sport];
+  checkSlate(cfg, slateDate);
+  const title = `${FOLDER.tease} · ${cfg.label} · ${slateDate}`;
+  const pick = chooseTease(await loadTonight(db, sport, slateDate), now);
+  if (!pick) {
+    log('tease_skip', { sport, slateDate, reason: 'no_recommended_pick' });
+    if (origin === 'daily') await recordSkip(db, { kind: 'tease', sport, slateDate, title, message: 'No recommended pick was on the board that had not started, so there is no tease.' });
+    return { skip: 'no_recommended_pick' };
+  }
+  const [teams, week] = await Promise.all([
+    loadTeams(sport, [pick.game_id], fetcher),
+    loadPicks(db, sport, dayBefore(slateDate), 7).catch(() => []),
+  ]);
+  const deck = buildTeaseDeck({ sport, slateDate, pick, teams, proof: teaseProof(week, pick.market_type, cfg), style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.tease.shift), now });
+  return storePost(db, { kind: 'tease', sport, slateDate, title, deck, caption: buildTeaseCaption(deck), xText: buildTeaseXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
+}
+
+/**
+ * The same-night result: once every game with a pick is final on ESPN, the
+ * slate is graded here and drawn as a short recap. Same bar as the morning
+ * recap: no winning market, no post. `force` skips the "late enough" check
+ * (the dashboard's Make button).
+ */
+export async function createNightPost(db, { sport, slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, force = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  const cfg = SPORTS[sport];
+  checkSlate(cfg, slateDate);
+  const title = `${FOLDER.night} · ${cfg.label} · ${slateDate}`;
+  const loaded = await loadPicks(db, sport, slateDate, 1);
+  if (!loaded.length) return { skip: 'no_picks' };
+  if (!force && !slateCouldBeFinal(loaded, now)) return { skip: 'games_not_final' };
+  const teams = await loadTeams(sport, loaded.map((p) => p.game_id), fetcher);
+  const { picks, waiting } = gradeSlate(loaded, teams);
+  if (waiting) return { skip: 'games_not_final' };
+  const deck = buildDeck({ sport, slateDate, picks, teams, days: 1, style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.night.shift), variant: 'night' });
+  if (deck.skip) {
+    log('night_skip', { sport, slateDate, reason: deck.skip });
+    if (origin === 'daily' && deck.skip === 'no_winning_market') await recordSkip(db, { kind: 'night', sport, slateDate, title, message: 'No market had a winning record tonight, so there is no post.' });
+    return { skip: deck.skip };
+  }
+  return storePost(db, { kind: 'night', sport, slateDate, title, deck, caption: buildCaption(deck), xText: buildXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
+}
+
+/** One explainer: an Instagram carousel and an X thread on how the picks work. */
+export async function createExplainerPost(db, { topic, slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  if (!EXPLAINERS[topic]) throw new SocialError('bad_topic', 'Pick a topic.');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(slateDate)) ? slateDate : now.toISOString().slice(0, 10);
+  const deck = buildExplainerDeck({ topic, slateDate: date, style: resolveDailyStyle(style ?? {}, 'nba', date, FORMATS.explainer.shift), now });
+  return storePost(db, { kind: 'explainer', sport: null, slateDate: date, title: `${FOLDER.explainer} · ${EXPLAINERS[topic].label}`, deck, caption: buildExplainerCaption(deck), xText: buildExplainerThread(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
+}
+
+/** The topic for the next automatic explainer: the one after the latest made. */
+export async function upcomingExplainer(db) {
+  const { data } = await db.from('social_posts').select('deck').eq('kind', 'explainer').order('created_at', { ascending: false }).limit(1);
+  return nextExplainer(data?.[0]?.deck?.topic ?? null);
 }
