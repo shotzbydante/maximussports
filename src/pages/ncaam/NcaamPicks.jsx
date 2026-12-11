@@ -10,6 +10,7 @@ import NcaamCalledNight from '../../components/ncaam/NcaamCalledNight';
 import NcaamSectionTabs from '../../components/ncaam/NcaamSectionTabs';
 import NcaamScorecard from '../../components/ncaam/NcaamScorecard';
 import { SectionHead } from '../../components/nfl/home/HomeParts';
+import TrackRecordStrip from '../../components/trackRecord/TrackRecordStrip';
 import SEOHead, { buildOgImageUrl } from '../../components/seo/SEOHead';
 import h from '../../components/nfl/home/home.module.css';
 
@@ -32,6 +33,8 @@ export default function NcaamPicks() {
 
       {/* A "Called that" recap links here with ?called=<YYYY-MM-DD>; that night's receipts come first. */}
       <NcaamCalledNight />
+      {/* The recent record in one line; steps aside when ?called= opens the night above. */}
+      <TrackRecordStrip sport="ncaam" recordHref="#record" />
 
       <div id="today" className={h.anchor}>
         <NcaamPicksSection variant="full" />

@@ -1,0 +1,107 @@
+/* Lives inside GuestLanding's .page, so it uses that page's --gl-* tokens. */
+
+.section { max-width: var(--gl-max, 1152px); margin: 0 auto; padding: 56px var(--gl-pad, 24px) 0; scroll-margin-top: 96px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; margin-bottom: 24px; }
+.kicker { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gl-green, #34d399); }
+.h2 {
+  margin-top: 12px !important;
+  font-family: var(--gl-display);
+  font-size: clamp(1.75rem, 3.4vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  color: var(--gl-text);
+}
+.aside { max-width: 22rem; font-size: 0.9375rem; color: var(--gl-text-2); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid[data-count='1'] { grid-template-columns: minmax(0, 32rem); }
+.grid[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--gl-line);
+  border-top: 3px solid var(--gl-green, #34d399);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(13, 32, 64, 0.95), rgba(10, 24, 48, 0.95));
+  overflow: hidden;
+}
+.mascot { position: absolute; right: -14px; top: -4px; width: 84px; height: auto; opacity: 0.9; pointer-events: none; }
+.head { position: relative; display: flex; align-items: center; gap: 10px; padding-right: 64px; }
+.badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gl-bg, #040a1a);
+  background: var(--gl-green, #34d399);
+}
+.when { font-size: 0.75rem; font-weight: 600; color: var(--gl-text-3); }
+
+.big { position: relative; margin-top: 16px !important; font-family: var(--gl-display); line-height: 1; }
+.rec { font-size: 2.75rem; font-weight: 800; letter-spacing: -0.04em; color: var(--gl-text); font-variant-numeric: tabular-nums; }
+.units { font-size: 1rem; font-weight: 800; color: var(--gl-green, #34d399); font-variant-numeric: tabular-nums; }
+.label { margin-top: 6px !important; font-size: 0.875rem; color: var(--gl-text-2); }
+.next { margin-top: 8px !important; font-size: 0.8125rem; color: var(--gl-text-3); }
+.next b { color: var(--gl-text); }
+
+.hits { margin-top: 16px !important; display: grid; gap: 8px; }
+.hit {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(4, 10, 26, 0.55);
+}
+.hitLogo { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.logo { object-fit: contain; }
+.mono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.5625rem;
+  font-weight: 800;
+  color: var(--gl-text);
+  background: var(--gl-surface-2);
+}
+.hitMain { display: grid; min-width: 0; }
+.hitMain b { font-size: 0.875rem; color: var(--gl-text); }
+.hitMain small { font-size: 0.75rem; line-height: 1.4; color: var(--gl-text-3); }
+.tick {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--gl-green, #34d399);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; }
+.cta { font-size: 0.875rem; font-weight: 700; color: var(--gl-sky) !important; }
+.cta::after { content: ' \2192'; }
+.rlink { font-size: 0.8125rem; color: var(--gl-text-3) !important; text-decoration: underline !important; text-underline-offset: 3px; }
+.cta:hover { text-decoration: underline !important; }
+
+.after { display: flex; align-items: center; gap: 24px; margin-top: 24px; }
+.fine { max-width: 40rem; font-size: 0.8125rem; line-height: 1.5; color: var(--gl-text-3); }
+
+@media (max-width: 1020px) {
+  .grid, .grid[data-count='2'] { grid-template-columns: minmax(0, 1fr); }
+  .grid[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+  .top { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+@media (max-width: 600px) {
+  .section { padding-top: 48px; }
+  .rec { font-size: 2.375rem; }
+  .mascot { width: 64px; right: -8px; top: -2px; }
+  .head { padding-right: 48px; }
+  .after { flex-direction: column; align-items: stretch; gap: 14px; }
+}

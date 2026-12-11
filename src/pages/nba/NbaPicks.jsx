@@ -10,6 +10,7 @@ import NbaPicksSection from '../../components/nba/home/NbaPicks';
 import NbaSectionTabs from '../../components/nba/home/NbaSectionTabs';
 import NbaScorecardReport from '../../components/nba/picks/NbaScorecardReport';
 import { SectionHead } from '../../components/nfl/home/HomeParts';
+import TrackRecordStrip from '../../components/trackRecord/TrackRecordStrip';
 import SEOHead from '../../components/seo/SEOHead';
 import h from '../../components/nfl/home/home.module.css';
 
@@ -28,9 +29,13 @@ export default function NbaPicks() {
       </header>
       <NbaSectionTabs />
 
+      <TrackRecordStrip sport="nba" recordHref="#record" />
+
       <NbaPicksSection variant="full" />
 
-      <NbaScorecardReport />
+      <div id="record" className={h.anchor}>
+        <NbaScorecardReport />
+      </div>
 
       <section className={h.section} aria-label="How NBA picks are made">
         <SectionHead title="How picks are made" />

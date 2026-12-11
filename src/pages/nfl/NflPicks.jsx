@@ -11,6 +11,7 @@ import CalledPick from '../../components/nfl/CalledPick';
 import NflSectionTabs from '../../components/nfl/home/NflSectionTabs';
 import NflScorecardReport from '../../components/nfl/NflScorecardReport';
 import { SectionHead } from '../../components/nfl/home/HomeParts';
+import TrackRecordStrip from '../../components/trackRecord/TrackRecordStrip';
 import SEOHead from '../../components/seo/SEOHead';
 import FinishSetupNudge from '../../components/common/FinishSetupNudge';
 import { useAuth } from '../../context/AuthContext';
@@ -39,12 +40,16 @@ export default function NflPicks() {
 
       {/* A post about a pick that hit links here with ?called=<gameId>-<market>; that pick comes first. */}
       <CalledPick />
+      {/* The recent record in one line; steps aside when ?called= opens CalledPick. */}
+      <TrackRecordStrip sport="nfl" recordHref="#record" />
 
       <div id="this-week" className={h.anchor}>
         <HomePicks variant="full" />
       </div>
 
-      <NflScorecardReport />
+      <div id="record" className={h.anchor}>
+        <NflScorecardReport />
+      </div>
 
       <section className={h.section} aria-label="How NFL picks are made">
         <SectionHead title="How picks are made" />

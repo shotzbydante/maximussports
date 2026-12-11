@@ -26,6 +26,7 @@ import { SITE, ASK, FAQ, PRO_PRICE, siteJsonLd } from '../../seo/siteCopy';
 import { ASK_EXAMPLES_DATE } from '../../seo/askExamples';
 import { useAsk } from '../../components/ask/askState';
 import NflTeamStrip from '../../components/nfl/NflTeamStrip';
+import TrackRecordShowcase from '../../components/trackRecord/TrackRecordShowcase';
 import styles from './GuestLanding.module.css';
 
 const WelcomeModal = lazy(() => import('../../components/marketing/WelcomeModal'));
@@ -58,6 +59,7 @@ const ASK_SHOTS = [
 ];
 
 const NAV_LINKS = [
+  { href: '#called-it', label: 'Track record' },
   { href: '#ask', label: 'Ask Maximus' },
   { href: '#this-week', label: 'Live games' },
   { href: '#every-game', label: 'Every game' },
@@ -346,6 +348,9 @@ export default function GuestLanding() {
               </p>
             </div>
           </section>
+
+          {/* ── We called it: each sport's recent winning markets, from the graded picks ── */}
+          <TrackRecordShowcase signupTo={SIGNUP_ROUTE} btnClass={`${styles.btn} ${styles.btnPrimary}`} />
 
           {/* ── Ask Maximus: the assistant, three journeys, real answers ── */}
           <section id="ask" className={styles.section}>
