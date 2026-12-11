@@ -114,7 +114,7 @@ describe('the Pro band leads with last night’s closing-line proof', () => {
   it('puts it in the band for free readers only, and drops the old question count', () => {
     const brief = buildDailyBrief({ now, ncaam: { scorecard: { ...scorecard, slates: [...scorecard.slates, { date: '2026-12-09', picks: [] }] } } });
     const html = renderHTML({ dailyBrief: brief });
-    expect(html).toContain('2 of last night’s 3 picks beat the closing line.');
+    expect(html).toMatch(/>2 of 3<[\s\S]*of last night’s recommended picks beat the closing line\./);
     expect(html).toContain('Under 141.5 was locked; it closed at Under 139.');
     expect(html).toContain('prices every pick at your sportsbook');
     expect(html).not.toMatch(/150 Ask Maximus questions/);
@@ -125,5 +125,31 @@ describe('the Pro band leads with last night’s closing-line proof', () => {
   it('says nothing when too few picks have a closing line or none beat it', () => {
     expect(closingProof({ scorecards: [{ slates: [{ date: '2026-12-08', picks: [p({ label: 'X +1', clvPoints: 1, closingLine: 0 })] }] }], now })).toBeNull();
     expect(closingProof({ scorecards: [{ slates: [{ date: '2026-12-08', picks: [p({ clvPoints: -1 }), p({ clvPoints: 0 })] }] }], now })).toBeNull();
+  });
+});
+
+describe('the dark layout (Dec 2026)', () => {
+  const brief = buildDailyBrief(input);
+
+  it('declares itself dark and uses logos drawn for dark backgrounds', () => {
+    const html = renderHTML({ dailyBrief: brief });
+    expect(html).toContain('<meta name="color-scheme" content="dark" />');
+    expect(html).toContain('bgcolor="#040a1a"');
+    expect(html).toContain('teamlogos/nfl/500-dark/cin.png');
+    expect(html).not.toContain('logo-navy.png');
+    expect(html).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it('shows last night’s NBA finals when no pick was graded', () => {
+    const nba = { ...brief.nba, lastNight: { ...brief.nba.lastNight, picks: [], record: { won: 0, lost: 0, push: 0 } }, tonight: { picks: [], pickCount: 0 } };
+    const html = renderHTML({ dailyBrief: { ...brief, nba } });
+    expect(html).toContain('Last night’s finals');
+    expect(html).toContain('IND 118');
+  });
+
+  it('asks a reader who follows no team to follow one after the picks, not before', () => {
+    const html = renderHTML({ dailyBrief: brief });
+    expect(html.indexOf('Follow your team')).toBeGreaterThan(html.indexOf('Tonight in the NFL'));
+    expect(html.indexOf('Follow your team')).toBeGreaterThan(html.indexOf('>NBA<'));
   });
 });

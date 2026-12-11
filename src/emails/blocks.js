@@ -180,13 +180,21 @@ function proofLead(proof) {
   ];
 }
 
-/** One Pro pitch, worded the same in every email. Not shown to Pro readers. */
-export function proBand({ campaign = '', lead = 'picks', isPro = false, proof = null } = {}) {
-  if (isPro) return '';
+/**
+ * The Pro pitch's words and link, worked out once so a differently styled
+ * band (the Daily Brief's dark one) says exactly the same thing.
+ */
+export function proBandCopy({ campaign = '', lead = 'picks', proof = null } = {}) {
   const fromProof = proofLead(proof);
   if (fromProof) lead = 'proof';
   const [title, text] = fromProof || PRO_LEADS[lead] || PRO_LEADS.picks;
-  const url = tagged('/settings?openBilling=1', campaign, `pro_band_${lead}`);
+  return { lead, title, text, also: PRO_ALSO, proof: fromProof ? proof : null, url: tagged('/settings?openBilling=1', campaign, `pro_band_${lead}`) };
+}
+
+/** One Pro pitch, worded the same in every email. Not shown to Pro readers. */
+export function proBand({ campaign = '', lead = 'picks', isPro = false, proof = null } = {}) {
+  if (isPro) return '';
+  const { title, text, url } = proBandCopy({ campaign, lead, proof });
   return row(`
   <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;background-color:${COLOR.blueSoft};border-radius:${RADIUS.card}px;">
     <tr><td style="padding:14px 16px 16px;font-family:${FONT};">
