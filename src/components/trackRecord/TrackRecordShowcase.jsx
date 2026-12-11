@@ -20,6 +20,12 @@ import { fetchTrackRecord, unitsText, windowText, finalText, hitTeam } from './t
 import s from './TrackRecordShowcase.module.css';
 
 const MASCOT = { nfl: 'football', nba: 'basketball', ncaam: 'basketball' };
+/* League marks, on a transparent background. */
+const LEAGUE_LOGO = {
+  nfl: { src: '/nfl-logo.svg', alt: 'NFL', zoom: true },
+  nba: { src: '/nba-logo.png', alt: 'NBA' },
+  ncaam: { src: '/ncaa-logo.png', alt: 'NCAA college basketball' },
+};
 const RECORD_HREF = { nfl: '/record', nba: '/nba/insights#record', ncaam: '/ncaam/insights#record' };
 
 function Logo({ team, size = 28 }) {
@@ -34,8 +40,8 @@ function SportCard({ card, onClick }) {
     <article className={s.card}>
       <img src={MASCOTS[MASCOT[card.sport]]?.render} alt="" aria-hidden="true" className={s.mascot} loading="lazy" decoding="async" />
       <header className={s.head}>
-        <span className={s.badge}>{card.short}</span>
-        <span className={s.when}>{windowText(card.days)} · {card.range}</span>
+        <span className={s.league}><img src={LEAGUE_LOGO[card.sport].src} alt={LEAGUE_LOGO[card.sport].alt} width={36} height={36} data-zoom={LEAGUE_LOGO[card.sport].zoom ? '' : undefined} /></span>
+        <span className={s.when}><b>{windowText(card.days)}</b><span>{card.range}</span></span>
       </header>
       <p className={s.big}><span className={s.rec}>{lead.record}</span> <span className={s.units}>{unitsText(lead.units)}</span></p>
       <p className={s.label}>on {lead.label}{lead.sub ? `, ${lead.sub}` : ''}</p>
@@ -95,6 +101,11 @@ export default function TrackRecordShowcase({ signupTo, btnClass }) {
     <section id="called-it" className={s.section} aria-labelledby="called-it-title">
       <div className={s.top}>
         <div>
+          <ul className={s.leagues} aria-label="Leagues">
+            {sports.map((c) => (
+              <li key={c.sport} className={s.leagueLg}><img src={LEAGUE_LOGO[c.sport].src} alt={LEAGUE_LOGO[c.sport].alt} width={44} height={44} data-zoom={LEAGUE_LOGO[c.sport].zoom ? '' : undefined} /></li>
+            ))}
+          </ul>
           <p className={s.kicker}>Recent track record</p>
           <h2 className={s.h2} id="called-it-title">We called it.</h2>
         </div>
