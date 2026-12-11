@@ -19,7 +19,7 @@ import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPick
 import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, normalizeDays, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
 import { slidesFor } from './formatSlides.js';
-import { buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
+import { CALL_TIERS, buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
 import { EXPLAINERS, buildExplainerCaption, buildExplainerDeck, buildExplainerThread, nextExplainer } from './explainers.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
 
@@ -687,7 +687,8 @@ export async function createTeasePost(db, { sport, slateDate, style = null, send
   const cfg = SPORTS[sport];
   checkSlate(cfg, slateDate);
   const title = `${FOLDER.tease} · ${cfg.label} · ${slateDate}`;
-  const pick = chooseTease(await loadTonight(db, sport, slateDate), now);
+  const board = await loadTonight(db, sport, slateDate, CALL_TIERS);
+  const pick = chooseTease(board, now);
   if (!pick) {
     log('tease_skip', { sport, slateDate, reason: 'no_recommended_pick' });
     if (origin === 'daily') await recordSkip(db, { kind: 'tease', sport, slateDate, title, message: 'No recommended pick was on the board that had not started, so there is no tease.' });
@@ -697,7 +698,7 @@ export async function createTeasePost(db, { sport, slateDate, style = null, send
     loadTeams(sport, [pick.game_id], fetcher),
     loadPicks(db, sport, dayBefore(slateDate), 7).catch(() => []),
   ]);
-  const deck = buildTeaseDeck({ sport, slateDate, pick, teams, proof: teaseProof(week, pick.market_type, cfg), style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.tease.shift), now });
+  const deck = buildTeaseDeck({ sport, slateDate, pick, gamePicks: board.filter((p) => String(p.game_id) === String(pick.game_id)), teams, proof: teaseProof(week, pick.market_type, cfg), style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.tease.shift), now });
   return storePost(db, { kind: 'tease', sport, slateDate, title, deck, caption: buildTeaseCaption(deck), xText: buildTeaseXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }
 
