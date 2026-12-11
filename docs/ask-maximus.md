@@ -8,7 +8,7 @@ These are the non-negotiables. Change them here first, then in code.
 
 1. **Claude supplies judgement, never facts.** Every team, line, price, book, score and percentage comes from a tool result. The model picks which rows answer the question and writes one or two sentences.
 2. **Cards are built by the server.** Display tools take ids. `cards.js` copies every value from the data row, so the model cannot invent or mistype one.
-3. **The words are checked before they stand.** Any number in the model's sentence that is not in a tool result sends the answer back for one rewrite; a second miss is replaced with a safe line (`grounding.js`, `agent.js`). The same check blocks hype phrases from `src/features/contentStudio/voice.js`.
+3. **The words are checked before they stand.** Any number in the model's sentence that is not in a tool result, or any record ("4-5") that no tool wrote as a record or a won/lost tally, sends the answer back for one rewrite; a second miss is replaced with a safe line (`grounding.js`, `agent.js`). The same check blocks hype phrases from `src/features/contentStudio/voice.js`.
 4. **Policy is code, not a prompt.** Plan limits, the daily cap and the kill switch live in `policy.js`. A pick the plan does not include is never sent to the model.
 5. **Limits cannot be changed from chat.** Only env vars and the plan change them.
 6. **Maximus never places a bet, holds money or advises a stake.** It shows the pick and the price.
@@ -81,9 +81,9 @@ Added Nov 30, 2026. The agent loop, the checks and the display tools are shared;
 
 | Tool | What it gives |
 |---|---|
-| `get_cbb_picks` | Today's recommended picks and leans with price, book and reason; calls already tipped off |
-| `get_cbb_slate` | Today's featured games (or every Division I game) with lines and scores |
-| `get_cbb_game` | One game: lines, both teams' Maximus ratings, the projected score, the calls on it |
+| `get_cbb_picks` | Recommended picks and leans on games not yet started (today's, and tomorrow's once the board rolls over), each with its day, price, book and reason; calls already tipped off, with a server-counted tally |
+| `get_cbb_slate` | One day's featured games (or every Division I game) with lines and scores; `day: "tomorrow"` for the next slate |
+| `get_cbb_game` | One game today or tomorrow (`opponent` picks the matchup when a school plays both days): lines, both teams' Maximus ratings, the projected score, the calls on it |
 | `shop_cbb_prices` | Every book's numbers for a game and the best on each side |
 | `get_cbb_team`, `get_cbb_rankings` | A team's rating and rank; the AP Top 25 |
 | `get_cbb_record`, `get_cbb_news` | The graded record; headlines |

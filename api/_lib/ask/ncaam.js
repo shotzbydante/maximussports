@@ -15,7 +15,7 @@
  * book for the best price is a Pro feature.
  */
 
-import { getNcaamSlate } from '../ncaamSlate.js';
+import { getNcaamSlate, shiftDay } from '../ncaamSlate.js';
 import { buildNcaamPicksBoard, getLatestNcaamPicksBoard } from '../ncaamPicksBuilder.js';
 import { getNcaamRatings } from '../ncaamResults.js';
 import { fetchRankingsSource, fetchNewsAggregateSource } from '../../_sources.js';
@@ -37,6 +37,25 @@ const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null 
 const stamp = (asOfMs) => (asOfMs ? `${new Date(asOfMs).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).replace(',', '')} ET` : null);
 const ranked = (t) => (t?.rank ? `No. ${t.rank} ${t.name}` : t?.name || '');
 const matchup = (away, home, neutral) => `${ranked(away)} ${neutral ? 'vs' : 'at'} ${ranked(home)}`;
+const etDate = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const etWeekday = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' });
+
+/**
+ * Which day a tip-off falls on, from Eastern time: "today", "tomorrow
+ * (Friday)", or the weekday. The picks board carries tomorrow's games once
+ * today's are under way, so every row says its day: a call on tomorrow's game
+ * must never be read as tonight's.
+ */
+export function tipDay(iso, now = Date.now()) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return null;
+  const day = etDate(t);
+  const today = etDate(now);
+  if (day === today) return 'today';
+  if (day === shiftDay(today, 1)) return `tomorrow (${etWeekday(t)})`;
+  if (day === shiftDay(today, -1)) return 'yesterday';
+  return `${etWeekday(t)} ${day}`;
+}
 const withTimeout = (promise, waitMs) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), waitMs))]);
 
 function callJsonHandler(handler, query = {}) {
@@ -85,9 +104,16 @@ export function createNcaamConnector(deps = {}) {
       if (stored) return { board: stored, asOf: storedAt, stale: true };
       return { board: fresh || null, asOf: fresh ? d.now() : null, stale: false };
     }),
+    // Today's games and tomorrow's not yet started: the same window the picks
+    // board is built from, so every call on the board has its game here.
     games: () => once('games', async () => {
       const slate = await d.getSlate();
-      return { games: slate?.games || [], date: slate?.date || null, asOf: d.now() };
+      const date = slate?.date || null;
+      const next = date ? await Promise.resolve(d.getSlate({ date: shiftDay(date, 1) })).catch(() => null) : null;
+      const today = slate?.games || [];
+      const seen = new Set(today.map((g) => String(g.gameId)));
+      const tomorrow = (next?.games || []).filter((g) => g.status === 'upcoming' && !seen.has(String(g.gameId)));
+      return { games: [...today, ...tomorrow], today, tomorrow, date, asOf: d.now() };
     }),
     ratings: () => once('ratings', async () => (await d.getRatings().catch(() => null))?.ratings || null),
     rankings: () => once('rankings', async () => (await d.getRankings().catch(() => null))?.rankings || []),
@@ -118,7 +144,7 @@ const teamArg = { type: 'string', description: 'School name as people say it: "D
 export const NCAAM_TOOL_DEFS = [
   {
     name: 'get_cbb_picks',
-    description: 'Maximus\'s men\'s college basketball calls for today: recommended picks (a sportsbook\'s price beats the market) and leans (the side Maximus ratings prefer), each with its line, price, book and reason. Also returns today\'s calls whose games have tipped off, with where each stands. Use for any college basketball question about picks, best bets, leans, or how today\'s calls are doing.',
+    description: 'Maximus\'s men\'s college basketball calls on games not yet started, today\'s and (once posted) tomorrow\'s: recommended picks and leans, each with its day, line, price, book and reason. Also returns today\'s calls whose games have tipped off, with where each stands and a tally. Use for any college basketball question about picks, best bets, leans, or how today\'s calls are doing.',
     input_schema: {
       type: 'object',
       properties: {
@@ -129,22 +155,25 @@ export const NCAAM_TOOL_DEFS = [
   },
   {
     name: 'get_cbb_slate',
-    description: 'Today\'s men\'s college basketball games: teams with AP rank and record, tip-off, live score or final, and the consensus spread, total and moneyline. Returns the featured games (a ranked team or a team the app covers) unless all is true. Use for schedule, scores, "what are the lines", upsets and "which game" questions.',
-    input_schema: { type: 'object', properties: { all: { type: 'boolean', description: 'Every Division I game, not just the featured ones. Can be 150 games; use only when asked for a game outside the featured slate.' } } },
+    description: 'Men\'s college basketball games for one day (today unless day is "tomorrow"): teams with AP rank and record, tip-off, live score or final, and the consensus spread, total and moneyline. Returns the featured games (a ranked team or a team the app covers) unless all is true. Use for schedule, scores, "what are the lines", upsets and "which game" questions.',
+    input_schema: { type: 'object', properties: {
+      day: { type: 'string', enum: ['today', 'tomorrow'], description: 'Which day. Default today.' },
+      all: { type: 'boolean', description: 'Every Division I game, not just the featured ones. Can be 150 games; use only when asked for a game outside the featured slate.' },
+    } },
   },
   {
     name: 'get_cbb_game',
-    description: 'Everything Maximus has on one college basketball game today: lines, the Maximus ratings for both teams with their national rank on offense and defense, the ratings\' projected score, and the calls on it. Use for "break down", "who do you like" and "why" questions about a college matchup.',
-    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either school in the game.' } }, required: ['team'] },
+    description: 'Everything Maximus has on one college basketball game today or tomorrow: lines, the Maximus ratings for both teams with their national rank on offense and defense, the ratings\' projected score, and the calls on it. Use for "break down", "who do you like" and "why" questions about a college matchup.',
+    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either school in the game.' }, opponent: { ...teamArg, description: 'The other school, when the question names both ("Lamar at Oregon State"). Picks the right game when a team plays today and tomorrow.' } }, required: ['team'] },
   },
   {
     name: 'shop_cbb_prices',
-    description: 'Every sportsbook\'s spread, total and moneyline for one college basketball game today, and which book has the best number on each side.',
-    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either school in the game.' } }, required: ['team'] },
+    description: 'Every sportsbook\'s spread, total and moneyline for one college basketball game today or tomorrow, and which book has the best number on each side.',
+    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either school in the game.' }, opponent: { ...teamArg, description: 'The other school, when the question names both ("Lamar at Oregon State"). Picks the right game when a team plays today and tomorrow.' } }, required: ['team'] },
   },
   {
     name: 'get_cbb_team',
-    description: 'One college basketball team this season: record, AP rank, its Maximus rating with national rank overall, on offense and on defense, and its game today if it has one. Use for "how good is" questions about a school.',
+    description: 'One college basketball team this season: record, AP rank, its Maximus rating with national rank overall, on offense and on defense, and its games today and tomorrow if it has any. Use for "how good is" questions about a school.',
     input_schema: { type: 'object', properties: { team: teamArg }, required: ['team'] },
   },
   {
@@ -195,6 +224,7 @@ function pickFact(p) {
     price: fmtOdds(price) || null,
     book: lock?.book || p.book?.title || null,
     game: matchup(m.awayTeam, m.homeTeam, m.neutralSite),
+    day: tipDay(m.startTime),
     tipoff: kickoffET(m.startTime),
     status: hero ? 'recommended' : LEAN,
     conviction: `${score(p)} of 100`,
@@ -237,6 +267,7 @@ function gameFact(g) {
     game_id: `cbb-${g.gameId}`,
     game: matchup(away, home, g.venue?.neutralSite),
     status: g.status,
+    day: tipDay(g.startTime),
     tipoff: kickoffET(g.startTime),
     score: g.status !== 'upcoming' && away.score != null && home.score != null ? `${away.name} ${away.score}, ${home.name} ${home.score}` : null,
     clock: g.status === 'live' ? g.gameState?.periodLabel || null : null,
@@ -251,28 +282,82 @@ function gameFact(g) {
   };
 }
 
-/** A school from what a person typed, among today's games. The best name match wins, if it is a clear one. */
-export function findCbbGame(games, typed) {
-  const q = String(typed || '').replace(/^the\s+/i, '').trim();
-  if (q.length < 2) return null;
+function sideScore(t, q) {
   const slug = getTeamSlug(q);
-  let best = null;
+  const exact = (slug && t.slug === slug) || [t.name, t.fullName, t.abbrev].some((n) => n && n.toLowerCase() === q.toLowerCase());
+  return exact ? 2 : Math.max(nameScore(q, t.name), nameScore(q, t.fullName) * 0.99);
+}
+const clean = (typed) => String(typed || '').replace(/^the\s+/i, '').trim();
+// Live first, then the next to tip, then the most recent final.
+const STATUS_ORDER = { live: 0, upcoming: 1, final: 2 };
+const whenOrder = (g) => (g.status === 'final' ? -1 : 1) * (Date.parse(g.startTime || '') || 0);
+
+/**
+ * Every game for a school a person typed, best first. A school can play
+ * today and tomorrow, so `opponent` (or a typed "A at B" / "A vs B") picks
+ * the matchup; otherwise a game in progress, then the next tip-off, then
+ * the latest final.
+ */
+export function findCbbGames(games, typed, opponent = null) {
+  let q = clean(typed);
+  let opp = clean(opponent);
+  const split = q.match(/^(.+?)\s+(?:at|@|vs\.?|versus|v\.?)\s+(.+)$/i);
+  if (split && !opp) { q = clean(split[1]); opp = clean(split[2]); }
+  if (q.length < 2) return [];
+  const hits = [];
   for (const g of games) {
+    let best = null;
     for (const side of ['away', 'home']) {
       const t = g.teams[side];
-      const exact = (slug && t.slug === slug) || [t.name, t.fullName, t.abbrev].some((n) => n && n.toLowerCase() === q.toLowerCase());
-      const s = exact ? 2 : Math.max(nameScore(q, t.name), nameScore(q, t.fullName) * 0.99);
-      if (s >= 0.5 && (!best || s > best.score)) best = { game: g, team: t, score: s };
+      const s = sideScore(t, q);
+      if (s >= 0.5 && (!best || s > best.score)) best = { game: g, team: t, score: s, side };
     }
+    if (!best) continue;
+    if (opp.length >= 2) {
+      const other = g.teams[best.side === 'away' ? 'home' : 'away'];
+      best.opponentScore = sideScore(other, opp);
+    }
+    hits.push(best);
   }
-  return best;
+  if (hits.length === 0) return [];
+  const top = Math.max(...hits.map((h) => h.score));
+  let pool = hits.filter((h) => h.score >= top - 1e-9);
+  if (opp.length >= 2) {
+    const withOpp = pool.filter((h) => h.opponentScore >= 0.5);
+    if (withOpp.length) pool = withOpp;
+    else pool.forEach((h) => { h.opponentMissing = true; });
+  }
+  return pool.sort((a, b) => (b.opponentScore || 0) - (a.opponentScore || 0)
+    || (STATUS_ORDER[a.game.status] ?? 3) - (STATUS_ORDER[b.game.status] ?? 3)
+    || whenOrder(a.game) - whenOrder(b.game));
 }
+
+/** The best game for a school a person typed, or null. */
+export function findCbbGame(games, typed, opponent = null) {
+  return findCbbGames(games, typed, opponent)[0] || null;
+}
+
+const NOT_FOUND = (typed) => `No college game today or tomorrow matches "${typed || ''}". The team may not play in that window. This says nothing about earlier answers in the conversation: do not call one wrong because of it.`;
 
 async function locate(input, ctx) {
   const { games, asOf } = await ctx.ncaam.games();
-  const hit = findCbbGame(games, input?.team);
-  if (!hit) return { error: `No college game today matches "${input?.team || ''}". The team may not play today.` };
-  return { ...hit, asOf, games };
+  const all = findCbbGames(games, input?.team, input?.opponent);
+  const hit = all[0];
+  if (!hit) return { error: NOT_FOUND(input?.team) };
+  if (hit.opponentMissing) {
+    return { error: `${hit.team.name} has no game against "${input?.opponent || ''}" today or tomorrow. Its games in that window: ${all.map((h) => `${gameLine(h.game)}`).join('; ')}.` };
+  }
+  const others = all.slice(1).map((h) => gameLine(h.game));
+  return { ...hit, others, asOf, games };
+}
+
+/** One line on a game, for pointing at it: "Lamar at Portland, today, final: Lamar 79, Portland 88". */
+function gameLine(g) {
+  const { away, home } = g.teams;
+  const state = g.status === 'final' ? `final: ${away.name} ${away.score}, ${home.name} ${home.score}`
+    : g.status === 'live' ? `in progress: ${away.name} ${away.score ?? 0}, ${home.name} ${home.score ?? 0}`
+      : `tips ${kickoffET(g.startTime)}`;
+  return `${matchup(away, home, g.venue?.neutralSite)} (game_id cbb-${g.gameId}), ${tipDay(g.startTime)}, ${state}`;
 }
 
 function ratingFact(t, r, teams) {
@@ -303,10 +388,11 @@ async function getPicks(input, ctx) {
   const [{ board, asOf, stale }, { games }] = await Promise.all([ctx.ncaam.picks(), ctx.ncaam.games()]);
   const market = MARKET_ARG[input?.market] || null;
   const hit = input?.team ? findCbbGame(games, input.team) : null;
-  if (input?.team && !hit) return { error: `No college game today matches "${input.team}".` };
+  if (input?.team && !hit) return { error: NOT_FOUND(input.team) };
+  const hitIds = hit ? new Set(findCbbGames(games, input.team).map((h) => String(h.game.gameId))) : null;
   const now = Date.now();
   const { open, locked, games: lockedGames } = openCalls(board, ctx);
-  const keep = (p) => (!open || open.has(p.id)) && (!market || p.market?.type === market) && (!hit || String(p.gameId) === String(hit.game.gameId)) && Date.parse(p.matchup?.startTime) > now;
+  const keep = (p) => (!open || open.has(p.id)) && (!market || p.market?.type === market) && (!hitIds || hitIds.has(String(p.gameId))) && Date.parse(p.matchup?.startTime) > now;
   const recommended = recommendedPicks(board).filter(keep);
   // Leans a reader can act on: not held back, and a moneyline only when asked for.
   const leans = leanPicks(board).filter(keep)
@@ -314,17 +400,23 @@ async function getPicks(input, ctx) {
     .slice(0, recommended.length > 0 ? 5 : 8);
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
   // Calls in play are shown to accounts; a signed-out page shows none.
-  const inPlay = (open ? [] : board?.startedPicks || [])
-    .filter((p) => (!market || p.market === market) && (!hit || String(p.gameId) === String(hit.game.gameId)))
+  const startedRows = (open ? [] : board?.startedPicks || [])
+    .filter((p) => (!market || p.market === market) && (!hitIds || hitIds.has(String(p.gameId))))
     .map((p) => inPlayRow(p, byId)).filter(Boolean)
-    .sort((a, b) => (a.pick.role === 'lean') - (b.pick.role === 'lean')).slice(0, 10).map(inPlayFact);
+    .sort((a, b) => (a.pick.role === 'lean') - (b.pick.role === 'lean'));
+  const inPlay = startedRows.slice(0, 10).map(inPlayFact);
+  const upcoming = [...recommended, ...leans];
+  const days = [...new Set(upcoming.map((p) => tipDay(p.matchup?.startTime)).filter(Boolean))];
   return {
-    day: 'today',
+    days: days.length ? days.join(', ') : undefined,
+    day_rule: days.some((x) => x !== 'today')
+      ? 'Some calls are on games that tip off on a later day: each row has its day. Say which day ("tomorrow", "Friday"), never "tonight" or "today" for those.' : undefined,
     as_of: stamp(asOf),
     stale: stale ? 'These prices are older than 15 minutes. Say so if you quote them.' : undefined,
     recommended_picks: recommended.slice(0, 12).map(pickFact),
     leans: leans.map(pickFact),
     already_tipped_off: inPlay,
+    already_tipped_off_tally: tally(startedRows),
     leans_only: recommended.length === 0 && leans.length > 0
       ? 'No price beats the market by enough to recommend right now. These are leans: lead with the strongest ones and why. Say once that they are leans. Do not open with "no recommended picks".' : undefined,
     none: recommended.length === 0 && leans.length === 0 && inPlay.length === 0 ? 'No call matches this. Lines may not be posted yet.' : undefined,
@@ -333,14 +425,40 @@ async function getPicks(input, ctx) {
   };
 }
 
+/**
+ * Today's calls that have tipped off, counted here so the model never adds
+ * them up itself. Final games count as won, lost or push; the rest as in play.
+ */
+export function tally(rows) {
+  if (!rows.length) return undefined;
+  const line = (role) => {
+    const mine = rows.filter((r) => (r.pick.role === 'lean') === (role === 'lean'));
+    if (!mine.length) return null;
+    const final = mine.filter((r) => r.game.status === 'final');
+    const n = (v) => final.filter((r) => r.status.verdict === v).length;
+    const parts = [`${n('won')} won`, `${n('lost')} lost`];
+    if (n('push')) parts.push(`${n('push')} push`);
+    const ungraded = final.length - n('won') - n('lost') - n('push');
+    if (ungraded) parts.push(`${ungraded} final, not yet graded`);
+    if (mine.length > final.length) parts.push(`${mine.length - final.length} still in play`);
+    return `${role === 'lean' ? 'Leans' : 'Recommended picks'} on today's games that have tipped off: ${parts.join(', ')}.`;
+  };
+  return [line('recommended'), line('lean')].filter(Boolean).join(' ') + ' Results are not final until graded; quote this line, do not count rows yourself.';
+}
+
 async function getSlate(input, ctx) {
-  const { games, asOf } = await ctx.ncaam.games();
+  const { games: everything, today, tomorrow, asOf } = await ctx.ncaam.games();
+  const wantTomorrow = input?.day === 'tomorrow';
+  const games = wantTomorrow ? tomorrow || [] : today || everything;
   const featured = games.filter((g) => g.featured);
   const list = input?.all || featured.length === 0 ? games : featured;
+  const todayLeft = (today || everything).filter((g) => g.status !== 'final').length;
   return {
-    day: 'today',
+    day: wantTomorrow ? 'tomorrow' : 'today',
     as_of: stamp(asOf),
-    division_one_games_today: games.length,
+    [wantTomorrow ? 'division_one_games_tomorrow' : 'division_one_games_today']: games.length,
+    tomorrow_note: !wantTomorrow && todayLeft === 0 && (tomorrow || []).length
+      ? `Every game today is final. ${tomorrow.length} games are on tomorrow's slate: call again with day "tomorrow".` : undefined,
     showing: list === games ? 'every game' : `the ${featured.length} featured games (a ranked team or a team the app covers)`,
     games: list.slice(0, 60).map(gameFact),
     more: list.length > 60 ? `${list.length - 60} more not listed.` : undefined,
@@ -365,6 +483,7 @@ async function getGame(input, ctx) {
     const p = detail.projection;
     fact.ratings_projection = `${p.margin >= 0 ? home.name : away.name} by ${Math.abs(p.margin)}, ${away.name} ${p.awayPoints}, ${home.name} ${p.homePoints}, total ${p.total}. The ratings' estimate, not a pick.`;
   }
+  if (found.others?.length) fact.other_games_for_this_team = `${found.team.name} also has: ${found.others.join('; ')}. Pass opponent to get one of those.`;
   if (game.status === 'upcoming') {
     const onGame = Object.values(detail?.picks || {}).filter(Boolean).sort((a, b) => score(b) - score(a));
     fact.calls_on_this_game = onGame.filter((p) => !open || open.has(p.id)).map(pickFact);
@@ -399,7 +518,7 @@ async function shopPrices(input, ctx) {
   const found = await locate(input, ctx);
   if (found.error) return found;
   const { game } = found;
-  if (game.status !== 'upcoming') return { error: 'That game has tipped off. Pregame prices are closed.' };
+  if (game.status !== 'upcoming') return { error: `That game has tipped off (${gameLine(game)}). Pregame prices are closed.` };
   const { board, asOf } = await ctx.ncaam.picks();
   const detail = (board?.byGame || []).find((g) => String(g.gameId) === String(game.gameId));
   const rows = priceRows(detail);
@@ -410,6 +529,7 @@ async function shopPrices(input, ctx) {
   return {
     game_id: `cbb-${game.gameId}`,
     game: matchup(away, home, game.venue?.neutralSite),
+    day: tipDay(game.startTime),
     as_of: stamp(asOf),
     best: {
       [`${away.name} spread`]: at(best.spreadAway, best.spreadAway ? fmtLine(best.spreadAway.line) : null),
@@ -426,11 +546,12 @@ async function shopPrices(input, ctx) {
 
 async function getTeam(input, ctx) {
   const [{ games, asOf }, ratings, rankings] = await Promise.all([ctx.ncaam.games(), ctx.ncaam.ratings(), ctx.ncaam.rankings()]);
-  const hit = findCbbGame(games, input?.team);
+  const all = findCbbGames(games, input?.team);
+  const hit = all[0] || null;
   const slug = hit?.team.slug || getTeamSlug(String(input?.team || ''));
   const poll = rankings.find((r) => getTeamSlug(r.teamName) === slug) || null;
   const r = slug ? ratings?.teams?.[slug] : null;
-  if (!hit && !r && !poll) return { error: `No college team matches "${input?.team || ''}" among today's games, the Top 25 or the teams the app covers.` };
+  if (!hit && !r && !poll) return { error: `No college team matches "${input?.team || ''}" among today's and tomorrow's games, the Top 25 or the teams the app covers.` };
   const name = hit?.team.name || poll?.teamName || input.team;
   return {
     team: name,
@@ -438,7 +559,7 @@ async function getTeam(input, ctx) {
     ap_rank: hit?.team.rank ?? poll?.rank ?? 'unranked',
     maximus_rating: r && ratings ? ratingFact({ name }, r, ratings.teamCount) : 'Not enough games this season to rate.',
     ratings_note: 'Points better than an average Division I team, from this season\'s scores, adjusted for opponents. No injuries or lineups in it.',
-    game_today: hit ? gameFact(hit.game) : 'No game today.',
+    games: all.length ? all.map((h) => gameFact(h.game)) : 'No game today or tomorrow.',
     not_available: 'Maximus has no injury report, roster or schedule beyond today for college basketball.',
     as_of: stamp(asOf),
     rule: QUOTE_RULE,
