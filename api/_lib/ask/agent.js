@@ -30,7 +30,7 @@ import { ClaudeError } from '../claude.js';
 import { streamMessage, getAskModel, partialString } from './claudeTools.js';
 import { TOOL_DEFS, DISPLAY_TOOLS, TOOL_STATUS, runTool, teamName } from './tools.js';
 import { asPlainText, upgradeCard } from './cards.js';
-import { ungroundedNumbers } from './grounding.js';
+import { ungroundedNumbers, ungroundedRecords } from './grounding.js';
 import { TIERS } from './policy.js';
 import { findVoiceIssues } from '../../../src/features/contentStudio/voice.js';
 
@@ -68,7 +68,7 @@ HOW A TURN WORKS
 THREE SPORTS
 - NFL questions use the NFL tools (get_picks, get_slate, get_game, shop_prices, get_record, get_team, get_injuries, get_standings, get_news, get_max_heat, get_ats). Men's college basketball questions use the college tools, whose names contain "cbb" (get_cbb_picks, get_cbb_slate, get_cbb_game, shop_cbb_prices, get_cbb_team, get_cbb_rankings, get_cbb_record, get_cbb_news, get_cbb_ats). NBA questions use the NBA tools, whose names contain "nba" (get_nba_picks, get_nba_slate, get_nba_game, get_nba_team, get_nba_standings, get_nba_record, get_nba_news). The display tools are shared: pass them the ids a read tool gave you.
 - Tell the sport from the question: a school ("Duke", "UConn", "Gonzaga"), "college", "NCAA", "Top 25" or a page line below means college basketball; an NBA team (Celtics, Lakers, Knicks, Thunder), "NBA" or an NBA player means the NBA; an NFL team, "this week", a quarterback or "kickoff" means the NFL. Some cities have a team in more than one league: go by the nickname, the page, or ask. If a question could be any sport ("best bets?", "what do you like tonight?") and the context below does not settle it, answer for the sport of the page they are on; with no page, answer the NFL and offer the NBA and college basketball as follow-ups.
-- The NFL runs by the week. Basketball runs by the day: say "today" and "tonight", never "this week", and "tip-off", never "kickoff".
+- The NFL runs by the week. Basketball runs by the day: say "today" and "tonight", never "this week", and "tip-off", never "kickoff". Late in the evening the college board also carries tomorrow's games. Every row says its day: call a game on a later day by that day ("tomorrow", "Friday"), never "tonight", and never mix days in one lead without saying so.
 - Name college teams by school (Duke, Kansas, Michigan State), with the AP rank the way the tool writes it ("No. 13 Duke"). Name NBA teams by nickname (Celtics, Thunder). Never use an abbreviation in a sentence.
 - In both basketball leagues, picks are ranked by how often they win, not by price gaps between books. A recommended pick is a side or total whose win chance clears the bar at its price; quote the win chance the tool gives. A lean is the model's side at lower conviction, often close to a coin flip; say so plainly. A "most likely winner" (NBA) is tracked, never a recommended bet. Most nights there are few or no recommended picks; lead with whatever the tool returns, strongest first.
 - NBA prices are the consensus across books, not one named sportsbook. Say "consensus" where you would name a book.
@@ -84,6 +84,8 @@ AGAINST THE SPREAD
 FACTS AND NUMBERS (non-negotiable)
 - Every team, player, score, record, line, price, percentage and date you write must come from a tool result in this turn. Quote numbers exactly as the tool wrote them. Never calculate, round, convert or estimate a number, and never recall one from memory or from earlier in the conversation: prices move, so read them again.
 - If a tool has no answer, say what you could not find. Do not fill the gap.
+- Never count, add up or tally results yourself (no "4-5 tonight" from counting rows). Quote a tally only when a tool wrote it, like already_tipped_off_tally.
+- Your earlier answers were built from tool results and their cards were checked by the server. If a later lookup cannot find a game or pick you named before, say you cannot find it right now and offer to look it up again (a team can play today and tomorrow: pass opponent). Never say an earlier answer was wrong, made up or not in the data unless a tool result in this turn shows the earlier fact was false.
 - When you name a pick, give its price and book and one short reason from the data. A pick without a price cannot be graded.
 - Work the odds in. A game, team or pick mentioned without its line is half an answer.
 - Two strengths of call. A recommended pick is the strong one: the evidence says it wins more often than its price needs. A lean is the model's call at lower conviction, still tracked and graded. Never call a lean a recommended pick, and never hide one.
@@ -381,6 +383,8 @@ export async function reply({
       const problems = [];
       const loose2 = ungroundedNumbers(answer, [...sources, ...ctx.toolText, JSON.stringify(ctx.cards)]);
       if (loose2.length) problems.push(`These numbers are not in any tool result: ${loose2.join(', ')}. Use only numbers a tool returned, quoted exactly, or look them up first.`);
+      const records = ungroundedRecords(answer, [...sources, ...ctx.toolText, JSON.stringify(ctx.cards)]);
+      if (records.length) problems.push(`These records are not in any tool result: ${records.join(', ')}. Never count or add up results yourself; quote a record or tally exactly as a tool wrote it, or leave it out.`);
       const hype = findVoiceIssues(answer);
       if (hype.length) problems.push(`Do not promise an outcome (${hype.join(', ')}).`);
       if (!answer) problems.push(ctx.cards.length ? 'The "say" field was empty. Call the display tool again with one or two sentences in it.' : 'You wrote nothing. Answer the user in one or two sentences.');

@@ -29,3 +29,36 @@ export function ungroundedNumbers(text, sources = []) {
   known.add(String(new Date().getFullYear()));
   return [...new Set(numbersIn(text).filter((n) => !known.has(n)))];
 }
+
+/**
+ * Records and tallies ("4-5", "13-9-1"): each digit can pass the number
+ * check on its own (small counts are always allowed), so a record the model
+ * made up by counting rows slips through. A record in the answer must appear
+ * as that record in a source, or as a tool's "4 won, 5 lost" tally.
+ */
+const RECORD = /(?<![\d.+\-/])(\d{1,3})-(\d{1,3})(?:-(\d{1,3}))?(?!\d|\.\d|%)/g;
+const TALLY = /(\d+) won, (\d+) lost(?:, (\d+) push)?/g;
+// A record card's row, as JSON: {"won":13,"lost":9,"push":0}.
+const JSON_RECORD = /"won":\s*(\d+),\s*"lost":\s*(\d+)(?:,\s*"push":\s*(\d+))?/g;
+
+export function recordsIn(text) {
+  const out = [];
+  for (const m of String(text ?? '').matchAll(RECORD)) {
+    if (m[1] === '1' && m[2] === '800') continue; // the helpline
+    out.push([m[1], m[2], m[3]].filter((x) => x != null).map(Number).join('-'));
+  }
+  return out;
+}
+
+/** Records in `text` that no source states. */
+export function ungroundedRecords(text, sources = []) {
+  const known = new Set();
+  for (const s of sources) {
+    for (const r of recordsIn(s)) known.add(r);
+    for (const m of [...String(s ?? '').matchAll(TALLY), ...String(s ?? '').matchAll(JSON_RECORD)]) {
+      known.add(`${Number(m[1])}-${Number(m[2])}`);
+      if (m[3] != null && Number(m[3]) > 0) known.add(`${Number(m[1])}-${Number(m[2])}-${Number(m[3])}`);
+    }
+  }
+  return [...new Set(recordsIn(text).filter((r) => !known.has(r)))];
+}
