@@ -20,6 +20,7 @@ import {
   orderWorkspacesForDisplay,
 } from './config';
 import { getVisibleWorkspaces, canAccessWorkspace } from './access';
+import { buildSwitchPath } from './switchPath';
 
 const WorkspaceContext = createContext(null);
 
@@ -105,11 +106,7 @@ export function WorkspaceProvider({ children }) {
       const target = getWorkspace(targetId);
       const localPath = stripWorkspacePrefix(location.pathname, activeId);
 
-      const newPath = target.routeBase
-        ? `${target.routeBase}${localPath === '/' ? '' : localPath}`
-        : localPath;
-
-      navigate(newPath || '/');
+      navigate(buildSwitchPath(localPath, target));
     },
     [activeId, user, location.pathname, navigate],
   );
