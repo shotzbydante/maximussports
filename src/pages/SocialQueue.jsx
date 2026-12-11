@@ -612,7 +612,7 @@ export default function SocialQueue() {
           <section className={styles.panel}>
             <h2>Make tonight&apos;s tease</h2>
             <p className={styles.dim}>
-              Takes the highest-rated <b>recommended</b> pick on today&apos;s board that has not started (Top Play first) and announces that it is locked. It names the game and the market, and shows the win chance and fair price behind it. It never shows the side, the number or the book: those send people to the board. A lean is never teased, so some days there is nothing to make.
+              Takes the highest-rated <b>recommended</b> pick on today&apos;s board that has not started (Top Play first) and announces that it is locked. It spells out our call (side and number) and our conviction, with our call on the game&apos;s other market beside it (a lean is labelled a lean), the win chance and the fair price. The best price and the book stay on the board. Only a Top Play or a recommended pick can headline a tease, so some days there is nothing to make.
             </p>
             <div className={styles.makeGrid}>
               <div className={styles.makeFields}>{sportSelect}<span /></div>
@@ -620,7 +620,7 @@ export default function SocialQueue() {
             </div>
             <div className={styles.actions}>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'tease', sport: makeOther.sport, slateDate: today(), ...makeLook }, 'Finding the top play and drawing the slides…')}>Make draft</button>
-              <span className={styles.dim}>Instagram: 3 slides (the game, why it made the cut, where to find it). X: the same 3 slides and a tagged link to the board.</span>
+              <span className={styles.dim}>Instagram: 4 slides (the call, our read on spread and total, why it made the cut, where to find it). X: the same 4 slides and a tagged link to the board.</span>
             </div>
           </section>
           <section className={styles.panel}>

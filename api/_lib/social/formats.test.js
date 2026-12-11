@@ -44,12 +44,25 @@ describe('tease deck and texts', () => {
   it('skips when there is no recommended pick', () => {
     expect(buildTeaseDeck({ sport: 'nba', slateDate: '2026-12-10', pick: null }).skip).toBe('no_recommended_pick');
   });
-  it('keeps the side and the number off Instagram and X', () => {
+  it('spells out our call and its conviction on Instagram and X', () => {
     for (const text of [buildTeaseCaption(deck), buildTeaseXText(deck)]) {
-      expect(text).not.toMatch(/218\.5/);
-      expect(text).not.toMatch(/\bover\b/i);
+      expect(text).toContain('Over 218.5');
+      expect(text).toContain('Top Play');
       expect(findVoiceIssues(text)).toEqual([]);
     }
+  });
+  it('gives our call on both markets, a lean labelled as a lean', () => {
+    const lean = pick({ id: 'p9', tier: 'tier3', market_type: 'runline', selection_side: 'away', line_value: 1.5, model_prob: 0.535, implied_prob: 0.524 });
+    const d = buildTeaseDeck({ sport: 'nba', slateDate: '2026-12-10', pick: pick(), gamePicks: [pick(), lean], now: NOW });
+    expect(d.call).toBe('Over 218.5');
+    expect(d.calls.map((c) => [c.marketName, c.call, c.label])).toEqual([['Spread', 'Wizards +1.5', 'Lean'], ['Over/under', 'Over 218.5', 'Top Play']]);
+    expect(d.calls[1].teased).toBe(true);
+    expect(buildTeaseCaption(d)).toContain('Spread: Wizards +1.5 · Lean');
+    expect(buildTeaseXText(d)).toContain('Spread: Wizards +1.5 · Lean');
+  });
+  it('says "no call" for a market we pass on', () => {
+    expect(deck.calls[0]).toMatchObject({ marketName: 'Spread', call: null });
+    expect(buildTeaseCaption(deck)).toContain('Spread: no call');
   });
   it('fits X, carries a tagged link and the help line', () => {
     const x = buildTeaseXText(deck);
@@ -166,6 +179,7 @@ describe('scorecard', () => {
 
 describe('shared style helpers', () => {
   it('sends at most four slides to X, cover first', () => {
+    expect(pickXSlides(['cover', 'calls', 'why', 'cta'])).toEqual(['cover', 'calls', 'why', 'cta']);
     const got = pickXSlides(['cover', 'list1', 'list2', 'spotlight1', 'spotlight2', 'teams', 'cta']);
     expect(got.length).toBe(4);
     expect(got[0]).toBe('cover');

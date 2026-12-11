@@ -66,7 +66,7 @@ The queue (`/dashboard/social`) has one tab per format. Each tab has its own Mak
 | Tab | What it makes | Instagram | X | Link tag |
 |---|---|---|---|---|
 | Called It | The morning recap of winning markets (unchanged) | Full carousel | Up to 4 slides + text | `called_it_<sport>_<date>` |
-| Tonight's top play | The highest-rated recommended pick of the day: the game and the market, the win chance and the break-even. The side, number and book stay on the board. Never a lean. | 3 slides | The same 3 slides + text | `tease_<sport>_<date>` |
+| Tonight's top play | The highest-rated recommended pick of the day, spelled out with its conviction (Top Play, Recommended), plus our call on the game's other market (a lean is labelled Lean, or "No call"). Win chance, break-even and fair price. The best price and book stay on the board. | 4 slides | The same 4 slides + text | `tease_<sport>_<date>` |
 | Final tonight | The same recap, the night the games end. Graded in the engine from ESPN finals because the settle crons run hours later. Same bar: winning markets only, nothing on a losing night. | 4 to 5 slides | Up to 4 slides + text | `night_<sport>_<date>` |
 | Explainers | How the picks are priced and graded (`api/_lib/social/explainers.js`). One topic a week, in rotation. | 5 to 6 slides | A thread, slides on the first post | `explainer_<topic>` |
 | Scorecard | Visitors, emails and sign-ups per format and per campaign, from PostHog | | | |

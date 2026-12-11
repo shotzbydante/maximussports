@@ -20,8 +20,48 @@ const lock = (size, color) => `<svg width="${size}" height="${size}" viewBox="0 
 
 // ── Tease ──────────────────────────────────────────────────────────────────
 
+/** Font size that keeps a call like "William & Mary +1.5" on one line in its card. */
+const fitCall = (text, max, width = 560) => Math.max(36, Math.min(max, Math.floor(width / (String(text).length * 0.56))));
+
+/** Conviction as three bars and its label: Top Play fills all three, Lean one. */
+function meter(c, scale = 1) {
+  const bar = (on, i) => `<span style="display:inline-block;width:${Math.round(18 * scale)}px;height:${Math.round((22 + i * 12) * scale)}px;border-radius:5px;background:${on ? 'linear-gradient(180deg, #ffc24a, #ff781f 55%, #ef3321)' : '#e2e8f0'}"></span>`;
+  return `<div style="text-align:right;flex-shrink:0">
+    <div class="row" style="gap:${Math.round(6 * scale)}px;justify-content:flex-end;align-items:flex-end">${[0, 1, 2].map((i) => bar(i < c.bars, i)).join('')}</div>
+    <div class="m" style="font-size:${Math.round(28 * scale)}px;margin-top:8px;color:#0b1b33">${esc(c.label)}</div>
+    <div style="font-size:${Math.round(19 * scale)}px;color:#6b7b93;margin-top:2px">${esc(c.word)}</div></div>`;
+}
+
+function teaseCalls(deck, a, cfg) {
+  const card = (c) => c.call ? `
+    <div class="card" style="padding:32px 38px;${c.teased ? `border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e` : ''}">
+      <div class="row" style="justify-content:space-between"><div class="lab">${esc(c.marketName)}</div>${c.teased ? '<div class="lab hc">The locked play</div>' : ''}</div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:24px;margin-top:12px">
+        <div style="min-width:0">
+          <div class="m ${c.teased ? 'hc' : ''}" style="font-size:${fitCall(c.call, 72, 600)}px;line-height:1.02;letter-spacing:-.02em;white-space:nowrap;${c.teased ? '' : 'color:#0b1b33'}">${esc(c.call)}</div>
+          ${c.winChance ? `<div style="font-size:26px;color:#6b7b93;margin-top:12px">Win chance ${(c.winChance * 100).toFixed(1)}%${c.edgePts != null ? ` · edge ${c.edgePts > 0 ? '+' : ''}${c.edgePts.toFixed(1)} pts` : ''}</div>` : ''}
+        </div>
+        ${meter(c, 1.15)}
+      </div>
+    </div>` : `
+    <div class="card" style="padding:32px 38px;opacity:.85">
+      <div class="lab">${esc(c.marketName)}</div>
+      <div class="m" style="font-size:52px;line-height:1.05;margin-top:12px;color:#94a3b8">No call</div>
+      <div style="font-size:26px;color:#6b7b93;margin-top:10px">The price does not clear our bar, so we pass.</div>
+    </div>`;
+  return page(a, cfg.field, `${header('Our read', ['Locked', 'in.'])}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Our call on<br><span class="gt">both markets.</span></div>
+  <div class="row" style="gap:16px;margin-top:26px">
+    ${badge(deck.away, 68, a.logos)}<span class="m" style="font-size:22px;color:var(--soft)">@</span>${badge(deck.home, 68, a.logos)}
+    <div style="min-width:0;margin-left:8px"><div class="m" style="font-size:32px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
+    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)}</div></div>
+  </div>
+  <div style="margin-top:30px;display:grid;gap:20px">${deck.calls.map(card).join('')}</div>
+  <div style="position:absolute;left:68px;right:68px;top:1160px;font-size:24px;color:var(--muted);line-height:1.45">Conviction: Top Play is our highest, then Recommended, then Lean. A lean is a small edge, not a strong call.</div>
+  ${foot(a, 'Swipe for why it made the cut', true)}`);
+}
+
 function teaseCover(deck, a, cfg) {
-  const tier = deck.topPlay ? 'Top Play' : 'Recommended';
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 70% 34%, rgba(255,120,31,.22), transparent 70%)"></div>
   <div style="position:relative">
@@ -38,15 +78,16 @@ function teaseCover(deck, a, cfg) {
       <span class="hit" style="width:78px;height:78px">${lock(44, '#fff')}</span>
     </div>
     <div class="m" style="font-size:52px;line-height:1.05;letter-spacing:-.02em;margin-top:28px">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
-    <div style="font-size:26px;color:#6b7b93;margin-top:8px">${esc(deck.tipEt)} · ${esc(tier)}</div>
+    <div style="font-size:26px;color:#6b7b93;margin-top:8px">${esc(deck.tipEt)}</div>
     <div style="height:2px;background:#eef2f7;margin:28px 0"></div>
-    <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <div><div class="lab">The market</div><div class="m" style="font-size:60px;line-height:1;text-transform:capitalize;margin-top:8px">${esc(deck.marketWord)}</div></div>
-      <div style="text-align:right"><div class="lab">Side and number</div><div class="m hc" style="font-size:60px;line-height:1;margin-top:8px">On the board</div></div>
+    <div class="lab">Our call · ${esc(deck.marketWord)}</div>
+    <div class="row" style="justify-content:space-between;align-items:center;gap:24px;margin-top:10px">
+      <div class="m hc" style="font-size:${fitCall(deck.call, 66)}px;line-height:1;letter-spacing:-.02em;white-space:nowrap">${esc(deck.call)}</div>
+      ${meter(deck.conviction, 1)}
     </div>
   </div>
   <div style="position:absolute;left:68px;right:68px;top:1160px;font-size:24px;color:var(--muted);line-height:1.45">Locked at ${esc(deck.lockedPt)}, before ${esc(cfg.start)}. Graded in public after the ${esc(cfg.end)}.</div>
-  ${foot(a, 'Swipe for why it made the cut', true)}`);
+  ${foot(a, 'Swipe for our read on both markets', true)}`);
 }
 
 function teaseWhy(deck, a, cfg) {
@@ -57,11 +98,11 @@ function teaseWhy(deck, a, cfg) {
   ];
   const price = deck.fairPrice != null && deck.price != null;
   return page(a, cfg.field, `${header('Why it made the cut', ['Locked', 'in.'])}
-  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">The price beats<br><span class="gt">fair value.</span></div>
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">${esc(deck.call)}:<br><span class="gt">the price beats fair value.</span></div>
   <div class="row" style="gap:16px;margin-top:26px">
     ${badge(deck.away, 68, a.logos)}<span class="m" style="font-size:22px;color:var(--soft)">@</span>${badge(deck.home, 68, a.logos)}
     <div style="min-width:0;margin-left:8px"><div class="m" style="font-size:32px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
-    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)} · ${esc(deck.marketWord)} play</div></div>
+    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)} · ${esc(deck.conviction.label)}</div></div>
   </div>
   <div style="margin-top:26px;display:grid;gap:16px">
     ${facts.map(([n, t], i) => `<div class="card row" style="padding:30px 36px;justify-content:space-between">
@@ -83,8 +124,8 @@ function teaseCta(deck, a, cfg) {
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
   ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:90px;height:${p ? 380 : 470}px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
   <div style="position:absolute;left:68px;right:68px;top:${p ? 500 : 620}px;text-align:center">
-    <div class="kick hot">The side, the number, the book</div>
-    <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">It is on<br><span class="ht">the board.</span></div>
+    <div class="kick hot">The best price and the book</div>
+    <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">On the<br><span class="ht">board.</span></div>
     ${p ? `<div class="card" style="display:inline-block;margin-top:34px;padding:22px 38px;text-align:center">
       <div class="lab">${esc(p.label)} · ${esc(p.span)}</div>
       <div class="m hc" style="font-size:84px;line-height:1.05;letter-spacing:-.03em">${esc(p.record)}</div>
@@ -148,6 +189,7 @@ export function slidesFor(deck, rawAssets, cfg) {
     const a = assetsFor(deck, rawAssets);
     return [
       { name: 'cover', html: teaseCover(deck, a, cfg) },
+      ...(deck.calls ? [{ name: 'calls', html: teaseCalls(deck, a, cfg) }] : []),
       { name: 'why', html: teaseWhy(deck, a, cfg) },
       { name: 'cta', html: teaseCta(deck, a, cfg) },
     ];
