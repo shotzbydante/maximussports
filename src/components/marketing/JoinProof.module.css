@@ -1,0 +1,52 @@
+/* Sits inside a white email card (MAX HEAT ask, sign-up wall). Left-aligned on purpose: the wall centers its text. */
+
+.proof {
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  background: #f1f8f4; border: 1px solid #cfe9da;
+}
+.proofHead { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.badge {
+  padding: 3px 9px; border-radius: 999px; background: #16a34a; color: #fff;
+  font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.when { font-size: 0.75rem; font-weight: 700; color: #4b5d73; }
+.big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: #0b1b33; }
+.rec { font-family: var(--font-display, Manrope, sans-serif); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.units { font-size: 1rem; font-weight: 800; color: #15803d; }
+.on { font-size: 0.875rem; color: #33465f; }
+
+.hits { list-style: none; margin: 8px 0 0; padding: 0; }
+.hit { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #d7ebe0; min-width: 0; }
+.hitLogo { display: inline-flex; gap: 2px; flex: none; }
+.logo { width: 22px; height: 22px; object-fit: contain; }
+.mono {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #e2e8f0; color: #33465f; font-size: 0.5625rem; font-weight: 800;
+}
+.hitMain { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.hitMain b { font-size: 0.875rem; color: #0b1b33; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hitMain small { font-size: 0.75rem; color: #5b6b80; }
+.tick {
+  flex: none; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #15803d;
+  font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.fine { margin: 8px 0 0; font-size: 0.75rem; line-height: 1.45; color: #5b6b80; }
+.fine a { color: #15803d; font-weight: 700; }
+
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 0; text-align: left; }
+.plan { padding: 11px 12px; border-radius: 14px; min-width: 0; }
+.planFree { background: #f4f7fb; border: 1px solid #dbe3ee; }
+.planPro { background: #0b1b33; border: 1px solid #0b1b33; color: #dbe7f7; }
+.planHead { display: flex; flex-direction: column; margin: 0 0 6px; }
+.planHead b { font-size: 0.9375rem; font-weight: 800; color: #0b1b33; }
+.planPro .planHead b { color: #fff; }
+.planHead span { font-size: 0.75rem; font-weight: 700; color: #5b6b80; }
+.planPro .planHead span { color: #7dd3fc; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.list li { position: relative; padding-left: 16px; font-size: 0.78rem; line-height: 1.4; color: #33465f; }
+.planPro .list li { color: #c9d7ea; }
+.list li::before { content: '✓'; position: absolute; left: 0; top: 0; font-weight: 800; color: #16a34a; }
+.planPro .list li::before { color: #38bdf8; }
+.plansFoot { grid-column: 1 / -1; margin: 2px 0 0; font-size: 0.75rem; color: #5b6b80; text-align: center; }
+
+@media (max-width: 380px) { .plans { grid-template-columns: 1fr; } }
