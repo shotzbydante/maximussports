@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePlan } from '../../hooks/usePlan';
 import { useUserProfile } from '../../hooks/useUserProfile';
@@ -7,6 +7,7 @@ import { useWorkspace } from '../../workspaces/WorkspaceContext';
 import { WorkspaceId } from '../../workspaces/config';
 import { isAdminUser } from '../../config/admin';
 import { track } from '../../analytics/index';
+import { startProCheckout } from '../../features/account/upgrade';
 import HeaderProfileChip from '../profile/HeaderProfileChip';
 import WorkspaceLogo from './WorkspaceLogo';
 import styles from './TopNav.module.css';
@@ -135,6 +136,23 @@ function PlanBadge({ tier, isLoading, isSyncing, signedIn = false }) {
 
 export default function TopNav() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const [proBusy, setProBusy] = useState(false);
+
+  // Go Pro goes straight to Stripe. It used to open Settings, which showed
+  // the welcome setup instead of billing to anyone who hadn't finished it.
+  const handleGoPro = async (e) => {
+    track('upgrade_entry_clicked', { placement: 'header' });
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    if (proBusy) return;
+    setProBusy(true);
+    const out = await startProCheckout({ placement: 'header', userId: user?.id });
+    if (!out.ok) {
+      setProBusy(false);
+      navigate('/settings?openBilling=1');
+    }
+  };
   const { user } = useAuth();
   const { planTier, isLoading, isSyncing } = usePlan();
   const { profile } = useUserProfile();
@@ -245,9 +263,10 @@ export default function TopNav() {
         <Link
           to="/settings?openBilling=1"
           className={styles.badgeUpgrade}
-          onClick={() => track('upgrade_entry_clicked', { placement: 'header' })}
+          onClick={handleGoPro}
+          aria-busy={proBusy || undefined}
         >
-          Go Pro
+          {proBusy ? 'Opening…' : 'Go Pro'}
         </Link>
       )}
       {isGuest
