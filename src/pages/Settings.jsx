@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import SportsbookSetting from '../components/account/SportsbookSetting';
+import WelcomeProCard from '../components/account/WelcomeProCard';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getSupabase } from '../lib/supabaseClient';
@@ -669,7 +670,7 @@ function StepPreferences({ onNext, loading, teamSlugs = [] }) {
 }
 
 /* ─── Finish screen ──────────────────────────────────────────────────────── */
-function StepDone({ profileData, onExit, returnTo }) {
+function StepDone({ profileData, onExit, returnTo, userId, teamSlugs = [] }) {
   useEffect(() => { trackStepViewed('done'); }, []);
   const a = normalizeAvatar(profileData?.robotConfig);
   const emails = profileData?.prefs || {};
@@ -704,6 +705,7 @@ function StepDone({ profileData, onExit, returnTo }) {
           Find friends to follow
         </button>
       </div>
+      <WelcomeProCard userId={userId} sport={teamSlugs[0] ? sportOfSlug(teamSlugs[0]) : null} />
     </div>
   );
 }
@@ -846,7 +848,7 @@ function OnboardingWizard({ user, onSaved, onExit, returnTo }) {
   if (step === 4) {
     return (
       <div className={styles.wizardCard} ref={wizardRef}>
-        <StepDone profileData={profileData} onExit={onExit} returnTo={returnTo} />
+        <StepDone profileData={profileData} onExit={onExit} returnTo={returnTo} userId={user?.id} teamSlugs={teamSlugs} />
       </div>
     );
   }
