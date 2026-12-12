@@ -251,6 +251,18 @@ function countPicks(board) {
        + (c.leans?.length || 0) + (c.totals?.length || 0);
 }
 
+/**
+ * Whether a board has anything to show or save. Since nba-picks-v3.0.0 most
+ * slates have no recommended picks at all (only the rest spot can reach a
+ * tier), so the headline categories are often empty while every game still
+ * carries a lean or a tracked call in fullSlatePicks. Counting only the
+ * categories made every build look empty from Dec 9 2026: nothing was cached
+ * and nothing was saved or graded.
+ */
+export function boardSize(board) {
+  return countPicks(board) || (Array.isArray(board?.fullSlatePicks) ? board.fullSlatePicks.length : 0);
+}
+
 function getCounts(board) {
   const c = board?.categories || {};
   return {
@@ -453,7 +465,7 @@ export async function buildNbaPicksBoard(opts = {}) {
     const upcomingIds = new Set(upcoming.map((g) => String(g.gameId)));
     freshBoard.startedPicks = await startedPicksFor(freshBoard, upcomingIds);
 
-    const freshCount = countPicks(freshBoard);
+    const freshCount = boardSize(freshBoard);
     console.log(
       `[nbaPicksBuilder] fresh V2 build: total=${freshCount} ` +
       `t1=${freshBoard.tiers?.tier1?.length || 0} ` +
@@ -489,7 +501,7 @@ export async function buildNbaPicksBoard(opts = {}) {
   if (!preferFresh) {
     try {
       const latest = await getJson(KV_LATEST);
-      const latestCount = countPicks(latest);
+      const latestCount = boardSize(latest);
       if (latestCount > 0 && isVersionMatch(latest)) {
         console.log(`[nbaPicksBuilder] using KV latest snapshot: total=${latestCount}`);
         // An older board still lists games that have since tipped off; the
@@ -509,7 +521,7 @@ export async function buildNbaPicksBoard(opts = {}) {
 
   try {
     const lastknown = await getJson(KV_LASTKNOWN);
-    const lastknownCount = countPicks(lastknown);
+    const lastknownCount = boardSize(lastknown);
     if (lastknownCount > 0 && isVersionMatch(lastknown)) {
       console.log(`[nbaPicksBuilder] using KV last-known-good: total=${lastknownCount}`);
       if (freshBoard?.startedPicks) lastknown.startedPicks = freshBoard.startedPicks;
