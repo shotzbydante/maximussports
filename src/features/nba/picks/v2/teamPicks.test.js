@@ -115,7 +115,7 @@ describe('pickSpreadSide with ratings', () => {
 
 describe('team-pick floor', () => {
   it('is on engine 2.7.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.0.0');
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.1.0');
   });
 
   it('adds ratings-backed spreads when no side made the list on its own', () => {

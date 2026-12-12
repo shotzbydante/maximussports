@@ -1,5 +1,6 @@
 /**
- * Engine 3.0.0: picks chosen and ranked by calibrated win chance (outcome.js).
+ * Engine 3.1.0: picks chosen and ranked by calibrated win chance (outcome.js),
+ * plus the recommended totals the conviction layer picks (34-17 live).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -36,10 +37,12 @@ const SLATE = [
   mkGame(4, { homeLine: -2.5, ml: { away: +120, home: -142 } }),
 ];
 const REST_SPOT = { homePlayedYesterday: true, awayPlayedYesterday: false };
+// The 3.0.0 behaviour alone: no live-record totals.
+const REST_ONLY = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
 
 describe('nba outcome', () => {
-  it('is engine 3.0.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.0.0');
+  it('is engine 3.1.0', () => {
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.1.0');
   });
 
   it('backs the rested road team against a home team on the second night, at its shrunk record', () => {
@@ -76,7 +79,7 @@ describe('nba outcome', () => {
 
 describe('buildNbaPicksV2 with the outcome stage', () => {
   it('recommends nothing on a slate with no tested spot, and keeps a call on every market', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY });
     expect(r.heroPicks).toHaveLength(0);
     expect(maximusPicks(r)).toHaveLength(0);
     expect(r.fullSlatePicks.filter((p) => p.market.type === 'runline')).toHaveLength(5);
@@ -89,7 +92,7 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
   });
 
   it('calls the favourite on every moneyline, never as a pick', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG });
+    const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY });
     const ml = r.fullSlatePicks.filter((p) => p.market.type === 'moneyline');
     expect(ml).toHaveLength(5);
     expect(ml.find((p) => p.gameId === 'g-0').selection.side).toBe('home');
@@ -103,7 +106,7 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
   });
 
   it('recommends the rested road team, whichever side the old engine took', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { rest: REST_SPOT } } });
+    const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY, gameContext: { 'g-3': { rest: REST_SPOT } } });
     expect(r.heroPicks).toHaveLength(1);
     const p = r.heroPicks[0];
     expect(p.gameId).toBe('g-3');
@@ -119,8 +122,34 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
     expect(r.fullSlatePicks.filter((x) => x.gameId === 'g-3' && x.market.type === 'runline')).toHaveLength(1);
   });
 
-  it('writes a lean as the engine numbers plus how often reads like it win', () => {
+  it('recommends the totals the conviction layer ranks tier 1 or 2, at their live record', () => {
     const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG });
+    const recTotals = maximusPicks(r).filter((p) => p.market.type === 'total');
+    expect(recTotals.length).toBeGreaterThan(0);
+    for (const p of recTotals) {
+      expect(['tier1', 'tier2']).toContain(p.tier);
+      expect(p.outcome.driver).toBe('live_totals');
+      expect(p.modelProb).toBeCloseTo(shrunkProbability(CALIBRATION.liveTotals[p.tier]), 3);
+      expect(p.outcome.note).toMatch(/this season, graded live/);
+    }
+    // Still exactly one total per game; the rest stay leans.
+    expect(r.fullSlatePicks.filter((p) => p.market.type === 'total')).toHaveLength(5);
+    for (const p of r.fullSlatePicks.filter((x) => x.market.type === 'total' && !recTotals.some((h) => h.id === x.id))) {
+      expect(p.tier).toBe('tracking');
+    }
+    // Spreads are still leans without the rest spot.
+    expect(maximusPicks(r).filter((p) => p.market.type === 'runline')).toHaveLength(0);
+  });
+
+  it('keeps the rest spot beside the recommended totals', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { rest: REST_SPOT } } });
+    const sides = maximusPicks(r).filter((p) => p.market.type === 'runline');
+    expect(sides).toHaveLength(1);
+    expect(sides[0].gameId).toBe('g-3');
+  });
+
+  it('writes a lean as the engine numbers plus how often reads like it win', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY });
     const total = r.fullSlatePicks.find((p) => p.market.type === 'total');
     expect(nbaPickSummary(total)).toMatch(/coin flip/);
   });
