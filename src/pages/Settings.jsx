@@ -2869,6 +2869,11 @@ function AuthenticatedSettings({ user }) {
   const authSuccessFiredRef                 = useRef(false);
   // track whether this is a brand-new user completing onboarding for the first time
   const wasNewUserRef                       = useRef(false);
+  // Came here to pay (Go Pro fallback, or back from Stripe): show billing,
+  // not the welcome setup. Setup can wait until their next visit.
+  const arrivedForBillingRef                = useRef(
+    /[?&](openBilling=1|upgrade=|billing=)/.test(window.location.search),
+  );
 
   useEffect(() => {
     if (!authSuccessFiredRef.current) {
@@ -2898,7 +2903,7 @@ function AuthenticatedSettings({ user }) {
           setProfileLoading(false);
           // Show wizard if no profile OR if profile shell exists but onboarding
           // was never completed (no username → user never finished step 2/3).
-          if (!data || !data.username) { setShowWizard(true); wasNewUserRef.current = !data?.username; }
+          if (!data || (!data.username && !arrivedForBillingRef.current)) { setShowWizard(true); wasNewUserRef.current = !data?.username; }
         }
       } catch {
         if (!cancelled) { setProfile(null); setProfileLoading(false); setShowWizard(true); wasNewUserRef.current = true; }
