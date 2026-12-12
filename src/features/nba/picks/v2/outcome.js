@@ -17,6 +17,11 @@
  *     top plays never beat the total either; since 2023 its biggest gaps
  *     went 413-492. Neither is a reason to recommend a bet, so both only
  *     rank leans at a coin flip.
+ *   - Live is a different story for totals. Our recommended NBA totals
+ *     (tiers 1 and 2 of the v2.7 conviction layer) went 34-17 graded live
+ *     this season, and the record falls tier by tier (tier 3 13-17,
+ *     tracked 4-14). v3.1.0 recommends those again and shrinks the live
+ *     record toward 50% like everything else here.
  *   - One spot has held up in every era: the road team when the home team
  *     played the night before and the road team did not. 991-869 (53.3%)
  *     against the closing spread; 537-490 to 2019 and 454-379 since.
@@ -33,6 +38,16 @@ export const CALIBRATION = Object.freeze({
   seasons: '2007-08 to 2025-26',
   /** Road team against the spread when the home team played yesterday and the road team did not. */
   restSpot: Object.freeze({ won: 991, lost: 869 }),
+  /**
+   * v3.1.0: our own recommended NBA totals, graded live this season
+   * (Nov 22 to Dec 7, 2026, one pick per game, pushes left out). The tiers
+   * come from the v2.7 conviction layer. Tier 3 totals went 13-17 and stay leans.
+   */
+  liveTotals: Object.freeze({
+    tier1: Object.freeze({ won: 15, lost: 5 }),
+    tier2: Object.freeze({ won: 19, lost: 12 }),
+    asOf: '2026-12-12',
+  }),
 });
 
 /** Win chance a recommended pick needs, by tier. The same bars as the NFL (nfl-picks-v3.0.0). */

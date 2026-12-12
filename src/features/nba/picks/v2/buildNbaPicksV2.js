@@ -20,7 +20,7 @@
  */
 
 import {
-  spreadOutcome, winnerOutcome, tierForProb, convictionFromProb, leanScore as outcomeLeanScore, recordText as outcomeRecord, CALIBRATION as NBA_OUTCOME_CAL,
+  spreadOutcome, winnerOutcome, tierForProb, shrunkProbability, convictionFromProb, leanScore as outcomeLeanScore, recordText as outcomeRecord, CALIBRATION as NBA_OUTCOME_CAL,
 } from './outcome.js';
 import { computeBetScore } from '../../../mlb/picks/v2/betScore.js';
 import { assignTiers } from '../../../mlb/picks/v2/tier.js';
@@ -57,7 +57,8 @@ const COVERAGE_MAX_PICKS = 15;
 // where users read modelConfidence (data/model quality) as hit
 // probability. No selection-logic change.
 // 3.0.0: picks are chosen and ranked by calibrated win chance (v2/outcome.js), not by price gaps or recent scoring.
-export const NBA_MODEL_VERSION = 'nba-picks-v3.0.0';
+// 3.1.0: recommended totals come back from the v2.7 conviction layer (34-17 live), beside the rest spot.
+export const NBA_MODEL_VERSION = 'nba-picks-v3.1.0';
 
 /**
  * Playoff-aware conservative tuning (2026-04-24).
@@ -489,7 +490,30 @@ function finalizeOutcome(p, { prob, tier = null, reason = null, why, whyShort, r
   };
 }
 
-function outcomeStage(candidates, gameInfo, gameContext = {}) {
+/**
+ * v3.1.0: the totals the v2.7 conviction layer would have recommended (tier 1
+ * or 2, above the hero floor, not capped for volatility). Those went 34-17
+ * live this season, so they are picks again; every other total stays a lean.
+ * @returns {Map<string, 'tier1'|'tier2'>}  pick id to tier
+ */
+function legacyRecommendedTotals(candidates, config) {
+  const out = new Map();
+  if (config?.outcome?.liveTotals === false) return out;
+  const floor = config?.hero?.scoreFloor ?? 0.50;
+  // Copies: assignTiers writes `tier` onto what it is given.
+  const assigned = assignTiers(candidates.map(p => ({ ...p })), config);
+  for (const tier of ['tier1', 'tier2']) {
+    for (const p of assigned[tier] || []) {
+      if (p.market?.type !== 'total') continue;
+      if ((p.betScore?.total ?? 0) < floor) continue;
+      if (p.totalsVolatilityRisk?.capped === true) continue;
+      out.set(p.id, tier);
+    }
+  }
+  return out;
+}
+
+function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map()) {
   const byGame = new Map();
   for (const p of candidates) {
     const k = String(p.gameId);
@@ -497,7 +521,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}) {
     byGame.get(k).push(p);
   }
   const picks = [];
-  const meta = { restSpots: 0, flippedSides: 0, model: 'outcome-v1', bars: null };
+  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, model: 'outcome-v1.1', bars: null };
   for (const [gameId, list] of byGame) {
     const info = gameInfo.get(gameId);
     const m = info?.matchup?.market || {};
@@ -536,7 +560,24 @@ function outcomeStage(candidates, gameInfo, gameContext = {}) {
 
     // Total
     const tot = list.find(p => p.market?.type === 'total');
-    if (tot) {
+    const totTier = tot ? recommendedTotals.get(tot.id) : null;
+    if (tot && totTier) {
+      const rec = NBA_OUTCOME_CAL.liveTotals[totTier];
+      const prob = shrunkProbability(rec);
+      meta.liveTotals += 1;
+      picks.push({
+        ...finalizeOutcome(tot, {
+          prob, tier: totTier, record: { ...rec }, driver: 'live_totals',
+          why: tot.rationale?.headline || `${tot.selection?.label}.`,
+          whyShort: totTier === 'tier1' ? 'Top Play total' : 'Recommended total',
+        }),
+        _keepTier: true,
+        outcome: {
+          prob, record: { ...rec }, driver: 'live_totals', why: tot.rationale?.headline || null,
+          note: `${totTier === 'tier1' ? 'Top Play' : 'Recommended'} NBA totals have gone ${outcomeRecord(rec)} this season, graded live.`,
+        },
+      });
+    } else if (tot) {
       picks.push(finalizeOutcome(tot, {
         prob: 0.5, reason: 'no_strong_signal', driver: 'recent_scoring',
         why: tot.rationale?.headline || `${tot.selection?.label}.`,
@@ -571,8 +612,11 @@ function outcomeStage(candidates, gameInfo, gameContext = {}) {
 
   // Tiers: fixed bars, capped, best win chance first.
   const tiers = { tier1: [], tier2: [], tier3: [] };
-  const ranked = picks.filter(p => p.tier).sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0));
+  const ranked = picks.filter(p => p.tier).sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0)
+    || (b.betScore?.total ?? 0) - (a.betScore?.total ?? 0));
   for (const p of ranked) {
+    // Recommended totals keep the tier (and cap) the conviction layer gave them.
+    if (p._keepTier) { delete p._keepTier; tiers[p.tier].push(p); continue; }
     if (tiers[p.tier].length < MAX_OUTCOME[p.tier]) tiers[p.tier].push(p);
     else { p.tier = null; p.isLowConviction = true; p.lowSignalReason = 'tier_full'; }
   }
@@ -1028,7 +1072,8 @@ export function buildNbaPicksV2({
 
   // v3.0.0: every call gets a calibrated win chance and is tiered on it.
   // `config.outcome.enabled === false` keeps the v2.7 conviction layer (tests only).
-  const staged = config?.outcome?.enabled === false ? null : outcomeStage(legacyClean, gameInfo, gameContext);
+  const staged = config?.outcome?.enabled === false ? null
+    : outcomeStage(legacyClean, gameInfo, gameContext, legacyRecommendedTotals(legacyClean, config));
   const clean = staged ? staged.picks : legacyClean;
   const assigned = staged ? staged.assigned : assignTiers(clean, config);
   if (staged) meta.outcome = staged.meta;
