@@ -31,6 +31,9 @@ import { trackSignupWallViewed } from '../../analytics/onboarding';
 import EmailCapture from './EmailCapture';
 import AskAbout from '../ask/AskAbout';
 import JoinProof from '../marketing/JoinProof';
+
+/** Sports whose wall shows the recent record and Free vs Pro (the ones with a track record). */
+const PROOF_SPORTS = new Set(['nfl', 'nba', 'ncaam']);
 import { wallCopy } from './wallCopy';
 
 /** How much of the gated part shows, faded, below the free part. */
@@ -135,9 +138,9 @@ export default function GatedContent({
           <h3 className={styles.ctaTitle}>{copy.title}</h3>
           <p className={styles.ctaSub}>{copy.sub}</p>
           {/* NFL ad visitors gave no emails at this wall without a reason to (Dec 2026): show the record, then the plans. */}
-          {sport === 'nfl' && <JoinProof sport="nfl" placement="gate_wall" part="proof" />}
+          {PROOF_SPORTS.has(sport) && <JoinProof sport={sport} placement="gate_wall" part="proof" />}
           <EmailCapture sport={sport} next={next} placement="gate_wall" label={copy.button} buttonClassName={styles[`btn_${sport}`] || ''} />
-          {sport === 'nfl' && <JoinProof sport="nfl" placement="gate_wall" part="plans" />}
+          {PROOF_SPORTS.has(sport) && <JoinProof sport={sport} placement="gate_wall" part="plans" />}
           {copy.ask && <AskAbout question={copy.ask} label={copy.askLabel} source="signup_wall" className={styles.askAlt} sport={sport} />}
         </div>
       </div>}
