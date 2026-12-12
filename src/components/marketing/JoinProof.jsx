@@ -1,6 +1,7 @@
 /**
  * JoinProof: the reasons to give an email, inside a guest's email ask on an
- * ad landing page (/max-heat, and the sign-up wall on /nfl/insights).
+ * ad landing page (/max-heat, and the sign-up wall on the NFL, NBA and
+ * college picks pages).
  *
  * In December 2026 the MAX HEAT week 14 ad and the TNF receipts reel sent
  * 112 people in a day, 30 of them saw an email ask, and none gave an email.
@@ -31,7 +32,17 @@ const FREE = {
   nfl: ['Every game’s call, with the reasons', 'Picks by email Thursday and Sunday', '10 Ask Maximus questions a day'],
   default: ['Every game’s call, with the reasons', 'The full card for 3 teams you follow', '10 Ask Maximus questions a day'],
 };
-const PRO = ['Each pick emailed the minute it locks', 'Every pick priced at your sportsbook', 'Follow every team you want'];
+/**
+ * What Pro adds, by sport. Only what Pro does today for that fan: pick
+ * emails at the lock are NFL only, and the your-sportsbook price is on NFL
+ * and college recommended picks, so the basketball lists say so.
+ */
+const PRO = {
+  nfl: ['Each pick emailed the minute it locks', 'Every pick priced at your sportsbook', 'Follow every team you want'],
+  nba: ['Follow every team, not just 3', 'College picks priced at your sportsbook', 'NFL picks emailed the minute they lock'],
+  ncaam: ['Recommended picks priced at your sportsbook', 'Follow every team, not just 3', 'NFL picks emailed the minute they lock'],
+};
+const START = { nba: 'tip-off', ncaam: 'tip-off' };
 
 function useSeen(ref, enabled, fire) {
   useEffect(() => {
@@ -93,7 +104,7 @@ function Proof({ sport, placement }) {
         </ul>
       )}
       <p className={s.fine}>
-        Locked before kickoff at a real price. Losses stay on{' '}
+        Locked before {START[sport] || 'kickoff'} at a real price. Losses stay on{' '}
         <Link to={RECORD_HREF[sport] || '/record'} onClick={() => track('join_proof_clicked', { placement, sport, cta: 'record' })}>the full record</Link>.
       </p>
     </div>
@@ -112,7 +123,7 @@ function Plans({ sport, placement }) {
       </div>
       <div className={`${s.plan} ${s.planPro}`}>
         <p className={s.planHead}><b>Pro</b><span>{PRO_PRICE_TEXT}</span></p>
-        <ul className={s.list}>{PRO.map((t) => <li key={t}>{t}</li>)}</ul>
+        <ul className={s.list}>{(PRO[sport] || PRO.nfl).map((t) => <li key={t}>{t}</li>)}</ul>
       </div>
       <p className={s.plansFoot}>Start free. Upgrade any time, cancel any time.</p>
     </div>
