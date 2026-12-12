@@ -30,6 +30,7 @@ import styles from './GatedContent.module.css';
 import { trackSignupWallViewed } from '../../analytics/onboarding';
 import EmailCapture from './EmailCapture';
 import AskAbout from '../ask/AskAbout';
+import JoinProof from '../marketing/JoinProof';
 import { wallCopy } from './wallCopy';
 
 /** How much of the gated part shows, faded, below the free part. */
@@ -133,7 +134,10 @@ export default function GatedContent({
           <span className={styles.freeTag}>Free</span>
           <h3 className={styles.ctaTitle}>{copy.title}</h3>
           <p className={styles.ctaSub}>{copy.sub}</p>
+          {/* NFL ad visitors gave no emails at this wall without a reason to (Dec 2026): show the record, then the plans. */}
+          {sport === 'nfl' && <JoinProof sport="nfl" placement="gate_wall" part="proof" />}
           <EmailCapture sport={sport} next={next} placement="gate_wall" label={copy.button} buttonClassName={styles[`btn_${sport}`] || ''} />
+          {sport === 'nfl' && <JoinProof sport="nfl" placement="gate_wall" part="plans" />}
           {copy.ask && <AskAbout question={copy.ask} label={copy.askLabel} source="signup_wall" className={styles.askAlt} sport={sport} />}
         </div>
       </div>}

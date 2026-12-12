@@ -22,6 +22,7 @@ import { Matchup } from '../components/nfl/home/NflTeamTag';
 import { kickoffShort } from '../components/nfl/home/format';
 import { grantGuestPass, readGuestPass } from '../features/account/guestPass';
 import PlatformTour from '../components/marketing/PlatformTour';
+import JoinProof from '../components/marketing/JoinProof';
 import s from './MaxHeat.module.css';
 
 const CARD_URL = '/api/max-heat/card';
@@ -279,6 +280,8 @@ function EmailCard({ locked = [], total = 0 }) {
           ? 'Enter your email and every call opens now: spread, total and moneyline, with the reasons. The picks also reach your inbox Thursday and Sunday.'
           : 'The NFL picks by email every Thursday and Sunday, with the price, the sportsbook and the reason.'}
       </p>
+      {/* Why this is worth an email: the recent record and hits, then what free and Pro open. */}
+      <JoinProof sport="nfl" placement="max_heat" part="proof" />
       {locked.length > 0 && (
         <ul className={s.lockedList}>
           {locked.slice(0, LOCKED_MAX).map((g) => (
@@ -305,6 +308,7 @@ function EmailCard({ locked = [], total = 0 }) {
         <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : (locked.length > 0 ? label : 'Send me the picks')}</button>
         {error && <p className={s.error} id="max-heat-email-error" role="alert">{error}</p>}
       </form>
+      <JoinProof sport="nfl" placement="max_heat" part="plans" />
       <p className={s.emailFoot}>The page opens right away; confirm from your inbox later. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
     </section>
   );
