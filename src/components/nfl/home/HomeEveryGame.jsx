@@ -21,6 +21,8 @@ import {
   rankMarket, rankMoneylineValue, score,
 } from './pickHelpers';
 import { trackFilterChange } from '../../../analytics/sportEvents';
+import { NflEvidenceFold } from './NflEvidence';
+import ev from '../../picks/pickEvidence.module.css';
 import h from './home.module.css';
 
 const TABS = [
@@ -78,7 +80,10 @@ function Row({ pick, rank, showMarket }) {
         <span>{[kickoffShort(m.startTime), priceText].filter(Boolean).join(', ')}</span>
       </div>
 
-      {why && <p className={h.evWhy}><TeamText text={why} abbrev size={14} /></p>}
+      <div className={h.evWhy}>
+        {why && <p className={ev.rowWhy}><TeamText text={why} abbrev size={14} /></p>}
+        <NflEvidenceFold pick={pick} withStats label="All the numbers behind it" className={ev.rowMore} />
+      </div>
 
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>

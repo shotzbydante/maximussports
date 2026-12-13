@@ -15,6 +15,7 @@ import NflLogo from '../NflLogo';
 import { fmtLine, fmtOdds, kickoffShort, stampShort } from './format';
 import { ticketSummary } from './pickSummary';
 import { draftLabel } from './pickHelpers';
+import { NflKeyNumbers } from './NflEvidence';
 import h from './home.module.css';
 import { trackPickOpen } from '../../../analytics/sportEvents';
 import { track } from '../../../analytics/index';
@@ -231,6 +232,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
         </div>
       </div>
 
+      <NflKeyNumbers pick={pick} />
       {summary && <p className={h.logic}>{summary}</p>}
       <ProEdge pick={pick} mode={proNudge} userId={userId} rank={rank} />
       {/* One Pro line per card: the locked-price note wins when it shows. */}

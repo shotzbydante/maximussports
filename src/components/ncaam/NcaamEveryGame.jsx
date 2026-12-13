@@ -21,6 +21,8 @@ import {
   rankMarket, score, whyOf,
 } from '../../features/ncaam/picks/pickHelpers';
 import { trackFilterChange } from '../../analytics/sportEvents';
+import { NcaamEvidenceFold } from './NcaamEvidence';
+import ev from '../picks/pickEvidence.module.css';
 import h from '../nfl/home/home.module.css';
 
 const TABS = [
@@ -69,7 +71,10 @@ function Row({ pick, rank, showMarket }) {
         <Matchup away={m.awayTeam} home={m.homeTeam} size={16} neutral={m.neutralSite} />
         <span>{[tipShort(m.startTime), priceText].filter(Boolean).join(', ')}</span>
       </div>
-      {why && <p className={h.evWhy}><TeamText text={why} teams={teamsOf(pick)} /></p>}
+      <div className={h.evWhy}>
+        {why && <p className={ev.rowWhy}><TeamText text={why} teams={teamsOf(pick)} /></p>}
+        <NcaamEvidenceFold pick={pick} withStats label="The numbers behind it" className={ev.rowMore} />
+      </div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );

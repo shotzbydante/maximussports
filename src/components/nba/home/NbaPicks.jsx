@@ -24,9 +24,14 @@ import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET, leanPicks, nbaPickSummary, pickedTeam, recordText, score, splitByStart, topPicksWithTeams } from './nbaPickHelpers';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 import h from '../../nfl/home/home.module.css';
+import ev from '../../picks/pickEvidence.module.css';
+import { NbaTileNumbers } from './NbaEvidence';
 
 const HOME_MAX = 5;
 const LEAN_MAX = 6;
+
+/** Boards cached before the long-form reasoning shipped fall back to the numbers list. */
+const hasReasoning = (p) => (p?.rationale?.bullets?.length || 0) > 2;
 
 /** The engine's own numbers behind a pick, opened on demand on the picks page. */
 function Numbers({ pick }) {
@@ -75,7 +80,8 @@ function LeanTile({ pick, to }) {
           <span>{tipShort(m.startTime)}</span>
         </div>
       </div>
-      {why && <p className={h.pickWhy}>{why}</p>}
+      <NbaTileNumbers pick={pick} />
+      {why && <p className={h.pickWhy}><TeamText text={why} size={14} /></p>}
     </Link>
   );
 }
@@ -114,7 +120,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
   }, [board, total, full, toPlay.length, leans.length]);
 
   const cards = shown.length > 0 && (
-    <div className={`${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
+    <div className={full ? ev.tickets : `${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
       {shown.map((p, i) => (
         <NbaPickCard
           key={p.id}
@@ -123,8 +129,10 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
           rank={i + 1}
           to={full ? undefined : insights}
           asOf={board?.generatedAt}
+          reasoning={full}
+          reasoningOpen={full && i === 0}
         >
-          {full && <Numbers pick={p} />}
+          {full && !hasReasoning(p) && <Numbers pick={p} />}
         </NbaPickCard>
       ))}
     </div>
@@ -139,12 +147,32 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
     </div>
   );
 
+  // The picks page is never bare on a night with games: with no pick to
+  // play, it leads with the board's strongest spread or total lean, marked
+  // as a lean, with its full reasoning.
+  const closest = full && toPlay.length === 0 && inPlay.length === 0
+    ? (leans.find((p) => p.market?.type !== 'moneyline') || leans[0] || null)
+    : null;
+  const closestCall = closest && (
+    <>
+      <p className={h.sectionNote}>
+        <b className={h.noteLead}>No pick clears the bar yet.</b>{' '}
+        This is the closest call on tonight’s board: a lean, tracked and graded, not a pick.
+      </p>
+      <div className={ev.tickets} role="list">
+        <NbaPickCard pick={closest} game={gameById.get(String(closest.gameId)) || null} asOf={board?.generatedAt} lean reasoning reasoningOpen>
+          {!hasReasoning(closest) && <Numbers pick={closest} />}
+        </NbaPickCard>
+      </div>
+    </>
+  );
+
   if (full) {
     return (
       <>
         <section className={h.section} aria-label="Maximus's picks">
           <SectionHead title={title} countBelow count={toPlay.length > 0 ? `${toPlay.length} ${toPlay.length === 1 ? 'pick' : 'picks'}, ranked by conviction` : null} />
-          {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || (inPlay.length > 0 ? null : nothingYet))}
+          {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || closestCall || (inPlay.length > 0 ? null : nothingYet))}
           <NbaInPlay rows={inPlay} />
         </section>
         {total > 0 && <NbaEveryGame picks={[...toPlay, ...leans]} />}

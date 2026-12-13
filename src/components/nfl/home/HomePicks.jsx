@@ -35,6 +35,8 @@ import EmailCapture from '../../common/EmailCapture';
 import AskChips from '../../ask/AskChips';
 import { getNflTeamBySlug } from '../../../sports/nfl/teams';
 import { pickQuestions, boardQuestions } from '../../ask/askPrompts';
+import { NflEvidenceFold, NflTileNumbers } from './NflEvidence';
+import ev from '../../picks/pickEvidence.module.css';
 import h from './home.module.css';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 
@@ -57,16 +59,8 @@ function recordText(r) {
   return r.push > 0 ? `${r.won}-${r.lost}-${r.push}` : `${r.won}-${r.lost}`;
 }
 
-function Reasons({ pick }) {
-  const bullets = pick.rationale?.bullets || [];
-  if (bullets.length === 0) return null;
-  return (
-    <details className={`${h.why} ${h.whyInCard}`}>
-      <summary>All the numbers behind it</summary>
-      {(pick.why || pick.rationale?.why) && <p>{pick.why || pick.rationale.why}</p>}
-      <ul>{bullets.map((b) => <li key={b}>{b}</li>)}</ul>
-    </details>
-  );
+function Reasons({ pick, open = false }) {
+  return <NflEvidenceFold pick={pick} open={open} label="All the numbers behind it" className={ev.foldInCard} />;
 }
 
 /** A lean, shown on the home page only when nothing is recommended. `compact` drops the probability bars. */
@@ -96,6 +90,7 @@ function LeanTile({ pick, to, onClick, compact = false }) {
         </div>
       </div>
       {!compact && <ModelMarketBars model={pick.modelProb} market={pick.impliedProb} />}
+      <NflTileNumbers pick={pick} />
       {whyShortOf(pick) && <p className={h.pickWhy}>{sentence(whyShortOf(pick))}</p>}
     </Link>
   );
@@ -166,7 +161,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   }, [board, total, full, recommended.length, leans.length]);
 
   const cards = shown.length > 0 && (
-    <div className={`${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
+    <div className={full ? ev.tickets : `${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
       {shown.map((p, i) => (
         <HomePickCard
           key={p.id}
@@ -178,7 +173,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           proNudge={proNudge}
           userId={user?.id || null}
         >
-          {full && <Reasons pick={p} />}
+          {full && <Reasons pick={p} open={i === 0} />}
           {full && (
             <AskChips
               items={pickQuestions({ label: p.selection?.label, away: getNflTeamBySlug(p.matchup?.awayTeam?.slug), home: getNflTeamBySlug(p.matchup?.homeTeam?.slug) })}

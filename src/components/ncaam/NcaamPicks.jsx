@@ -23,30 +23,18 @@ import { GateStart } from '../common/GatedContent';
 import { useAuth } from '../../context/AuthContext';
 import useGuestPass from '../../hooks/useGuestPass';
 import { SectionHead } from '../nfl/home/HomeParts';
-import { fmtLine } from './ncaamFormat';
 import { freeCalls, isRecommended, leadCalls, leanPicks, recommendedPicks, recordText, splitByStart } from '../../features/ncaam/picks/pickHelpers';
 import { trackPicksBoardView } from '../../analytics/sportEvents';
+import { NcaamEvidenceFold } from './NcaamEvidence';
+import ev from '../picks/pickEvidence.module.css';
 import h from '../nfl/home/home.module.css';
 
 const HOME_MAX = 5;
 const INSIGHTS = '/ncaam/insights';
 
 /** The engine's own numbers behind a call, opened on demand on the picks page. */
-function Numbers({ pick, detail }) {
-  const rows = [...(pick.rationale?.bullets || [])];
-  const m = detail?.market;
-  if (m?.books) rows.push(`Market consensus across ${m.books} books: ${detail.homeTeam.name} ${fmtLine(m.spreadHome)}, total ${m.total ?? 'not posted'}.`);
-  const r = detail?.ratings;
-  if (r?.away && r?.home) {
-    rows.push(`Maximus ratings: ${detail.awayTeam.name} ${r.away.rating > 0 ? '+' : ''}${r.away.rating} (No. ${r.away.rank} of ${r.teams}), ${detail.homeTeam.name} ${r.home.rating > 0 ? '+' : ''}${r.home.rating} (No. ${r.home.rank}). Points better than an average team, from this season’s scores.`);
-  }
-  if (rows.length === 0) return null;
-  return (
-    <details className={`${h.why} ${h.whyInCard}`}>
-      <summary>The numbers behind it</summary>
-      <ul>{rows.map((x) => <li key={x}>{x}</li>)}</ul>
-    </details>
-  );
+function Numbers({ pick, detail, open = false }) {
+  return <NcaamEvidenceFold pick={pick} detail={detail} open={open} label="The numbers behind it" className={ev.foldInCard} />;
 }
 
 export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
@@ -97,7 +85,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   }, [board, total, full, recommended.length, leans.length]);
 
   const cards = lead.length > 0 && (
-    <div className={`${h.picks} ${lead.length === 1 ? h.picksOne : lead.length === 2 || lead.length === 4 ? h.picksTwo : ''}`} role="list">
+    <div className={full ? ev.tickets : `${h.picks} ${lead.length === 1 ? h.picksOne : lead.length === 2 || lead.length === 4 ? h.picksTwo : ''}`} role="list">
       {lead.map((p, i) => (
         <NcaamPickCard
           key={p.id}
@@ -110,7 +98,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           asOf={board?.oddsAsOf || board?.generatedAt}
           surface={full ? 'ncaam_picks' : 'ncaam_home'}
         >
-          {full && !guest && <Numbers pick={p} detail={detailById.get(String(p.gameId))} />}
+          {full && !guest && <Numbers pick={p} detail={detailById.get(String(p.gameId))} open={i === 0} />}
           {full && (
             <AskChips
               sport="ncaam"

@@ -1,0 +1,143 @@
+/*
+ * The evidence behind an NBA pick: key numbers, small charts and the full
+ * sentences. Colours and type come from the home page tokens (.page).
+ */
+
+/* ── Key numbers ────────────────────────────────────────────────────── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 8px 0;
+}
+.statsFlush { margin: 10px 0 0; }
+.stats[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 9px 10px 8px;
+  border-radius: 12px;
+  background: var(--wash);
+}
+.stat b {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stat span { font-size: 0.75rem; font-weight: 600; color: var(--ink-2); line-height: 1.3; }
+.stat small { font-size: 0.6875rem; color: var(--ink-3); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.stat.up b { color: var(--up); }
+.stat.quiet b { color: var(--ink-2); }
+
+/* ── The fold ───────────────────────────────────────────────────────── */
+.fold { font-size: 0.875rem; color: var(--ink-2); }
+.fold > summary { cursor: pointer; font-weight: 600; color: var(--color-primary, #1668e3); list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ' +'; font-weight: 700; }
+.fold[open] > summary::after { content: ' −'; }
+.fold > summary:focus-visible { outline: 2px solid var(--color-primary, #1668e3); outline-offset: 2px; border-radius: 4px; }
+.foldInCard { padding: 6px 16px 0; }
+
+/* ── Groups ─────────────────────────────────────────────────────────── */
+.evidence { display: grid; gap: 0; margin-top: 10px; border-top: 1px solid var(--hair-soft); }
+.group { display: grid; gap: 9px; padding: 12px 0; }
+.group + .group { border-top: 1px solid var(--hair-soft); }
+.groupTitle {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.lines { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.line {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.line img { vertical-align: -0.2em; }
+.line svg { margin-top: 2px; color: var(--market, #b6c0d2); }
+.line.warn svg { color: var(--warn); }
+
+/* ── Projection against the total ───────────────────────────────────── */
+.scale { display: grid; gap: 4px; padding: 4px 0 0; }
+.scaleTrack { position: relative; height: 8px; border-radius: 999px; background: var(--wash); }
+.scaleGap { position: absolute; top: 0; bottom: 0; background: var(--up-soft); box-shadow: inset 0 0 0 1px rgba(15, 122, 79, 0.25); }
+.scalePin {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid var(--surface);
+  transform: translate(-50%, -50%);
+}
+.pinMarket { background: var(--ink-3); }
+.pinFair { background: var(--up); }
+.scaleLabels { position: relative; height: 34px; font-size: 0.75rem; color: var(--ink-3); }
+.scaleLabels span { position: absolute; top: 4px; display: flex; flex-direction: column; line-height: 1.25; white-space: nowrap; }
+.scaleLabels b { font-family: var(--font-display); font-size: 0.9375rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lblLeft { transform: translateX(-100%); align-items: flex-end; padding-right: 0; margin-left: 7px; }
+.lblRight { align-items: flex-start; margin-left: -7px; }
+.lblFair b { color: var(--up); }
+.scaleGapText { margin: 0; font-size: 0.8125rem; color: var(--ink-2); }
+.scaleGapText b { color: var(--up); font-weight: 700; }
+
+/* ── Recent games ───────────────────────────────────────────────────── */
+.form { width: 100%; border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.form thead th { padding: 0 0 5px; font-size: 0.6875rem; font-weight: 600; color: var(--ink-3); text-align: right; white-space: nowrap; }
+.form thead th:first-child { text-align: left; }
+.form tbody th { padding: 7px 0; font-weight: 700; text-align: left; color: var(--ink); }
+.formTeam { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.form tbody th small { font-size: 0.6875rem; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+.form tbody td { width: 68px; padding: 7px 0; text-align: right; font-weight: 600; color: var(--ink-2); }
+.form tbody tr + tr { border-top: 1px solid var(--hair-soft); }
+.form td.cellUp { color: var(--up); font-weight: 800; }
+.form td.cellOff { color: var(--ink); font-weight: 800; }
+.formLine th, .formLine td { color: var(--ink-3) !important; font-weight: 600 !important; }
+
+/* ── Track record ───────────────────────────────────────────────────── */
+.record { display: grid; gap: 10px; }
+.recordBar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: var(--wash); font-size: 0.75rem; }
+.recordBar span { display: flex; align-items: center; gap: 4px; padding: 0 9px; white-space: nowrap; }
+.recordBar b { font-family: var(--font-display); font-size: 0.875rem; font-weight: 800; }
+.recordWon { background: var(--up); color: #fff; min-width: 64px; }
+.recordLost { flex: 1; justify-content: flex-end; color: var(--ink-2); }
+.chance { display: grid; gap: 5px; }
+.chanceTrack { position: relative; height: 6px; border-radius: 999px; background: var(--wash); overflow: hidden; }
+.chanceFill { position: absolute; inset: 0 auto 0 0; background: var(--up); border-radius: 999px; }
+.chanceFlip { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.55; }
+.chanceLabels { display: flex; justify-content: space-between; gap: 8px; font-size: 0.6875rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chanceLabels b { color: var(--up); font-size: 0.8125rem; font-weight: 800; }
+
+/* ── Tickets on the picks page: stacked, two across on a wide screen ── */
+.tickets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+
+/* ── Inside a home tile: two or three numbers on one quiet line ─────── */
+.tileStats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 0.75rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tileStats b { font-family: var(--font-display); font-size: 0.875rem; font-weight: 800; color: var(--ink); margin-right: 4px; }
+.tileStats .up b { color: var(--up); }
+
+/* ── Inside an "Every game" row ─────────────────────────────────────── */
+.rowWhy { margin: 0; }
+.rowMore { margin-top: 6px; }
+
+@media (min-width: 900px) {
+  .tickets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) {
+  .stat b { font-size: 1.3125rem; }
+}
