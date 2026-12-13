@@ -510,7 +510,8 @@ a.teamName:hover { text-decoration: underline; }
   grid-template-areas:
     "rank pick score"
     ".    meta meta"
-    ".    why  why";
+    ".    why  why"
+    ".    slip slip";
   align-items: center;
   gap: 6px 12px;
   padding: 14px;
@@ -544,6 +545,7 @@ a.teamName:hover { text-decoration: underline; }
 .evMeta .tag { color: var(--ink-2); font-weight: 600; }
 .evWhy { grid-area: why; margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
 .evScore { grid-area: score; justify-self: end; }
+.evSlip { grid-area: slip; justify-self: start; margin-top: 2px; }
 .prose { margin: 0; font-size: 0.9375rem; line-height: 1.6; color: var(--ink-2); max-width: 72ch; }
 .prose + .prose { margin-top: 0.75em; }
 
@@ -786,12 +788,13 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
   .evTabs { display: inline-grid; grid-template-columns: repeat(4, minmax(118px, auto)); align-self: flex-start; }
   .evTab { padding: 8px 18px; font-size: 0.875rem; }
   .evRow {
-    grid-template-columns: 26px minmax(200px, 0.9fr) minmax(220px, 1fr) minmax(0, 1.5fr) 44px;
-    grid-template-areas: "rank pick meta why score";
+    grid-template-columns: 26px minmax(190px, 0.9fr) minmax(200px, 1fr) minmax(0, 1.5fr) auto 44px;
+    grid-template-areas: "rank pick meta why slip score";
     gap: 6px 20px;
     padding: 14px 18px;
   }
   .evPick { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .evSlip { justify-self: end; margin-top: 0; }
   .evMeta { flex-direction: column; align-items: flex-start; gap: 3px; }
   .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 38px 28px; align-items: start; }
 }

@@ -4,7 +4,7 @@ import s from './slip.module.css';
 /**
  * Add a pick to the bet slip, or take it off. The same button in every sport.
  */
-export default function SlipButton({ pick, sport, surface, lean = false }) {
+export default function SlipButton({ pick, sport, surface, lean = false, className = '' }) {
   const { add, remove, has } = useSlip();
   if (!pick?.id) return null;
   const on = has(sport, String(pick.id));
@@ -12,7 +12,8 @@ export default function SlipButton({ pick, sport, surface, lean = false }) {
   return (
     <button
       type="button"
-      className={on ? `${s.btn} ${s.btnOn}` : s.btn}
+      className={`${s.btn} ${on ? s.btnOn : ''} ${className}`.trim()}
+      title={on ? 'Tap to take it off your slip' : 'Save this pick, its price and the reasoning to your bet slip'}
       aria-pressed={on}
       onClick={toggle}
       data-slip-button

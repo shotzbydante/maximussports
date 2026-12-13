@@ -23,6 +23,8 @@ import {
 import { trackFilterChange } from '../../../analytics/sportEvents';
 import { NflEvidenceFold } from './NflEvidence';
 import ev from '../../picks/pickEvidence.module.css';
+import SlipButton from '../../slip/SlipButton';
+import SlipIntro from '../../slip/SlipIntro';
 import h from './home.module.css';
 
 const TABS = [
@@ -85,6 +87,7 @@ function Row({ pick, rank, showMarket }) {
         <NflEvidenceFold pick={pick} withStats label="All the numbers behind it" className={ev.rowMore} />
       </div>
 
+      <div className={h.evSlip}><SlipButton pick={pick} sport="nfl" surface="nfl_every_game" lean={!recommended} /></div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );
@@ -169,6 +172,8 @@ export default function HomeEveryGame({ picks, valueFloor = VALUE_FLOOR, recomme
         A call on every game, ranked from our strongest to our weakest. Recommended picks beat the
         market’s fair price. Leans are calls with no price edge: saved and graded, never recommended.
       </p>
+
+      <SlipIntro sport="nfl" />
 
       <div className={h.evTabs} role="tablist" aria-label="Every game, by market" onKeyDown={onKeyDown}>
         {TABS.map((t, i) => (

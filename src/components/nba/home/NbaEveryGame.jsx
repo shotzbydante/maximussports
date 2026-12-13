@@ -18,6 +18,8 @@ import { SectionHead, ScoreRing } from '../../nfl/home/HomeParts';
 import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET_NAME, bestPerGame, isMaximusPick, hasEvidence, nbaPickSummary, pickedTeam, rankMarket, score } from './nbaPickHelpers';
 import { trackFilterChange } from '../../../analytics/sportEvents';
+import SlipButton from '../../slip/SlipButton';
+import SlipIntro from '../../slip/SlipIntro';
 import h from '../../nfl/home/home.module.css';
 import ev from '../../picks/pickEvidence.module.css';
 import { NbaEvidenceFold } from './NbaEvidence';
@@ -68,6 +70,7 @@ function Row({ pick, rank, showMarket }) {
           <NbaEvidenceFold pick={pick} withStats className={ev.rowMore} />
         )}
       </div>
+      <div className={h.evSlip}><SlipButton pick={pick} sport="nba" surface="nba_every_game" lean={!picked} /></div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );
@@ -150,6 +153,8 @@ export default function NbaEveryGame({ picks }) {
         A call on every game still to tip off, ranked from our strongest to our weakest. Maximus’s picks are
         the calls the engine is most confident in. Everything else is a lean: saved and graded, not a pick.
       </p>
+
+      <SlipIntro sport="nba" />
 
       <div className={h.evTabs} role="tablist" aria-label="Every game, by market" onKeyDown={onKeyDown}>
         {TABS.map((t, i) => (
