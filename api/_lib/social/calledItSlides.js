@@ -25,7 +25,7 @@ function css(a, p) {
 @font-face { font-family: M; font-weight: 800; src: url(${a.font800}) format('woff2'); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-serif; font-weight: 500; color: var(--fg); }
-.s { position: relative; width: 1080px; height: 1350px; padding: 64px 68px; overflow: hidden;
+.s { position: relative; width: 1080px; height: 1350px; padding: 84px 68px 64px; overflow: hidden;
   background: radial-gradient(90% 50% at 90% 0%, ${p.glowA}, transparent 70%),
               radial-gradient(70% 45% at 0% 100%, ${p.glowB}, transparent 70%),
               linear-gradient(180deg, ${p.top}, ${p.bottom} 58%); }
@@ -42,10 +42,17 @@ body { width: 1080px; height: 1350px; overflow: hidden; font-family: M, sans-ser
 .h1 { font-weight: 800; font-size: 72px; line-height: 1; letter-spacing: -.02em; }
 .chip { display:inline-block; padding: 8px 18px; border-radius: 99px; border: 2px solid rgba(255,154,61,.6); color:${p.chip}; background: rgba(255,120,31,.1);
   font-size: 22px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.card { border-radius: 30px; background: #fff; color: #0b1b33; box-shadow: 0 24px 60px -24px rgba(0,0,0,${p.light ? '.35' : '.75'});${p.light ? ' border: 2px solid rgba(11,27,51,.08);' : ''} }
+.card { border-radius: 30px; background: linear-gradient(180deg,#ffffff,#f7f9fc); color: #0b1b33;
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 2px 6px rgba(11,27,51,${p.light ? '.06' : '.18'}), 0 28px 60px -28px rgba(${p.light ? '60,40,10,.45' : '0,0,0,.8'});${p.light ? ' border: 1.5px solid rgba(11,27,51,.07);' : ''} }
+.glass { border-radius: 26px; background: ${p.light ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.07)'}; border: 1.5px solid ${p.light ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.12)'};
+  box-shadow: 0 18px 40px -24px rgba(0,0,0,${p.light ? '.25' : '.6'}); backdrop-filter: blur(10px); }
+.pill { display:inline-flex; align-items:center; gap:10px; padding: 8px 18px; border-radius: 99px; font-weight: 800; }
+.frame { position:absolute; inset:22px; border-radius: 34px; border: 1.5px solid ${p.light ? 'rgba(11,27,51,.10)' : 'rgba(255,255,255,.10)'}; pointer-events:none; }
+.vig { position:absolute; inset:0; background: radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(${p.light ? '60,40,10,.16' : '0,0,0,.35'}) 100%); }
+.num { font-variant-numeric: tabular-nums; }
 .lab { font-size: 20px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6b7b93; }
-.foot { position:absolute; left:68px; right:68px; bottom:48px; display:flex; align-items:center; justify-content:space-between; font-size: 22px; color:var(--soft); }
-.foot img { height: 50px; }
+.foot { position:absolute; left:68px; right:68px; bottom:54px; display:flex; align-items:center; justify-content:space-between; font-size: 22px; color:var(--soft); }
+.foot img { height: 44px; }
 .badge { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; flex-shrink:0; overflow:hidden;
   background: radial-gradient(circle at 35% 30%,#ffffff 0%,#eef3fa 70%,#dbe4f0 100%); }
 .mono { font-weight: 800; color: #fff; }
@@ -78,35 +85,37 @@ const push = (size) => `<span class="miss" style="width:${size}px;height:${size}
 
 export function header(right, [lead, accent] = ['Called', 'it.']) {
   return `<div class="row" style="justify-content:space-between">
-  <div class="m" style="font-size:54px;line-height:1;letter-spacing:-.02em">${esc(lead)} <span class="ht">${esc(accent)}</span></div>
-  <span class="chip">${esc(right)}</span></div><div class="line" style="width:300px;margin-top:14px"></div>`;
+  <div class="m" style="font-size:46px;line-height:1;letter-spacing:-.025em">${esc(lead)} <span class="ht">${esc(accent)}</span></div>
+  <span class="chip">${esc(right)}</span></div><div class="line" style="width:220px;height:5px;margin-top:16px"></div>`;
 }
 
 // Manrope's Latin subset has no arrow glyph, so the arrow is drawn.
 const arrow = '<svg width="26" height="18" viewBox="0 0 26 18" style="margin-left:10px;vertical-align:-2px"><path d="M1 9h22M15 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:52px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
+export const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:46px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
 
 export function page(a, fieldKind, body) {
   const p = a.palette;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a, p)}</style></head><body><div class="s">${field(fieldKind, p.lines)}<div class="grain"></div>${body}</div></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a, p)}</style></head><body><div class="s">${field(fieldKind, p.lines)}<div class="grain"></div><div class="vig"></div><div class="frame"></div>${body}</div></body></html>`;
 }
 
 function fitHero(rec) {
   const n = rec.length;
-  return n <= 3 ? 240 : n <= 4 ? 210 : n <= 5 ? 180 : 150;
+  return n <= 3 ? 230 : n <= 4 ? 200 : n <= 5 ? 172 : 144;
 }
 
+const signed = (u) => `${u > 0 ? '+' : ''}${u.toFixed(1)}`;
+
 function gameRow(r, i, logos, compact) {
-  const h = compact ? 104 : 116;
+  const h = compact ? 108 : 118;
   const right = r.market === 'total'
-    ? `<span style="font-size:19px;color:#6b7b93;text-align:right;line-height:1.15">Final total<br><b class="m" style="font-size:30px;color:#0b1b33">${r.total ?? ''}</b></span>`
-    : `<span style="font-size:19px;color:#6b7b93;text-align:right;line-height:1.15">Final<br><b class="m" style="font-size:28px;color:#0b1b33">${r.awayScore ?? ''}-${r.homeScore ?? ''}</b></span>`;
-  return `<div class="row" style="gap:14px;height:${h}px;${i ? 'border-top:2px solid #eef2f7;' : ''}${r.won ? '' : 'opacity:.5'}">
-  ${badge(r.away, 54, logos)}<span style="font-size:18px;color:#94a3b8;font-weight:800">@</span>${badge(r.home, 54, logos)}
-  <div style="flex:1;margin-left:8px;min-width:0"><div class="m" style="font-size:30px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pick)}</div>
-    <div style="font-size:19px;color:#6b7b93;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.away.name)} ${r.awayScore ?? ''}, ${esc(r.home.name)} ${r.homeScore ?? ''}</div></div>
+    ? `<span class="num" style="font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a99ae;text-align:right;line-height:1.25">Total<br><b class="m" style="font-size:30px;letter-spacing:-.01em;color:#0b1b33">${r.total ?? ''}</b></span>`
+    : `<span class="num" style="font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a99ae;text-align:right;line-height:1.25">Final<br><b class="m" style="font-size:28px;letter-spacing:-.01em;color:#0b1b33">${r.awayScore ?? ''}-${r.homeScore ?? ''}</b></span>`;
+  return `<div class="row" style="gap:12px;height:${h}px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}${r.won ? '' : 'opacity:.45'}">
+  ${badge(r.away, 50, logos)}<span style="font-size:16px;color:#a3b0c2;font-weight:800">@</span>${badge(r.home, 50, logos)}
+  <div style="flex:1;margin-left:10px;min-width:0"><div class="m" style="font-size:29px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pick)}</div>
+    <div style="font-size:18px;color:#7a8aa1;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.away.name)} ${r.awayScore ?? ''}, ${esc(r.home.name)} ${r.homeScore ?? ''}</div></div>
   ${right}
-  ${r.won ? check(46) : r.push ? push(46) : cross(46)}</div>`;
+  <span style="margin-left:10px">${r.won ? check(42) : r.push ? push(42) : cross(42)}</span></div>`;
 }
 
 export function fitTitle(lead, accent) {
@@ -127,52 +136,66 @@ function bestBadges(deck, logos) {
   const best = (deck.rows ?? []).find((r) => r.won && r.pick && String(deck.subtitle ?? '').includes(r.pick));
   const teams = namedTeams(best);
   if (!teams.length) return '';
-  return `<div class="row" style="gap:${teams.length > 1 ? -14 : 0}px;flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-16px' : ''}">${badge(t, 76, logos)}</span>`).join('')}</div>`;
+  return `<div class="row" style="flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-14px' : ''}">${badge(t, 64, logos)}</span>`).join('')}</div>`;
 }
 
+/**
+ * The cover, on a fixed grid so nothing crowds: kicker, headline, the best
+ * call in a glass strip, then the hero record beside the mascot, then the
+ * other records, then the promise and the footer. Every band keeps 40px+
+ * clear of the next, and the mascot stays right of the hero column.
+ */
 function coverSlide(deck, a, cfg) {
   const [lead, accent] = deck.headline ?? ['Called', 'it.'];
   const others = deck.stats.slice(1, 4);
-  const heroSub = deck.hero.id === 'top' ? 'our highest-confidence tier' : `${deck.hero.units > 0 ? '+' : ''}${deck.hero.units.toFixed(1)} units`;
-  const heroLine2 = deck.hero.id === 'top' ? `${deck.hero.units > 0 ? '+' : ''}${deck.hero.units.toFixed(1)} units · ${heroSub}` : heroSub;
+  const top = deck.hero.id === 'top';
+  const heroUnits = `${signed(deck.hero.units)} units${top ? ' · our highest-confidence tier' : ''}`;
+  const kicker = deck.variant === 'night' ? 'Final tonight' : deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts';
+  const sub = Boolean(deck.subtitle);
+  const heroTop = sub ? 478 : 388;
+  const statsTop = 918;
+  const light = a.palette.light;
   return page(a, cfg.field, `
-  <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 40%, rgba(255,120,31,.22), transparent 70%)"></div>
+  <div style="position:absolute;inset:0;background:radial-gradient(55% 38% at 76% 50%, rgba(255,120,31,${light ? '.16' : '.22'}), transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${deck.variant === 'night' ? 'Final tonight' : deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts'}</span></span></div>
-    <div class="m" style="margin-top:18px;font-size:${fitTitle(lead, accent)}px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg);white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
-    <div class="line" style="width:460px;margin-top:22px"></div>
-    ${deck.subtitle ? `<div class="row" style="margin-top:22px;width:${a.mascot ? 600 : 944}px;gap:18px;align-items:center">${bestBadges(deck, a.logos)}<div class="m" style="flex:1;min-width:0;font-size:30px;line-height:1.3;color:var(--muted)">${esc(deck.subtitle)}</div></div>` : ''}
+    <div class="kick row" style="gap:16px;font-size:23px;letter-spacing:.18em">${a.league ? `<img src="${a.league}" style="height:50px;width:50px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.2))">` : ''}<span><span class="cold">${esc(deck.sportLabel)}</span><span style="opacity:.35;margin:0 12px">/</span><span class="cold">${esc(deck.day)}</span><span style="opacity:.35;margin:0 12px">/</span><span class="hot">${kicker}</span></span></div>
+    <div class="m" style="margin-top:34px;font-size:${fitTitle(lead, accent)}px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
+    <div class="line" style="width:200px;height:5px;margin-top:28px"></div>
+    ${sub ? `<div class="glass row" style="margin-top:36px;width:${a.mascot ? 640 : 944}px;gap:20px;padding:18px 26px 18px 18px">${bestBadges(deck, a.logos)}<div class="b" style="flex:1;min-width:0;font-size:26px;line-height:1.36;color:var(--fg)">${esc(deck.subtitle)}</div></div>` : ''}
   </div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 330 : 300}px;height:${a.flat ? 440 : 500}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
-  <div style="position:absolute;left:68px;top:${deck.subtitle ? 470 : 380}px;width:600px">
-    <div class="m gt" style="font-size:${fitHero(deck.hero.record)}px;line-height:.82;letter-spacing:-.05em;filter:drop-shadow(0 14px 40px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
-    <div class="m" style="font-size:46px;line-height:1.05;margin-top:20px">on ${esc(deck.sportLabel)} ${esc(deck.hero.label)}</div>
-    <div class="m" style="font-size:30px;color:var(--green);margin-top:10px">${esc(heroLine2)}</div>
+  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 66 : 52}px;top:${heroTop - 70}px;height:${a.flat ? 440 : 480}px;transform:rotate(5deg);filter:drop-shadow(0 26px 34px rgba(${light ? '60,40,10,.32' : '0,0,0,.6'}))">` : ''}
+  <div style="position:absolute;left:68px;top:${heroTop}px;width:${a.mascot ? 600 : 944}px">
+    <div class="m gt num" style="font-size:${fitHero(deck.hero.record)}px;line-height:.86;letter-spacing:-.06em;margin-left:-8px;filter:drop-shadow(0 14px 36px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
+    <div class="m" style="font-size:40px;line-height:1.08;letter-spacing:-.02em;margin-top:22px">on ${esc(deck.sportLabel)}<br>${esc(deck.hero.label)}</div>
+    <div class="pill num" style="margin-top:18px;font-size:22px;color:var(--green);background:${light ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.08)'};border:1.5px solid ${light ? 'rgba(20,83,45,.18)' : 'rgba(74,222,128,.25)'}">${esc(heroUnits)}</div>
   </div>
-  ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:850px;display:grid;grid-template-columns:repeat(${others.length},1fr);gap:18px">
+  ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:${statsTop}px;display:grid;grid-template-columns:repeat(${others.length},1fr);gap:20px">
     ${others.map((st) => `
-      <div class="card" style="padding:26px 22px;text-align:center">
-        <div class="m hc" style="font-size:72px;line-height:1;letter-spacing:-.03em">${esc(st.record)}</div>
-        <div class="m" style="font-size:24px;margin-top:12px;text-transform:capitalize">${esc(st.label)}</div>
-        <div style="font-size:19px;color:#6b7b93;margin-top:6px">${st.units > 0 ? '+' : ''}${st.units.toFixed(1)} units</div></div>`).join('')}
+      <div class="card" style="padding:28px 24px 26px;text-align:center;position:relative;overflow:hidden">
+        <div style="position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#ffc24a,#ff781f,#ef3321)"></div>
+        <div class="lab" style="font-size:17px;color:#7a8aa1">${esc(st.label)}</div>
+        <div class="m hc num" style="font-size:76px;line-height:1;letter-spacing:-.04em;margin-top:12px">${esc(st.record)}</div>
+        <div class="pill num" style="margin-top:14px;padding:6px 14px;font-size:18px;color:#166534;background:#eaf7ef">${signed(st.units)} units</div></div>`).join('')}
   </div>` : ''}
-  <div style="position:absolute;left:68px;right:68px;top:1140px;font-size:24px;color:var(--muted);line-height:1.45">${deck.days === 7 ? 'Seven days of picks. ' : deck.days > 1 ? `${deck.days} days of picks. ` : ''}Every pick posted before ${esc(cfg.start)} and graded after the ${esc(cfg.end)}.</div>
+  <div class="row" style="position:absolute;left:68px;right:68px;top:${others.length ? 1176 : 1100}px;gap:12px;font-size:21px;color:var(--soft);line-height:1.4">
+    <svg width="20" height="22" viewBox="0 0 20 22" style="flex-shrink:0;opacity:.8"><rect x="2" y="9" width="16" height="12" rx="3" fill="currentColor"/><path d="M5.5 9V6.5a4.5 4.5 0 0 1 9 0V9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+    <span>${deck.days === 7 ? 'Seven days of picks. ' : deck.days > 1 ? `${deck.days} days of picks. ` : ''}Every pick locked before ${esc(cfg.start)}, graded after the ${esc(cfg.end)}.</span></div>
   ${foot(a, 'Swipe for every result', true)}`);
 }
 
 function listSlide(deck, a, cfg, rows, idx, pages, extra) {
   const wins = deck.rows.filter((r) => r.won).length;
   const decided = deck.rows.filter((r) => !r.push).length;
-  const title = deck.misses ? `${wins} of ${decided}<br>cashed` : `${wins} for ${wins}`;
+  const title = deck.misses ? `${wins} of ${decided} cashed` : `${wins} for ${wins}`;
   return page(a, cfg.field, `${header(pages > 1 ? `Results ${idx + 1}/${pages}` : 'Every result')}
-  <div class="row" style="margin-top:34px;justify-content:space-between;align-items:flex-end">
-    <div class="h1"><span class="gt">${title}</span></div>
-    <div style="text-align:right;font-size:22px;color:var(--soft);line-height:1.4">${esc(deck.day)}<br>${deck.misses ? 'Misses shown too' : 'Clean sweep'}</div>
+  <div class="row" style="margin-top:40px;justify-content:space-between;align-items:flex-end">
+    <div class="m num" style="font-size:66px;line-height:1;letter-spacing:-.035em"><span class="gt">${title}</span></div>
+    <div style="text-align:right;font-size:20px;font-weight:700;color:var(--soft);line-height:1.45">${esc(deck.day)}<br>${deck.misses ? 'Misses shown too' : 'Clean sweep'}</div>
   </div>
-  <div class="card" style="margin-top:28px;padding:4px 26px">
+  <div class="card" style="margin-top:30px;padding:6px 28px">
     ${rows.map((r, i) => gameRow(r, i, a.logos, rows.length > 7)).join('')}
   </div>
-  ${foot(a, extra || `${deck.totalUnits > 0 ? '+' : ''}${deck.totalUnits.toFixed(1)} units · one unit per pick`)}`);
+  ${foot(a, extra || `${signed(deck.totalUnits)} units · one unit per pick`)}`);
 }
 
 function spotlightSlide(deck, a, cfg, r) {
@@ -184,52 +207,50 @@ function spotlightSlide(deck, a, cfg, r) {
       ? [[line, 'The spread'], [`${r.awayScore}-${r.homeScore}`, 'Final'], [num(r.margin), 'Points to spare']]
       : [[line || 'ML', 'The price'], [`${r.awayScore}-${r.homeScore}`, 'Final'], ['W', 'Outright']];
   return page(a, cfg.field, `${header('Spotlight')}
-  <div class="card" style="margin-top:46px;padding:40px 44px;border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e, 0 24px 60px -24px rgba(0,0,0,.75)">
-    <div class="row" style="gap:22px">
-      ${badge(r.away, 112, a.logos)}<span class="m" style="font-size:30px;color:#94a3b8">@</span>${badge(r.home, 112, a.logos)}
-      <div style="flex:1"></div>${check(78)}
+  <div class="card" style="margin-top:44px;padding:48px 50px 46px;border:3px solid ${a.palette.frame};box-shadow:0 0 0 9px ${a.palette.frame}22, 0 30px 64px -26px rgba(0,0,0,.6)">
+    <div class="row" style="gap:20px">
+      ${badge(r.away, 120, a.logos)}<span class="m" style="font-size:28px;color:#a3b0c2">@</span>${badge(r.home, 120, a.logos)}
+      <div style="flex:1"></div>${check(74)}
     </div>
-    <div class="lab" style="margin-top:34px">Our pick</div>
-    <div class="m" style="font-size:78px;line-height:1;letter-spacing:-.02em;margin-top:10px">${esc(r.pick)}</div>
-    <div style="height:2px;background:#eef2f7;margin:30px 0"></div>
-    <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <div>
-        <div class="lab">${esc(r.away.name)}</div><div class="m" style="font-size:96px;line-height:1">${r.awayScore}</div>
-      </div>
-      <div class="m" style="font-size:40px;color:#94a3b8;padding-bottom:18px">–</div>
-      <div style="text-align:right">
-        <div class="lab">${esc(r.home.name)}</div><div class="m" style="font-size:96px;line-height:1">${r.homeScore}</div>
-      </div>
+    <div class="lab" style="margin-top:36px">Our pick</div>
+    <div class="m num" style="font-size:96px;line-height:1;letter-spacing:-.035em;margin-top:12px">${esc(r.pick)}</div>
+    <div style="height:1.5px;background:#edf1f6;margin:38px 0 30px"></div>
+    <div class="row num" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="lab">${esc(r.away.name)}</div><div class="m" style="font-size:116px;line-height:1;letter-spacing:-.04em;margin-top:6px">${r.awayScore}</div></div>
+      <div class="lab" style="padding-bottom:22px">Final</div>
+      <div style="text-align:right"><div class="lab">${esc(r.home.name)}</div><div class="m" style="font-size:116px;line-height:1;letter-spacing:-.04em;margin-top:6px">${r.homeScore}</div></div>
     </div>
   </div>
-  <div class="m" style="margin-top:44px;font-size:52px;line-height:1.1"><span class="gt">${esc(r.reason)}</span></div>
-  <div style="position:absolute;left:68px;right:68px;top:1000px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
-    ${facts.map(([n, t]) => `<div class="card" style="padding:24px 20px;text-align:center">
-      <div class="m hc" style="font-size:60px;line-height:1;letter-spacing:-.03em">${esc(n)}</div>
-      <div class="lab" style="margin-top:12px">${esc(t)}</div></div>`).join('')}
+  <div class="m" style="margin-top:50px;font-size:58px;line-height:1.08;letter-spacing:-.025em"><span class="gt">${esc(r.reason)}</span></div>
+  <div style="position:absolute;left:68px;right:68px;top:1046px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+    ${facts.map(([n, t]) => `<div class="card" style="padding:24px 20px 22px;text-align:center">
+      <div class="m hc num" style="font-size:58px;line-height:1;letter-spacing:-.035em">${esc(n)}</div>
+      <div class="lab" style="margin-top:12px;font-size:16px">${esc(t)}</div></div>`).join('')}
   </div>
   ${foot(a, `${deck.sportLabel} · ${deck.day}`)}`);
 }
 
+/**
+ * One row per team: name and conference, record, then ATS (and an AP rank
+ * or playoff seed only when there is one: "Unranked" four times is noise).
+ */
 function teamsSlide(deck, a, cfg) {
   const sheet = deck.teamSheet ?? [];
   const many = sheet.length > 3;
-  const h = many ? 212 : 250;
-  const fact = (label, value) => value ? `<div style="min-width:0"><div class="lab">${esc(label)}</div><div class="m" style="font-size:30px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(value)}</div></div>` : '';
+  const stat = (label, value, hot) => value ? `<div style="text-align:right;min-width:${hot ? 120 : 110}px"><div class="lab" style="font-size:15px">${esc(label)}</div><div class="m num${hot ? ' hc' : ''}" style="font-size:${hot ? 50 : 36}px;line-height:1;letter-spacing:-.03em;margin-top:8px">${esc(value)}</div></div>` : '';
   return page(a, cfg.field, `${header('Where they stand')}
-  <div class="m" style="font-size:${many ? 44 : 58}px;line-height:1.02;letter-spacing:-.02em;margin-top:${many ? 26 : 34}px">The teams${many ? ' ' : '<br>'}behind the calls</div>
-  <div style="margin-top:${many ? 22 : 30}px;display:grid;gap:${many ? 14 : 18}px">
+  <div class="m" style="font-size:${many ? 54 : 60}px;line-height:1.02;letter-spacing:-.03em;margin-top:40px">The teams<br>behind the calls</div>
+  <div style="margin-top:40px;display:grid;gap:20px">
     ${sheet.map((t) => `
-    <div class="card" style="height:${h}px;padding:${many ? '18px 30px' : '26px 34px'};display:flex;flex-direction:column;justify-content:center;gap:${many ? 12 : 18}px">
-      <div class="row" style="gap:22px">${badge(t, many ? 70 : 84, a.logos)}
-        <div style="flex:1;min-width:0"><div class="m" style="font-size:40px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</div>
-        ${t.standing ? `<div style="font-size:23px;color:#6b7b93;margin-top:4px">${esc(t.standing)}</div>` : ''}</div>
-        ${t.record ? `<div style="text-align:right"><div class="lab">Record</div><div class="m hc" style="font-size:56px;line-height:1">${esc(t.record)}</div></div>` : ''}
+    <div class="card row" style="height:${many ? 172 : 196}px;padding:0 36px;gap:24px">
+      ${badge(t, many ? 84 : 96, a.logos)}
+      <div style="flex:1;min-width:0">
+        <div class="m" style="font-size:40px;line-height:1.05;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</div>
+        <div style="font-size:21px;color:#7a8aa1;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([t.standing, t.seed].filter(Boolean).join(' · '))}</div>
       </div>
-      ${t.seed || t.ats || cfg.key === 'ncaam' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:2px solid #eef2f7;padding-top:${many ? 12 : 16}px">
-        ${fact(cfg.key === 'ncaam' ? 'AP poll' : 'Playoff seed', t.seed || (cfg.key === 'ncaam' ? 'Unranked' : null))}
-        ${fact('Against the spread', t.ats)}
-      </div>` : ''}
+      ${stat('ATS', t.ats)}
+      ${t.ats && t.record ? '<div style="width:1.5px;height:64px;background:#edf1f6"></div>' : ''}
+      ${stat('Record', t.record, true)}
     </div>`).join('')}
   </div>
   ${foot(a, 'ATS vs closing line · DraftKings')}`);
