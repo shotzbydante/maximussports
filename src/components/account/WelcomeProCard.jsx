@@ -6,8 +6,9 @@
  * is that moment, so it carries one small card: the best recent record we
  * can show, what Pro adds, the price, and a button that opens Stripe.
  *
- * Events: welcome_pro_viewed { sport, record } once it is drawn;
- * checkout via startProCheckout with placement 'welcome'.
+ * Events: welcome_pro_viewed { sport, record, source } once it is drawn;
+ * checkout via startProCheckout with placement 'welcome' (Settings) or
+ * 'welcome_inline' (WelcomeProSheet, after an inline sign-up).
  */
 import { useEffect, useState } from 'react';
 import { track } from '../../analytics/index';
@@ -21,7 +22,7 @@ function pickRecord(sports = [], prefer) {
   return ok.find((x) => x.sport === prefer) || ok[0] || null;
 }
 
-export default function WelcomeProCard({ userId, sport }) {
+export default function WelcomeProCard({ userId, sport, source = 'settings' }) {
   const [rec, setRec] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -37,7 +38,7 @@ export default function WelcomeProCard({ userId, sport }) {
   const lead = rec?.stats?.[0];
   useEffect(() => {
     if (rec === undefined) return;
-    track('welcome_pro_viewed', { sport: rec?.sport || null, record: lead?.record || null });
+    track('welcome_pro_viewed', { sport: rec?.sport || null, record: lead?.record || null, source });
   // Once, when the record has loaded (or failed).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec === undefined]);
@@ -45,7 +46,7 @@ export default function WelcomeProCard({ userId, sport }) {
   const go = async () => {
     if (busy) return;
     setBusy(true); setErr('');
-    const out = await startProCheckout({ placement: 'welcome', userId });
+    const out = await startProCheckout({ placement: source === 'inline' ? 'welcome_inline' : 'welcome', userId });
     if (!out.ok) { setBusy(false); setErr(out.message); }
   };
 
