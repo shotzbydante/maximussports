@@ -24,7 +24,8 @@ import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET, leanPicks, nbaPickSummary, pickedTeam, recordText, score, splitByStart, topPicksWithTeams } from './nbaPickHelpers';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 import h from '../../nfl/home/home.module.css';
-import ev from './nbaPickEvidence.module.css';
+import ev from '../../picks/pickEvidence.module.css';
+import { NbaTileNumbers } from './NbaEvidence';
 
 const HOME_MAX = 5;
 const LEAN_MAX = 6;
@@ -79,7 +80,8 @@ function LeanTile({ pick, to }) {
           <span>{tipShort(m.startTime)}</span>
         </div>
       </div>
-      {why && <p className={h.pickWhy}>{why}</p>}
+      <NbaTileNumbers pick={pick} />
+      {why && <p className={h.pickWhy}><TeamText text={why} size={14} /></p>}
     </Link>
   );
 }

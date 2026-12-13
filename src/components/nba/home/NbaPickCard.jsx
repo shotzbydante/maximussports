@@ -17,7 +17,8 @@ import { NbaLogo } from './NbaTeamTag';
 import { fmtLine, fmtOdds, nbaNickname, tipLong, tipShort } from './nbaFormat';
 import { MARKET_NAME, isLowerConviction, linesFor, hasEvidence, nbaPickSummary, score, totalSample } from './nbaPickHelpers';
 import { trackPickOpen } from '../../../analytics/sportEvents';
-import { Evidence, KeyNumbers } from './NbaPickEvidence';
+import { NbaEvidenceFold, NbaKeyNumbers } from './NbaEvidence';
+import ev from '../../picks/pickEvidence.module.css';
 import h from '../../nfl/home/home.module.css';
 
 function Check() {
@@ -78,18 +79,15 @@ function Board({ pick, q, away, home }) {
   );
 }
 
-/**
- * The long-form reasoning the engine saved with the pick, opened on demand:
- * charts and every sentence when the pick carries keyed sections, the plain
- * list for boards saved before that.
- */
+/** The long-form reasoning: charts and every sentence, or the plain list for boards saved before the keyed lines. */
 function Reasoning({ pick, summary, open }) {
+  if (hasEvidence(pick)) return <NbaEvidenceFold pick={pick} open={open} className={ev.foldInCard} />;
   const rows = (pick.rationale?.bullets || []).filter((b) => b && b !== summary);
-  if (!hasEvidence(pick) && rows.length < 2) return null;
+  if (rows.length < 2) return null;
   return (
     <details className={`${h.why} ${h.whyInCard}`} open={open || undefined}>
       <summary>The full reasoning</summary>
-      {hasEvidence(pick) ? <Evidence pick={pick} /> : <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>}
+      <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>
     </details>
   );
 }
@@ -150,7 +148,7 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, 
         </div>
       </div>
 
-      <KeyNumbers pick={pick} />
+      <NbaKeyNumbers pick={pick} />
       {summary && <p className={h.logic}>{summary}</p>}
       {reasoning && <Reasoning pick={pick} summary={summary} open={reasoningOpen} />}
       {children}
