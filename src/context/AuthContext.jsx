@@ -275,3 +275,8 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+/** For shared components that may render outside the provider (tests, previews). */
+export function useOptionalAuth() {
+  return useContext(AuthContext) || { user: null, session: null, loading: false };
+}

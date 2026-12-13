@@ -11,6 +11,7 @@
  * the ticket cites the consensus and when it was read.
  */
 
+import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { NbaLogo } from './NbaTeamTag';
@@ -93,6 +94,7 @@ function Reasoning({ pick, summary, open }) {
 }
 
 export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, reasoning = false, reasoningOpen = false, children }) {
+  const viewRef = usePickView(pick, 'nba', { rank, lean });
   const m = pick.matchup || {};
   // The games feed knows each team's record; the pick only knows who is playing.
   const away = { ...m.awayTeam, ...(game?.teams?.away || {}) };
@@ -113,7 +115,7 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, 
   const onRatings = pick.market?.type === 'runline' && !!pick.spreadDebug?.homeRating;
 
   return (
-    <article className={h.pick} role="listitem">
+    <article className={h.pick} role="listitem" ref={viewRef}>
       <div className={h.pickHead}>
         <span className={h.chipRow}>
           {rank != null && <span className={h.rank} aria-label={`Pick ${rank}`}>{rank}</span>}

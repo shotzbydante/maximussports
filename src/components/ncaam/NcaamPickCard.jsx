@@ -9,6 +9,7 @@
  * picks engine. A lean is marked as one.
  */
 
+import { usePickView } from '../../features/slip/usePickView';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { NcaamLogo, TeamText } from './NcaamTeamTag';
@@ -97,6 +98,7 @@ function lockStamp(iso) {
  * @param {boolean} [props.compact] the home page's shorter ticket: no venue, shorter footer
  */
 export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surface = 'ncaam_home', compact = false, children }) {
+  const viewRef = usePickView(pick, 'ncaam', { surface, rank });
   const m = pick.matchup || {};
   const away = { ...m.awayTeam, ...(game ? { record: game.teams.away.record, rank: game.teams.away.rank } : {}) };
   const home = { ...m.homeTeam, ...(game ? { record: game.teams.home.record, rank: game.teams.home.rank } : {}) };
@@ -118,7 +120,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
   const why = whyOf(pick);
 
   return (
-    <article className={h.pick} role="listitem">
+    <article className={h.pick} role="listitem" ref={viewRef}>
       <div className={h.pickHead}>
         <span className={h.chipRow}>
           {rank != null && <span className={`${h.rank} ${recommended ? '' : h.rankQuiet}`} aria-label={`Call ${rank}`}>{rank}</span>}
