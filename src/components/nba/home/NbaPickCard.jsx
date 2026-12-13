@@ -77,7 +77,19 @@ function Board({ pick, q, away, home }) {
   );
 }
 
-export default function NbaPickCard({ pick, game, rank, to, asOf, children }) {
+/** The long-form reasoning the engine saved with the pick, opened on demand. */
+function Reasoning({ pick, summary }) {
+  const rows = (pick.rationale?.bullets || []).filter((b) => b && b !== summary);
+  if (rows.length < 2) return null;
+  return (
+    <details className={`${h.why} ${h.whyInCard}`}>
+      <summary>The full reasoning</summary>
+      <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>
+    </details>
+  );
+}
+
+export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, reasoning = false, children }) {
   const m = pick.matchup || {};
   // The games feed knows each team's record; the pick only knows who is playing.
   const away = { ...m.awayTeam, ...(game?.teams?.away || {}) };
@@ -101,6 +113,8 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, children }) {
         <span className={h.chipRow}>
           {rank != null && <span className={h.rank} aria-label={`Pick ${rank}`}>{rank}</span>}
           <span className={h.chip}>{MARKET_NAME[pick.market?.type] || 'Pick'}</span>
+          {rank === 1 && !lean && <span className={h.chip}>Tonight’s top play</span>}
+          {lean && <span className={`${h.chip} ${h.chipWarn}`}>Lean, not a pick</span>}
           {lower && <span className={`${h.chip} ${h.chipWarn}`}>Lower conviction</span>}
         </span>
         <span>{[tipShort(m.startTime || game?.startTime), game?.broadcast?.network].filter(Boolean).join(', ')}</span>
@@ -130,6 +144,7 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, children }) {
       </div>
 
       {summary && <p className={h.logic}>{summary}</p>}
+      {reasoning && <Reasoning pick={pick} summary={summary} />}
       {children}
 
       <div className={h.pickFoot}>
