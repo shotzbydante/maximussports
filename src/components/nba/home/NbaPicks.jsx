@@ -23,6 +23,10 @@ import { SectionHead, Rail, ScoreRing } from '../../nfl/home/HomeParts';
 import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET, leanPicks, nbaPickSummary, pickedTeam, recordText, score, splitByStart, topPicksWithTeams } from './nbaPickHelpers';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
+import EmailCapture from '../../common/EmailCapture';
+import { GateStart } from '../../common/GatedContent';
+import { useAuth } from '../../../context/AuthContext';
+import useGuestPass from '../../../hooks/useGuestPass';
 import h from '../../nfl/home/home.module.css';
 import ev from '../../picks/pickEvidence.module.css';
 import { NbaTileNumbers } from './NbaEvidence';
@@ -89,6 +93,10 @@ function LeanTile({ pick, to }) {
 export default function NbaPicks({ variant = 'home', games: gamesProp }) {
   const full = variant === 'full';
   const { buildPath } = useWorkspace();
+  const { user, loading: authLoading } = useAuth();
+  // A guest pass (an email given at the wall) opens the whole board.
+  const pass = useGuestPass();
+  const guest = !user && !authLoading && !pass;
   const [board, setBoard] = useState(undefined);
   const [card, setCard] = useState(undefined);
   const [ownGames, setOwnGames] = useState(null);
@@ -107,8 +115,10 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
   const gameById = new Map(games.map((g) => [String(g.gameId), g]));
   const { toPlay, inPlay } = splitByStart(board, games);
   const leans = leanPicks(board).filter((p) => { const g = gameById.get(String(p.gameId)); return !g || g.status === 'upcoming'; });
-  const shown = full ? toPlay : topPicksWithTeams(toPlay, HOME_MAX);
+  // Picks page, signed out: the first pick is free and the email ask sits right under it, where ad visitors still are.
+  const shown = full ? (guest ? toPlay.slice(0, 1) : toPlay) : topPicksWithTeams(toPlay, HOME_MAX);
   const total = toPlay.length + leans.length;
+  const gameCount = new Set((board?.fullSlatePicks?.length ? board.fullSlatePicks : [...toPlay, ...leans]).map((p) => String(p.gameId))).size;
   const title = 'Maximus’s picks for tonight';
 
   // One picks_board_view per mount, once the board has loaded with something on it.
@@ -130,7 +140,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
           to={full ? undefined : insights}
           asOf={board?.generatedAt}
           reasoning={full}
-          reasoningOpen={full && i === 0}
+          reasoningOpen={full && i === 0 && !guest}
         >
           {full && !hasReasoning(p) && <Numbers pick={p} />}
         </NbaPickCard>
@@ -172,9 +182,31 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
       <>
         <section className={h.section} aria-label="Maximus's picks">
           <SectionHead title={title} countBelow count={toPlay.length > 0 ? `${toPlay.length} ${toPlay.length === 1 ? 'pick' : 'picks'}, ranked by conviction` : null} />
-          {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || closestCall || (inPlay.length > 0 ? null : nothingYet))}
-          <NbaInPlay rows={inPlay} />
+          {board === undefined
+            ? <div className={h.skeleton} style={guest ? { minHeight: '70vh' } : undefined} aria-busy="true" data-gate-loading="" />
+            : (cards || closestCall || (inPlay.length > 0 ? null : nothingYet))}
+          {guest && board && total > 0 && (
+            <aside className={h.inlineCapture} aria-label="Get every call by email" data-launcher-clear="">
+              <div className={h.inlineCaptureText}>
+                <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games tonight` : 'Get the call on every game'}</b>
+                <p className={h.proBody}>
+                  {toPlay.length > 1
+                    ? `${toPlay.length - 1} more ${toPlay.length === 2 ? 'pick' : 'picks'} tonight. Enter your email and the full board opens now: every spread, total and winner, with the reasons and the graded record.`
+                    : 'Enter your email and the full board opens now: every spread, total and winner, with the reasons and the graded record.'}
+                </p>
+              </div>
+              <EmailCapture sport="nba" next={insights} placement="under_first_pick" note="Free. No password, no card." />
+            </aside>
+          )}
+          {!guest && <NbaInPlay rows={inPlay} />}
         </section>
+        {guest && total > 0 && (
+          <GateStart
+            title={gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game'}
+            sub="Enter your email to open every spread, total and winner tonight, with the reasons and the graded record."
+            freePicks={shown.length}
+          />
+        )}
         {total > 0 && <NbaEveryGame picks={[...toPlay, ...leans]} />}
       </>
     );
