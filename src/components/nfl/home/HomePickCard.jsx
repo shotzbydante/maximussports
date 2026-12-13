@@ -8,6 +8,7 @@
  * from the picks engine.
  */
 
+import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getNflTeamBySlug } from '../../../sports/nfl/teams';
@@ -165,6 +166,7 @@ function ProEdge({ pick, mode, userId, rank }) {
 }
 
 export default function HomePickCard({ pick, game, rank, to, asOf, children, proNudge = null, userId = null }) {
+  const viewRef = usePickView(pick, 'nfl', { rank });
   const m = pick.matchup || {};
   const away = m.awayTeam;
   const home = m.homeTeam;
@@ -200,7 +202,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
       : '';
 
   return (
-    <article className={h.pick} role="listitem">
+    <article className={h.pick} role="listitem" ref={viewRef}>
       <div className={h.pickHead}>
         <span className={h.chipRow}>
           {rank != null && <span className={h.rank} aria-label={`Pick ${rank}`}>{rank}</span>}
