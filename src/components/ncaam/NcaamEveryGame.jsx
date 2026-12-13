@@ -23,6 +23,8 @@ import {
 import { trackFilterChange } from '../../analytics/sportEvents';
 import { NcaamEvidenceFold } from './NcaamEvidence';
 import ev from '../picks/pickEvidence.module.css';
+import SlipButton from '../slip/SlipButton';
+import SlipIntro from '../slip/SlipIntro';
 import h from '../nfl/home/home.module.css';
 
 const TABS = [
@@ -75,6 +77,7 @@ function Row({ pick, rank, showMarket }) {
         {why && <p className={ev.rowWhy}><TeamText text={why} teams={teamsOf(pick)} /></p>}
         <NcaamEvidenceFold pick={pick} withStats label="The numbers behind it" className={ev.rowMore} />
       </div>
+      <div className={h.evSlip}><SlipButton pick={pick} sport="ncaam" surface="ncaam_every_game" lean={!recommended} /></div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );
@@ -156,6 +159,8 @@ export default function NcaamEveryGame({ picks, valueFloor }) {
         our strongest to our weakest. Recommended picks are numbers that win more often than not. Everything else is a
         lean: saved and graded, not a recommended bet.
       </p>
+
+      <SlipIntro sport="ncaam" />
 
       <div className={h.evTabs} role="tablist" aria-label="Every game, by market" onKeyDown={onKeyDown}>
         {TABS.map((t, i) => (

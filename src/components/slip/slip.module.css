@@ -1,57 +1,165 @@
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
   flex-shrink: 0;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid rgba(22, 104, 227, 0.35);
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(22, 104, 227, 0.28);
   border-radius: 999px;
-  background: transparent;
+  background: rgba(22, 104, 227, 0.08);
   color: var(--color-primary, #1668e3);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
-.btn:hover { background: rgba(22, 104, 227, 0.06); }
+.btn:hover { background: #1668e3; border-color: #1668e3; color: #fff; }
+.btn:active { transform: scale(0.97); }
 .btn:focus-visible { outline: 2px solid var(--color-primary, #1668e3); outline-offset: 2px; }
-.btnOn { border-color: transparent; background: rgba(15, 122, 79, 0.1); color: #0f7a4f; }
-.btnOn:hover { background: rgba(15, 122, 79, 0.16); }
+.btnOn, .btnOn:hover { border-color: transparent; background: rgba(15, 122, 79, 0.12); color: #0f7a4f; }
+.btnOn:hover { background: rgba(15, 122, 79, 0.18); }
 
-.footActions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-
-.pill {
-  position: fixed;
-  left: 12px;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  z-index: 60;
+/* ── Build your bet slip: the invitation above each list of games ──── */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(22, 104, 227, 0.2);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(22, 104, 227, 0.07), rgba(22, 104, 227, 0.03));
+}
+.introIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #0b1b33;
+  color: #38bdf8;
+}
+.introText { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; gap: 1px; line-height: 1.35; }
+.introText b { font-family: var(--font-display, inherit); font-size: 1rem; font-weight: 800; color: var(--color-text, #0b1b33); }
+.introText span { font-size: 0.8125rem; color: var(--color-text-muted, #5d6f8a); }
+.introActions { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.introHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border: 1px solid rgba(11, 27, 51, 0.14);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-text, #0b1b33);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.introHelp:hover, .introHelp[aria-expanded="true"] { border-color: #1668e3; color: #1668e3; }
+.introHelp:focus-visible, .introGo:focus-visible { outline: 2px solid #1668e3; outline-offset: 2px; }
+.introQ {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(22, 104, 227, 0.12);
+  color: #1668e3;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.introGo {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 14px 0 6px;
+  min-height: 36px;
+  padding: 0 6px 0 14px;
   border-radius: 999px;
-  background: #0b1b33;
+  background: #1668e3;
   color: #fff;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 6px 20px rgba(11, 27, 51, 0.28);
 }
-.pillCount {
+.introGo:hover { background: #0f55c2; }
+.introCount {
   display: grid;
   place-items: center;
-  min-width: 28px;
-  height: 28px;
+  min-width: 24px;
+  height: 24px;
   padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1668e3;
+  font-variant-numeric: tabular-nums;
+}
+.tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 14px;
+  background: #0b1b33;
+  color: #e6edf7;
+  box-shadow: 0 18px 44px rgba(11, 27, 51, 0.32);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  animation: tipIn 0.16s ease-out;
+}
+.tip::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 44px;
+  width: 12px;
+  height: 12px;
+  background: #0b1b33;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.tipHead { margin: 0 0 8px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #38bdf8; }
+.tipSteps, .tipPerks { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.tipSteps li { display: flex; align-items: flex-start; gap: 9px; color: #fff; font-weight: 600; }
+.tipNum {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: #38bdf8;
   color: #0b1b33;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.6875rem;
+  font-weight: 800;
 }
-@media print { .pill { display: none; } }
+.tipPerks li { display: flex; flex-direction: column; padding-left: 12px; border-left: 0; position: relative; color: #a9b8cf; }
+.tipPerks li::before { content: ""; position: absolute; left: 0; top: 7px; width: 5px; height: 5px; border-radius: 999px; background: #38bdf8; }
+.tipPerks b { color: #fff; font-weight: 700; }
+.tipFine { margin: 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.75rem; color: #8fa1bd; }
+@keyframes tipIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tip { animation: none; } .btn { transition: none; } }
+@media (max-width: 560px) {
+  .introActions { width: 100%; }
+  .introHelp, .introGo { flex: 1; justify-content: center; }
+  .tip { left: 0; right: auto; width: 100%; }
+  .tip::before { left: 44px; right: auto; }
+}
+@media print { .intro { display: none; } }
+
+.footActions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+
 
 /* ── Called-it strip ────────────────────────────────────────────────── */
 .called {

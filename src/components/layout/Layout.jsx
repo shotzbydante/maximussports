@@ -7,7 +7,7 @@ import AskLauncher from '../ask/AskLauncher';
 import WelcomeProSheet from '../account/WelcomeProSheet';
 import { useAuth } from '../../context/AuthContext';
 import { usePinnedTeamsSync } from '../../hooks/usePinnedTeamsSync';
-import SlipPill from '../slip/SlipPill';
+import SlipDock from '../slip/SlipDock';
 import CalledItBanner from '../slip/CalledItBanner';
 import { useSlipSync } from '../../features/slip/useSlip';
 import styles from './Layout.module.css';
@@ -30,7 +30,7 @@ export default function Layout() {
     return (
       <div className={styles.root}>
         <Outlet />
-        <SlipPill />
+        <SlipDock />
         <AskLauncher />
       </div>
     );
@@ -67,7 +67,7 @@ export default function Layout() {
       <Footer />
       {!user && <StickyGuestCTA />}
       {user && <WelcomeProSheet />}
-      <SlipPill />
+      <SlipDock />
       <AskLauncher />
     </div>
   );

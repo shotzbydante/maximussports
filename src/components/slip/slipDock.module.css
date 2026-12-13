@@ -1,0 +1,139 @@
+/* The docked bet slip: a bar along the bottom that opens into a drawer. */
+.dock {
+  position: fixed;
+  z-index: 940;
+  left: 12px;
+  right: calc(max(14px, env(safe-area-inset-right, 0px)) + 62px);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 16px;
+  background: #fff;
+  color: #0b1b33;
+  box-shadow: 0 10px 30px rgba(11, 27, 51, 0.28), 0 0 0 1px rgba(11, 27, 51, 0.08);
+  overflow: hidden;
+}
+.aboveBar { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+.dockOpen {
+  z-index: 970;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: min(78dvh, 680px);
+  border-radius: 18px 18px 0 0;
+}
+.scrim { position: fixed; inset: 0; z-index: 965; border: 0; background: rgba(4, 10, 26, 0.45); cursor: pointer; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px 6px 8px;
+  border: 0;
+  background: #0b1b33;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dockOpen .bar { order: 2; background: #fff; color: #0b1b33; border-bottom: 1px solid rgba(11, 27, 51, 0.1); min-height: 56px; padding-left: 12px; }
+.bar:focus-visible { outline: 2px solid #38bdf8; outline-offset: -2px; }
+.badge {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #38bdf8;
+  color: #0b1b33;
+  font-weight: 800;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.dockOpen .badge { background: #1668e3; color: #fff; }
+.barText { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.2; }
+.barText b { font-size: 0.9375rem; font-weight: 800; }
+.barText span { font-size: 0.75rem; color: #a9b8cf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dockOpen .barText span { color: #5d6f8a; }
+.barPrice { font-weight: 800; font-variant-numeric: tabular-nums; color: #38bdf8; }
+
+.panel { order: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 16px 16px 4px;
+  font-size: 1.0625rem;
+}
+.groupHead b { font-weight: 800; }
+.groupHead span { font-weight: 800; font-variant-numeric: tabular-nums; }
+.list { margin: 0; padding: 0 8px; list-style: none; }
+.item { display: flex; align-items: flex-start; gap: 6px; padding: 12px 8px; }
+.item + .item { border-top: 1px solid rgba(11, 27, 51, 0.08); }
+.x {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #0b1b33;
+  cursor: pointer;
+}
+.x:hover { background: rgba(11, 27, 51, 0.06); }
+.x:focus-visible { outline: 2px solid #1668e3; }
+.itemText { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.35; }
+.itemText b { font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.itemText > span { font-size: 0.875rem; color: #5d6f8a; }
+.itemMeta { display: flex; align-items: center; gap: 8px; font-size: 0.75rem !important; }
+.sport { padding: 1px 7px; border-radius: 999px; background: rgba(22, 104, 227, 0.1); color: #1668e3; font-weight: 700; }
+
+.foot { margin-top: 8px; padding: 16px; background: #0b1b33; color: #fff; }
+.totals { display: grid; gap: 6px; margin: 0 0 10px; }
+.totals div { display: flex; justify-content: space-between; font-size: 1rem; font-weight: 800; }
+.totals dt { margin: 0; }
+.totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.totals div:last-child dd { color: #38bdf8; }
+.note { margin: 0 0 12px; font-size: 0.75rem; line-height: 1.4; color: #8fa1bd; }
+.go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #1668e3;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+}
+.go:hover { background: #0f57c7; }
+.clear {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: #a9b8cf;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.go:focus-visible, .clear:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+
+/* Wider screens: a slip card in the corner, above Ask Maximus. */
+@media (min-width: 720px) {
+  .dock { left: auto; right: 16px; width: 360px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .dockOpen { left: auto; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 380px; border-radius: 18px; max-height: min(72dvh, 680px); }
+  .aboveBar { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .scrim { background: rgba(4, 10, 26, 0.18); }
+}
+@media print { .dock, .scrim { display: none; } }
