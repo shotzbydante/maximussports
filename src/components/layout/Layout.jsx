@@ -8,6 +8,7 @@ import WelcomeProSheet from '../account/WelcomeProSheet';
 import { useAuth } from '../../context/AuthContext';
 import { usePinnedTeamsSync } from '../../hooks/usePinnedTeamsSync';
 import SlipPill from '../slip/SlipPill';
+import CalledItBanner from '../slip/CalledItBanner';
 import { useSlipSync } from '../../features/slip/useSlip';
 import styles from './Layout.module.css';
 
@@ -47,6 +48,7 @@ export default function Layout() {
           className={styles.main}
           data-theme={isDarkPage ? 'dark' : undefined}
         >
+          {user && <CalledItBanner />}
           <Outlet />
           {pathname !== '/' && (
             <img

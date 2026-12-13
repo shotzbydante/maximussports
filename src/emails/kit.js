@@ -98,6 +98,7 @@ export const EMAIL_NAMES = Object.freeze({
   nfl_picks: 'NFL Picks',
   nfl_pick_alerts: 'NFL pick alerts',
   nfl_team_picks: 'picks on your teams',
+  called_it: 'Called it alerts',
   mlb_briefing: 'MLB Briefing',
   mlb_team_digest: 'MLB Team Digest',
   mlb_picks: 'MLB Picks',
