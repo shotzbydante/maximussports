@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import Footer from './Footer';
 import StickyGuestCTA from '../common/StickyGuestCTA';
 import AskLauncher from '../ask/AskLauncher';
+import WelcomeProSheet from '../account/WelcomeProSheet';
 import { useAuth } from '../../context/AuthContext';
 import { usePinnedTeamsSync } from '../../hooks/usePinnedTeamsSync';
 import styles from './Layout.module.css';
@@ -58,6 +59,7 @@ export default function Layout() {
       </div>
       <Footer />
       {!user && <StickyGuestCTA />}
+      {user && <WelcomeProSheet />}
       <AskLauncher />
     </div>
   );

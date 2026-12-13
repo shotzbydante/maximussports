@@ -23,6 +23,7 @@ import { Link } from 'react-router-dom';
 import { trackSignupCtaClicked } from '../../analytics/onboarding';
 import useEmailSignup from '../../features/account/useEmailSignup';
 import { grantGuestPass } from '../../features/account/guestPass';
+import { markWelcome } from '../../features/account/welcomeAfterSignup';
 import { isEmbeddedBrowser } from '../../utils/embeddedBrowser';
 import EmailCodeStep from './EmailCodeStep';
 import styles from './EmailCapture.module.css';
@@ -57,6 +58,7 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
           email={sentTo}
           next={next}
           placement={placement}
+          onVerified={() => markWelcome({ sport, placement })}
           onSkip={() => grantGuestPass(sentTo)}
           skipLabel={sport === 'nfl' ? 'Open the picks now, confirm later' : 'Open the page now, confirm later'}
           onChangeEmail={() => setSentTo('')}
