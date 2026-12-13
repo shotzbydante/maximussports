@@ -9,6 +9,8 @@
  * picks engine. A lean is marked as one.
  */
 
+import SlipButton from '../slip/SlipButton';
+import slip from '../slip/slip.module.css';
 import { usePickView } from '../../features/slip/usePickView';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
@@ -165,11 +167,14 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
           {recommended && lock?.lockedAt && <span>Locked {lockStamp(lock.lockedAt)}</span>}
           {!recommended && <span>{compact ? 'A lean, still graded.' : 'Lower conviction. Tracked and graded, not a recommended bet.'}</span>}
         </span>
-        {to && (
-          <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'ncaam', surface, pick, rank })}>
-            Full breakdown
-          </Link>
-        )}
+        <span className={slip.footActions}>
+          <SlipButton pick={pick} sport="ncaam" surface={surface} />
+          {to && (
+            <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'ncaam', surface, pick, rank })}>
+              Full breakdown
+            </Link>
+          )}
+        </span>
       </div>
     </article>
   );

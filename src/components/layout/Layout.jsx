@@ -7,6 +7,8 @@ import AskLauncher from '../ask/AskLauncher';
 import WelcomeProSheet from '../account/WelcomeProSheet';
 import { useAuth } from '../../context/AuthContext';
 import { usePinnedTeamsSync } from '../../hooks/usePinnedTeamsSync';
+import SlipPill from '../slip/SlipPill';
+import { useSlipSync } from '../../features/slip/useSlip';
 import styles from './Layout.module.css';
 
 /** Public-facing routes that use the dark theme for guests. */
@@ -17,6 +19,8 @@ export default function Layout() {
   // Sync pinned teams between localStorage and server when authenticated.
   // No-op for anonymous users; never blocks rendering.
   usePinnedTeamsSync(user);
+  // Keep the bet slip with the account, across devices and sports.
+  useSlipSync();
 
   // Guests on the root route get the standalone marketing landing page,
   // which renders its own header and footer — skip the app chrome.
@@ -25,6 +29,7 @@ export default function Layout() {
     return (
       <div className={styles.root}>
         <Outlet />
+        <SlipPill />
         <AskLauncher />
       </div>
     );
@@ -60,6 +65,7 @@ export default function Layout() {
       <Footer />
       {!user && <StickyGuestCTA />}
       {user && <WelcomeProSheet />}
+      <SlipPill />
       <AskLauncher />
     </div>
   );

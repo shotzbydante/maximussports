@@ -11,6 +11,8 @@
  * the ticket cites the consensus and when it was read.
  */
 
+import SlipButton from '../../slip/SlipButton';
+import slip from '../../slip/slip.module.css';
 import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
@@ -160,11 +162,14 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, 
           {sample != null && <span>Small sample: {sample === 1 ? '1 recent game' : `${sample} recent games`}</span>}
           {onRatings && <span>Season margins only: no injuries or rest in the model</span>}
         </span>
-        {to && (
-          <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nba', surface: 'nba_home', pick, rank })}>
-            Full breakdown
-          </Link>
-        )}
+        <span className={slip.footActions}>
+          <SlipButton pick={pick} sport="nba" surface={'nba_ticket'} lean={lean} />
+          {to && (
+            <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nba', surface: 'nba_home', pick, rank })}>
+              Full breakdown
+            </Link>
+          )}
+        </span>
       </div>
     </article>
   );
