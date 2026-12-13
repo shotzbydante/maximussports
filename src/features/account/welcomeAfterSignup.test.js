@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { markWelcome, takeWelcome, WELCOME_MAX_AGE_MS } from './welcomeAfterSignup';
+import { markWelcome, takeWelcome, peekWelcome, clearWelcome, WELCOME_MAX_AGE_MS } from './welcomeAfterSignup';
 
 function mem() {
   const m = new Map();
@@ -24,5 +24,13 @@ describe('welcomeAfterSignup', () => {
     expect(takeWelcome({ storage })).toBeNull();
     expect(takeWelcome({ storage: null })).toBeNull();
     expect(() => markWelcome({}, { storage: null })).not.toThrow();
+  });
+  it('peek leaves the note for the page after the reload', () => {
+    const storage = mem();
+    markWelcome({ sport: 'nba' }, { storage, now: 1000 });
+    expect(peekWelcome({ storage, now: 1500 })).toEqual({ sport: 'nba', placement: null });
+    expect(peekWelcome({ storage, now: 2500 })).toEqual({ sport: 'nba', placement: null });
+    clearWelcome({ storage });
+    expect(peekWelcome({ storage, now: 3000 })).toBeNull();
   });
 });
