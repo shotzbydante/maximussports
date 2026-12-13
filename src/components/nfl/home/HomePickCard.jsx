@@ -8,6 +8,8 @@
  * from the picks engine.
  */
 
+import SlipButton from '../../slip/SlipButton';
+import slip from '../../slip/slip.module.css';
 import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -249,11 +251,14 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
           )}
           {!lock && draftLabel(pick) && <span>{draftLabel(pick)}. Can change until then.</span>}
         </span>
-        {to && (
-          <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nfl', surface: 'nfl_home', pick, rank })}>
-            Full breakdown
-          </Link>
-        )}
+        <span className={slip.footActions}>
+          <SlipButton pick={pick} sport="nfl" surface={'nfl_ticket'} />
+          {to && (
+            <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nfl', surface: 'nfl_home', pick, rank })}>
+              Full breakdown
+            </Link>
+          )}
+        </span>
       </div>
     </article>
   );

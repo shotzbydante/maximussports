@@ -27,6 +27,7 @@ const SharePage   = lazy(() => import('./pages/SharePage'));
 const Settings    = lazy(() => import('./pages/Settings'));
 const Privacy     = lazy(() => import('./pages/Privacy'));
 const Record      = lazy(() => import('./pages/Record'));
+const Slip        = lazy(() => import('./pages/Slip'));
 const MaxHeat     = lazy(() => import('./pages/MaxHeat'));
 const Terms       = lazy(() => import('./pages/Terms'));
 const Contact     = lazy(() => import('./pages/Contact'));
@@ -194,6 +195,7 @@ export default function App() {
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="dashboard/social" element={<SocialQueue />} />
                   <Route path="record" element={<Record />} />
+                  <Route path="slip" element={<Slip />} />
                   <Route path="max-heat" element={<MaxHeat />} />
                   <Route path="ask" element={<NflAsk />} />
                   <Route path="privacy" element={<Privacy />} />
