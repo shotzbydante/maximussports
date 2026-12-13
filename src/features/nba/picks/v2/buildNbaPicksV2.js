@@ -469,9 +469,10 @@ function makePick(matchup, score, info, bs) {
  * Tiers are fixed win-chance bars (PROB_BARS), ranked by win chance.
  */
 const MAX_OUTCOME = Object.freeze({ tier1: 2, tier2: 4, tier3: 6 });
+const pickText = (r) => ({ bullets: r.bullets, sections: r.sections });
 const pctText = (p, d = 1) => `${(p * 100).toFixed(d)}%`;
 
-function finalizeOutcome(p, { prob, tier = null, reason = null, why, whyShort, record = null, driver = null, note = null, bullets: detail = null }) {
+function finalizeOutcome(p, { prob, tier = null, reason = null, why, whyShort, record = null, driver = null, note = null, bullets: detail = null, sections = null }) {
   const hero = !!tier;
   const total = hero ? convictionFromProb(prob) : outcomeLeanScore(prob, p.market?.type === 'moneyline' ? 0.3 : 0.35);
   // The long-form reasoning (v2/reasoning.js); older callers fall back to the sentence itself.
@@ -487,7 +488,7 @@ function finalizeOutcome(p, { prob, tier = null, reason = null, why, whyShort, r
     isLowConviction: !hero,
     lowSignalReason: hero ? null : reason,
     outcome: { prob: round3(prob), record, driver, why: hero || driver === 'market' ? why : null, note: hero || driver === 'market' ? null : note },
-    rationale: { ...(p.rationale || {}), headline: why, bullets, why, whyShort },
+    rationale: { ...(p.rationale || {}), headline: why, bullets, why, whyShort, ...(Array.isArray(sections) && sections.length ? { sections } : {}) },
     pick: { ...(p.pick || {}), explanation: why, topSignals: bullets },
   };
 }
@@ -552,7 +553,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         prob: so.prob, tier: restTier, record: so.record, driver: 'rest',
         why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2008, road teams in that spot have covered ${outcomeRecord(so.record)}. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
         whyShort: `Rested road team, ${pctText(so.prob, 0)} to cover`,
-        bullets: restWhy.bullets,
+        bullets: restWhy.bullets, sections: restWhy.sections,
       }));
     } else if (sp) {
       picks.push(finalizeOutcome(sp, {
@@ -560,7 +561,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         why: sp.rationale?.headline || `${sp.selection?.label}.`,
         whyShort: 'Lean, coin flip',
         note: `A lean, not a pick: across ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games since 2008, season scoring margins have not beaten the closing spread at any gap size.`,
-        bullets: nbaReasoning(sp, { kind: 'spread', rest, driver: 'ratings', games: NBA_OUTCOME_CAL.games }).bullets,
+        ...pickText(nbaReasoning(sp, { kind: 'spread', rest, driver: 'ratings', games: NBA_OUTCOME_CAL.games })),
       }));
     }
 
@@ -578,7 +579,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
           prob, tier: totTier, record: { ...rec }, driver: 'live_totals',
           why: totWhy.why,
           whyShort: totWhy.whyShort,
-          bullets: totWhy.bullets,
+          bullets: totWhy.bullets, sections: totWhy.sections,
         }),
         _keepTier: true,
         outcome: {
@@ -592,7 +593,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         why: tot.rationale?.headline || `${tot.selection?.label}.`,
         whyShort: 'Lean, coin flip',
         note: 'A lean, not a pick: since 2008, recent scoring has not beaten the closing total, so this is close to a coin flip.',
-        bullets: nbaReasoning(tot, { kind: 'total', rest }).bullets,
+        ...pickText(nbaReasoning(tot, { kind: 'total', rest })),
       }));
     }
 
@@ -614,7 +615,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         prob: wo.prob, reason: 'winner_only', driver: 'market',
         why: `Most likely winner: ${name(team)}, ${pctText(wo.prob, 0)} to win with the vig removed. Called for the record; our picks are spreads and totals.`,
         whyShort: `${name(team)} to win, ${pctText(wo.prob, 0)}`,
-        bullets: nbaReasoning({ ...ml, selection: { ...(ml.selection || {}), side: wo.side } }, { kind: 'winner', prob: wo.prob, rest }).bullets,
+        ...pickText(nbaReasoning({ ...ml, selection: { ...(ml.selection || {}), side: wo.side } }, { kind: 'winner', prob: wo.prob, rest })),
       }));
     } else if (ml) {
       picks.push(finalizeOutcome(ml, { prob: isNum(ml.modelProb) ? ml.modelProb : 0.5, reason: 'winner_only', driver: 'market', why: ml.rationale?.headline || '', whyShort: 'Tracked' }));

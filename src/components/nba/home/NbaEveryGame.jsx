@@ -16,9 +16,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { NbaLogo, Matchup, TeamText } from './NbaTeamTag';
 import { SectionHead, ScoreRing } from '../../nfl/home/HomeParts';
 import { tipShort } from './nbaFormat';
-import { HELD_BACK, MARKET_NAME, bestPerGame, isMaximusPick, nbaPickSummary, pickedTeam, rankMarket, score } from './nbaPickHelpers';
+import { HELD_BACK, MARKET_NAME, bestPerGame, isMaximusPick, hasEvidence, nbaPickSummary, pickedTeam, rankMarket, score } from './nbaPickHelpers';
 import { trackFilterChange } from '../../../analytics/sportEvents';
 import h from '../../nfl/home/home.module.css';
+import ev from './nbaPickEvidence.module.css';
+import { Evidence, KeyNumbers } from './NbaPickEvidence';
 
 const TABS = [
   { key: 'overall', label: 'Overall' },
@@ -60,7 +62,16 @@ function Row({ pick, rank, showMarket }) {
         <Matchup away={m.awayTeam} home={m.homeTeam} size={16} />
         <span>{tipShort(m.startTime)}</span>
       </div>
-      {why && <p className={h.evWhy}><TeamText text={why} size={14} /></p>}
+      <div className={h.evWhy}>
+        {why && <p className={ev.rowWhy}><TeamText text={why} size={14} /></p>}
+        {hasEvidence(pick) && (
+          <details className={`${h.why} ${ev.rowMore}`}>
+            <summary>The full reasoning</summary>
+            <KeyNumbers pick={pick} />
+            <Evidence pick={pick} />
+          </details>
+        )}
+      </div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );

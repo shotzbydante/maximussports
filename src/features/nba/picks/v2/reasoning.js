@@ -24,6 +24,13 @@ const poss = (name) => (/s$/.test(name) ? `${name}’` : `${name}’s`);
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const nick = (t, fallback) => nbaNickname(t?.slug) || t?.name || t?.shortName || fallback;
 
+/** A keyed line of reasoning, so a page can draw the number beside the sentence. */
+const S = (key, text) => (text ? { key, text } : null);
+const done = (out, sections) => {
+  const list = sections.filter(Boolean);
+  return { ...out, sections: list, bullets: list.map((x) => x.text) };
+};
+
 const NO_INJURIES = 'The model has no injury report yet, so check the lineups before tip.';
 
 /** Where the projected total came from, in plain words. */
@@ -100,7 +107,7 @@ function totalReasoning(pick, { tier, prob, record, rest }) {
   const f = totalFacts(pick);
   const label = pick.selection?.label || `${f.over ? 'Over' : 'Under'} ${f.line}`;
   const restLine = restSentence(rest, f.away, f.home);
-  const lead = [f.projection, f.recent, f.trend, formLine(f.away, f.af), formLine(f.home, f.hf)].filter(Boolean);
+  const lead = [S('projection', f.projection), S('recent', f.recent), S('trend', f.trend), S('form_away', formLine(f.away, f.af)), S('form_home', formLine(f.home, f.hf))];
 
   if (tier && record && isNum(prob)) {
     const kind = tier === 'tier1' ? 'Top Play' : 'Recommended';
@@ -109,21 +116,16 @@ function totalReasoning(pick, { tier, prob, record, rest }) {
     const read = isNum(f.fair) && isNum(f.line)
       ? `Our projection is ${r1(f.fair)} points against a total of ${f.line}${f.agree === 'agree' ? `, and both teams’ recent games have run ${f.over ? 'over' : 'under'} it` : ''}.`
       : `${label}.`;
-    return {
+    return done({
       why: `${read} ${kind} NBA totals are ${record.won}-${record.lost} this season, graded live.`,
       whyShort: isNum(f.fair) && isNum(f.line) ? `Projection ${r1(f.fair)}, total ${f.line}` : `${kind} total`,
-      bullets: [...lead, track, restLine, priceSentence(pick), NO_INJURIES].filter(Boolean),
-    };
+    }, [...lead, S('record', track), S('rest', restLine), S('price', priceSentence(pick)), S('injuries', NO_INJURIES)]);
   }
 
   const note = 'A lean, not a pick: since 2008, recent scoring has not beaten the closing total, so this is close to a coin flip.';
   const read = f.projection || f.recent || `${label}.`;
-  return {
-    why: read,
-    whyShort: 'Lean, coin flip',
-    note,
-    bullets: [note, ...lead, restLine, NO_INJURIES].filter(Boolean),
-  };
+  return done({ why: read, whyShort: 'Lean, coin flip', note },
+    [S('lean', note), ...lead, S('rest', restLine), S('injuries', NO_INJURIES)]);
 }
 
 /* ── Spreads ────────────────────────────────────────────────────────── */
@@ -167,31 +169,26 @@ function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGam
   if (driver === 'rest' && tier && record && isNum(prob)) {
     const rec = recordText(record);
     const spot = `The ${home} played last night and the ${away} did not.`;
-    return {
+    return done({
       why: `${spot} Since 2008, road teams in that spot have covered ${rec}. Win chance ${pct(prob)} on ${away} ${lineText}, after shrinking that toward 50%.`,
       whyShort: `Rested road team, ${pct(prob, 0)} to cover`,
-      bullets: [
-        spot,
-        `Since 2008, rested road teams against a home team on the second night of a back-to-back have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`,
-        'It has held up in every era: 537-490 through 2019 and 454-379 since.',
-        ratings,
-        recent,
-        priceSentence(pick),
-        NO_INJURIES,
-      ].filter(Boolean),
-    };
+    }, [
+      S('rest', spot),
+      S('record', `Since 2008, rested road teams against a home team on the second night of a back-to-back have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`),
+      S('eras', 'It has held up in every era: 537-490 through 2019 and 454-379 since.'),
+      S('ratings', ratings),
+      S('margins', recent),
+      S('price', priceSentence(pick)),
+      S('injuries', NO_INJURIES),
+    ]);
   }
 
   const note = `A lean, not a pick: across ${isNum(calGames) ? calGames.toLocaleString('en-US') : 'thousands of'} games since 2008, season scoring margins have not beaten the closing spread at any gap size.`;
   const read = ratings
     ? `${ratings} The ${team} are ${!isNum(line) ? 'the side' : line > 0 ? `getting ${line}` : line < 0 ? `laying ${Math.abs(line)}` : 'at pick’em'}.`
     : (pick.rationale?.headline || `${pick.selection?.label || team}.`);
-  return {
-    why: read,
-    whyShort: 'Lean, coin flip',
-    note,
-    bullets: [note, read, recent, restSentence(rest, away, home), NO_INJURIES].filter(Boolean),
-  };
+  return done({ why: read, whyShort: 'Lean, coin flip', note },
+    [S('lean', note), S('ratings', read), S('margins', recent), S('rest', restSentence(rest, away, home)), S('injuries', NO_INJURIES)]);
 }
 
 /* ── Winner ─────────────────────────────────────────────────────────── */
@@ -202,26 +199,22 @@ function winnerReasoning(pick, { prob, rest }) {
   const home = nick(m.homeTeam, 'home team');
   const team = pick.selection?.side === 'home' ? home : away;
   const why = `Most likely winner: ${team}, ${pct(prob, 0)} to win with the vig removed. Called for the record; our picks are spreads and totals.`;
-  return {
-    why,
-    whyShort: `${team} to win, ${pct(prob, 0)}`,
-    bullets: [
-      `The books, with the vig removed, give the ${team} a ${pct(prob, 0)} chance to win.`,
-      'Called for the record so you can see how often we name the winner. Our picks are spreads and totals.',
-      recentMargins(pick, away, home),
-      restSentence(rest, away, home),
-    ].filter(Boolean),
-  };
+  return done({ why, whyShort: `${team} to win, ${pct(prob, 0)}` }, [
+    S('market', `The books, with the vig removed, give the ${team} a ${pct(prob, 0)} chance to win.`),
+    S('tracked', 'Called for the record so you can see how often we name the winner. Our picks are spreads and totals.'),
+    S('margins', recentMargins(pick, away, home)),
+    S('rest', restSentence(rest, away, home)),
+  ]);
 }
 
 /**
  * @param {object} pick  an NBA pick from makePick
  * @param {{ kind:'total'|'spread'|'winner', tier?:string|null, prob?:number, record?:{won,lost}|null,
  *           rest?:object|null, driver?:string|null, games?:number }} ctx
- * @returns {{ why:string, whyShort:string, bullets:string[], note?:string }}
+ * @returns {{ why:string, whyShort:string, bullets:string[], sections:Array<{key:string,text:string}>, note?:string }}
  */
 export function nbaReasoning(pick, ctx = {}) {
-  if (!pick) return { why: '', whyShort: '', bullets: [] };
+  if (!pick) return { why: '', whyShort: '', bullets: [], sections: [] };
   if (ctx.kind === 'total') return totalReasoning(pick, ctx);
   if (ctx.kind === 'spread') return spreadReasoning(pick, ctx);
   return winnerReasoning(pick, ctx);

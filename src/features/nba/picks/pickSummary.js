@@ -38,6 +38,9 @@ export const HELD_BACK = {
   data_gap: 'Thin data',
 };
 
+/** The pick carries keyed lines of reasoning (v2/reasoning.js) a page can chart. */
+export const hasEvidence = (p) => (p?.rationale?.sections?.length || 0) > 0;
+
 export const isMaximusPick = (p) => p?.pickRole === 'hero';
 
 /** One of Maximus's picks that is there so the list has a team pick, not on conviction. */

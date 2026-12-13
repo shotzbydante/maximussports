@@ -24,6 +24,7 @@ import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET, leanPicks, nbaPickSummary, pickedTeam, recordText, score, splitByStart, topPicksWithTeams } from './nbaPickHelpers';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 import h from '../../nfl/home/home.module.css';
+import ev from './nbaPickEvidence.module.css';
 
 const HOME_MAX = 5;
 const LEAN_MAX = 6;
@@ -117,7 +118,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
   }, [board, total, full, toPlay.length, leans.length]);
 
   const cards = shown.length > 0 && (
-    <div className={`${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
+    <div className={full ? ev.tickets : `${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
       {shown.map((p, i) => (
         <NbaPickCard
           key={p.id}
@@ -127,6 +128,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
           to={full ? undefined : insights}
           asOf={board?.generatedAt}
           reasoning={full}
+          reasoningOpen={full && i === 0}
         >
           {full && !hasReasoning(p) && <Numbers pick={p} />}
         </NbaPickCard>
@@ -155,8 +157,8 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
         <b className={h.noteLead}>No pick clears the bar yet.</b>{' '}
         This is the closest call on tonight’s board: a lean, tracked and graded, not a pick.
       </p>
-      <div className={`${h.picks} ${h.picksOne}`} role="list">
-        <NbaPickCard pick={closest} game={gameById.get(String(closest.gameId)) || null} asOf={board?.generatedAt} lean reasoning>
+      <div className={ev.tickets} role="list">
+        <NbaPickCard pick={closest} game={gameById.get(String(closest.gameId)) || null} asOf={board?.generatedAt} lean reasoning reasoningOpen>
           {!hasReasoning(closest) && <Numbers pick={closest} />}
         </NbaPickCard>
       </div>
