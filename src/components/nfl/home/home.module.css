@@ -905,3 +905,6 @@ a.raceRow:hover { background: var(--wash); color: var(--ink); }
 
 /* In-page jump target (CalledPick "See this week's picks"): clears the sticky header. */
 .anchor { scroll-margin-top: 72px; display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+
+/* A game already in the bet slip is tinted, the way a chosen price is on a sportsbook. */
+.evRow:has([data-slip-button][aria-pressed="true"]) { background: rgba(22, 104, 227, 0.05); }

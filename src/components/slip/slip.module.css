@@ -159,36 +159,7 @@
 
 .footActions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
-.pill {
-  position: fixed;
-  left: 12px;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px 0 6px;
-  border-radius: 999px;
-  background: #0b1b33;
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: 0 6px 20px rgba(11, 27, 51, 0.28);
-}
-.pillCount {
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #38bdf8;
-  color: #0b1b33;
-  font-variant-numeric: tabular-nums;
-}
-@media print { .pill { display: none; } }
+
 
 /* ── Called-it strip ────────────────────────────────────────────────── */
 .called {
