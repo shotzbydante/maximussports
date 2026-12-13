@@ -16,16 +16,28 @@ export function markWelcome({ sport, placement } = {}, { storage = safeStorage()
   try { storage?.setItem(KEY, JSON.stringify({ sport: sport || null, placement: placement || null, at: now })); } catch { /* private mode */ }
 }
 
-/** The note, once: it is removed as it is read. Null when there is none or it is stale. */
-export function takeWelcome({ storage = safeStorage(), now = Date.now() } = {}) {
+/** The note, without spending it. Null when there is none or it is stale. */
+export function peekWelcome({ storage = safeStorage(), now = Date.now() } = {}) {
   let raw = null;
-  try { raw = storage?.getItem(KEY); storage?.removeItem(KEY); } catch { return null; }
+  try { raw = storage?.getItem(KEY); } catch { return null; }
   if (!raw) return null;
   try {
     const v = JSON.parse(raw);
     if (!v || typeof v.at !== 'number' || now - v.at > WELCOME_MAX_AGE_MS || now < v.at) return null;
     return { sport: v.sport || null, placement: v.placement || null };
   } catch { return null; }
+}
+
+/** Spends the note, once it has been shown. */
+export function clearWelcome({ storage = safeStorage() } = {}) {
+  try { storage?.removeItem(KEY); } catch { /* private mode */ }
+}
+
+/** The note, once: it is removed as it is read. */
+export function takeWelcome(opts = {}) {
+  const v = peekWelcome(opts);
+  clearWelcome(opts);
+  return v;
 }
 
 function safeStorage() {

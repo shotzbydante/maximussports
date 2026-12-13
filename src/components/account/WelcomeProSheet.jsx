@@ -11,21 +11,36 @@
  * Events: welcome_pro_viewed (from the card, source 'inline'),
  * welcome_pro_dismissed { sport }; checkout placement 'welcome_inline'.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usePlan } from '../../hooks/usePlan';
 import { track } from '../../analytics/index';
-import { takeWelcome } from '../../features/account/welcomeAfterSignup';
+import { peekWelcome, clearWelcome } from '../../features/account/welcomeAfterSignup';
 import WelcomeProCard from './WelcomeProCard';
 import s from './WelcomeProSheet.module.css';
+
+/** Long enough to outlast the reload that ends a sign-up. */
+const SHOW_DELAY_MS = 1500;
 
 export default function WelcomeProSheet() {
   const { user } = useAuth();
   const { planTier, isLoading } = usePlan();
-  // Read once, when the sheet mounts: Layout mounts it only once someone is signed in.
-  const [note, setNote] = useState(() => takeWelcome());
+  // Read when the sheet mounts: Layout mounts it only once someone is signed in.
+  const [note, setNote] = useState(() => peekWelcome());
+  const [ready, setReady] = useState(false);
+  const show = !!note && !!user && !isLoading && planTier === 'free';
 
-  if (!note || !user || isLoading || planTier !== 'free') return null;
+  // The page that took the code is signed in for a moment before it reloads
+  // through /auth/callback. Until Dec 13 2026 the sheet mounted there, spent the
+  // note, and vanished with the reload, so the 6:19 AM sign-up never saw it.
+  // Now the note is spent only once the sheet has been up for SHOW_DELAY_MS.
+  useEffect(() => {
+    if (!show) return undefined;
+    const t = setTimeout(() => { clearWelcome(); setReady(true); }, SHOW_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [show]);
+
+  if (!show || !ready) return null;
 
   const close = () => { track('welcome_pro_dismissed', { sport: note.sport }); setNote(null); };
 
