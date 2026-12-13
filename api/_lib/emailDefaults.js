@@ -38,6 +38,10 @@ export const DEFAULT_EMAIL_PREFS = {
   // For an account with no stored choice this follows nfl_picks.
   nfl_team_picks:      true,
 
+  // Called it: a pick this person looked at that went on to win, any sport.
+  // For an account with no stored choice this follows global_briefing.
+  called_it:           true,
+
   // MLB
   mlb_briefing:        true,
   mlb_team_digest:     false,
@@ -117,6 +121,10 @@ export function resolvePreferences(stored) {
   // The followed-team pick note is newer still: it follows the NFL Picks choice.
   if (!migrated || typeof migrated.nfl_team_picks !== 'boolean') {
     resolved.nfl_team_picks = resolved.nfl_picks === true;
+  }
+  // Called-it alerts are newest: they follow the daily-brief choice.
+  if (!migrated || typeof migrated.called_it !== 'boolean') {
+    resolved.called_it = resolved.global_briefing === true;
   }
   return resolved;
 }

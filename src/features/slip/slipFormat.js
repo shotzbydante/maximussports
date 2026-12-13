@@ -34,3 +34,11 @@ export function slipSummary(items) {
   if (n === 0) return 'No picks yet';
   return `${n} ${n === 1 ? 'pick' : 'picks'}${sports > 1 ? ` across ${sports} sports` : ''}`;
 }
+
+/** "Over 223.5 hit, plus 2 more you looked at." */
+export function calledItLine(data) {
+  const hits = Array.isArray(data?.hits) ? data.hits : [];
+  if (hits.length === 0) return null;
+  const extra = hits.length - 1 + (Number(data.more) || 0);
+  return extra > 0 ? `${hits[0].label} hit, plus ${extra} more you looked at.` : `${hits[0].label} hit. You looked at it before the game.`;
+}

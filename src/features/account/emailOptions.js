@@ -23,6 +23,13 @@ export const EMAIL_OPTIONS = [
     description: 'One email for every sport in season: the stories that matter, the day’s best picks with prices, and last night’s results.',
   },
   {
+    id: 'called_it',
+    keys: ['called_it'],
+    label: 'Called it',
+    when: 'The morning after, only when one hits',
+    description: 'A short note when a pick you looked at went on to win, in any sport, with how the rest of the picks you viewed did.',
+  },
+  {
     id: 'nfl',
     // nfl_team_picks: a short note when a recommended pick lands on a followed team's game.
     keys: ['nfl_picks', 'nfl_team_picks'],
