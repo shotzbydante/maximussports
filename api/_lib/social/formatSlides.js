@@ -5,7 +5,7 @@
  * idea a slide, large type, a reason to swipe on the cover.
  */
 import { normalizeStyle, palette } from '../../../src/features/social/calledItStyle.js';
-import { badge, brandSeal, check, esc, fitTitle, foot, header, page, sportTag, slidesFor as calledItSlides } from './calledItSlides.js';
+import { badge, check, endMark, proofMark, esc, fitTitle, foot, header, page, sportTag, slidesFor as calledItSlides } from './calledItSlides.js';
 
 const pct = (v) => `${(Number(v) * 100).toFixed(1)}%`;
 const american = (n) => (Number(n) > 0 ? `+${Number(n)}` : `${Number(n)}`);
@@ -88,7 +88,7 @@ function teaseCover(deck, a, cfg) {
     <div style="position:absolute;inset:0;background:repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 12px)"></div>
   </div>
   <div style="position:relative;color:#fff">${sportTag(deck, { ...a, logo: a.logoWhite ?? a.logo }, `<span style="color:#fff;opacity:.92">${kick}</span>`)}</div>
-  <div style="position:absolute;right:76px;top:980px">${brandSeal(deck, a, 190)}</div>
+  <div style="position:absolute;right:74px;top:1000px">${proofMark(a, 'avatar', 150)}</div>
   <div style="position:absolute;left:110px;top:236px">${disc(deck.away, 280, a.logos)}</div>
   <div style="position:absolute;right:110px;top:236px">${disc(deck.home, 280, a.logos)}</div>
   <div class="m" style="position:absolute;left:490px;top:326px;width:100px;height:100px;border-radius:50%;background:#0b1b33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;letter-spacing:.06em;box-shadow:0 0 0 6px rgba(255,255,255,.85)">AT</div>
@@ -98,7 +98,7 @@ function teaseCover(deck, a, cfg) {
     </div>
     <div class="b" style="font-size:31px;margin-top:22px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
     <div class="lab" style="margin-top:44px;color:var(--soft)">Our call · ${esc(deck.marketWord)}${deck.topPlay ? ' · Top Play' : ''}</div>
-    <div class="m ${light ? 'ht' : 'hc'} num" style="font-size:${fitCall(call, 150, a.seal ? 690 : 944)}px;line-height:1;letter-spacing:-.035em;margin-top:10px;white-space:nowrap">${esc(call)}</div>
+    <div class="m ${light ? 'ht' : 'hc'} num" style="font-size:${fitCall(call, 150, a.proof?.avatar ? 740 : 944)}px;line-height:1;letter-spacing:-.035em;margin-top:10px;white-space:nowrap">${esc(call)}</div>
     ${c ? `<div class="row" style="gap:18px;margin-top:26px">
       <div class="row" style="gap:6px;align-items:flex-end">${[0, 1, 2].map((i) => `<span style="display:inline-block;width:16px;height:${20 + i * 11}px;border-radius:4px;background:${i < c.bars ? 'linear-gradient(180deg,#ffc24a,#ff781f 55%,#ef3321)' : light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.18)'}"></span>`).join('')}</div>
       <span class="m" style="font-size:30px">${esc(c.label)}</span>
@@ -140,8 +140,8 @@ function teaseCta(deck, a, cfg) {
   const p = deck.proof;
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:90px;height:${p ? 380 : 470}px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
-  <div style="position:absolute;left:68px;right:68px;top:${p ? 500 : 620}px;text-align:center">
+  ${endMark(a, p ? 70 : 90, p ? 320 : 460)}
+  <div style="position:absolute;left:68px;right:68px;top:${p ? 440 : 620}px;text-align:center">
     <div class="kick hot">The best price and the book</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">On the<br><span class="ht">board.</span></div>
     ${p ? `<div class="card" style="display:inline-block;margin-top:34px;padding:22px 38px;text-align:center">
@@ -190,7 +190,7 @@ function explainerCta(deck, a, cfg) {
   const host = deck.link.replace(/^https?:\/\//, '');
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:110px;height:470px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
+  ${endMark(a)}
   <div style="position:absolute;left:68px;right:68px;top:620px;text-align:center">
     <div class="kick hot">See it for yourself</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Every pick.<br><span class="ht">Every result.</span></div>

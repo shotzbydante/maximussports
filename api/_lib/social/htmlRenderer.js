@@ -78,7 +78,7 @@ async function fetchBytes(url, fetcher = fetch) {
 }
 
 /** Fonts, the white and navy wordmarks and a mascot: from the deployment's files, else from the live site. */
-export async function loadBrandAssets(mascot, site = 'https://maximussports.ai', fetcher = fetch, leagueLogo = null, sealAvatar = null) {
+export async function loadBrandAssets(mascot, site = 'https://maximussports.ai', fetcher = fetch, leagueLogo = null, proofFiles = null) {
   const font = (w) => dataUri(readFirst([join(here, 'assets', `manrope-latin-${w}-normal.woff2`)]), 'font/woff2');
   const local = (rel) => readFirst([join(process.cwd(), 'public', rel), join(here, '../../../public', rel)]);
   const logo = local('brand/logo-white.png') ?? (await fetchBytes(`${site}/brand/logo-white.png`, fetcher));
@@ -87,10 +87,13 @@ export async function loadBrandAssets(mascot, site = 'https://maximussports.ai',
   // A league mark (the NCAA disc for college hoops), shrunk so it does not bloat every page.
   const leagueRaw = leagueLogo ? local(leagueLogo) ?? (await fetchBytes(`${site}/${leagueLogo}`, fetcher)) : null;
   const league = leagueRaw ? await sharp(leagueRaw).resize(200, 200, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer().catch(() => null) : null;
-  // The seal's head, shrunk: it is drawn about 140px wide.
-  const sealRaw = sealAvatar ? local(`brand/${sealAvatar}`) ?? (await fetchBytes(`${site}/brand/${sealAvatar}`, fetcher)) : null;
-  const seal = sealRaw ? await sharp(sealRaw).resize({ width: 320 }).webp({ quality: 88 }).toBuffer().catch(() => null) : null;
-  return { font500: font(500), font700: font(700), font800: font(800), logo: dataUri(logo, 'image/png'), logoNavy: dataUri(logoNavy, 'image/png'), mascot: dataUri(m, 'image/webp'), league: dataUri(league, 'image/png'), seal: dataUri(seal, 'image/webp') };
+  // The Public Proof marks ({ seal, receipt, avatar } -> brand/proof/*.webp), already sized for slides.
+  const proof = {};
+  for (const [role, file] of Object.entries(proofFiles ?? {})) {
+    const buf = local(`brand/${file}`) ?? (await fetchBytes(`${site}/brand/${file}`, fetcher));
+    if (buf) proof[role] = dataUri(buf, 'image/webp');
+  }
+  return { font500: font(500), font700: font(700), font800: font(800), logo: dataUri(logo, 'image/png'), logoNavy: dataUri(logoNavy, 'image/png'), mascot: dataUri(m, 'image/webp'), league: dataUri(league, 'image/png'), proof };
 }
 
 /** Team logos as data URIs, keyed by their URL. Only ESPN's CDN is fetched. */

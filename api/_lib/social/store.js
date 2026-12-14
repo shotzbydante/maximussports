@@ -16,7 +16,7 @@ import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
-import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, nextGround, normalizeDays, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
+import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, nextGround, normalizeDays, palette, proofFile, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
 import { slidesFor } from './formatSlides.js';
 import { CALL_TIERS, buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
@@ -347,8 +347,8 @@ export async function gridLook(db, style, sport, slateDate, shift = 0, at = new 
 
 const given = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null && v !== ''));
 
-// The seal on the grid covers: the flat mascot's head, by sport.
-const sealFile = (cfg) => `avatar/${cfg.mascot.split('-')[0]}-m.webp`;
+// The Public Proof marks for this sport and ground (an explainer has no sport: NBA blue).
+const proofFiles = (deck, light) => Object.fromEntries(['seal', 'receipt', 'avatar'].map((r) => [r, proofFile(r, deck.sport ?? 'nba', light)]));
 const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('-3d', '-2d') : style.mascot === 'none' ? null : cfg.mascot);
 
 /** Draws a deck's slides and uploads them. Returns [{ name, path, url }]. */
@@ -358,7 +358,7 @@ async function drawSlides(db, deck, fetcher) {
   const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
-    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null, sealFile(cfg)),
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null, proofFiles(deck, palette(style.theme, style.ink).light)),
     loadLogos([...(deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));

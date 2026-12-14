@@ -25,10 +25,19 @@ export const THEMES = {
 export const GROUNDS = { dark: 'midnight', light: 'paper' };
 export const groundOf = (theme) => (theme === 'paper' || theme === 'ice' || theme === 'dune' ? 'light' : 'dark');
 export const nextGround = (prevTheme) => (prevTheme && groundOf(prevTheme) === 'dark' ? GROUNDS.light : GROUNDS.dark);
+/**
+ * The Public Proof marks (Dec 2026 design system, public/brand/proof/):
+ *   seal    detailed ring seal, 220px and up: end cards
+ *   receipt horizontal "GRADED IN PUBLIC" stamp: the Called It cover
+ *   avatar  text-free face in the accent ring, 48-160px: the tease, watermarks
+ * Each comes per sport and per tone (dark or light ground).
+ */
+export const proofFile = (role, sport, light) => `proof/${role}_${SPORT_MARKS[sport]?.proof ?? 'nba'}_${light ? 'light' : 'dark'}.webp`;
 export const SPORT_MARKS = {
-  nba: { label: 'NBA', color: '#1668e3', ink: '#ffffff' },
-  ncaam: { label: 'College hoops', color: '#f26a12', ink: '#ffffff' },
-  nfl: { label: 'NFL', color: '#f2b705', ink: '#0b1b33' },
+  // One source of truth for the sport accent: the tag and the proof marks (public/brand/proof/) share it.
+  nba: { label: 'NBA', color: '#327BFF', ink: '#ffffff', proof: 'nba' },
+  ncaam: { label: 'College hoops', color: '#FF741E', ink: '#0A1B35', proof: 'college' },
+  nfl: { label: 'NFL', color: '#FFC229', ink: '#0A1B35', proof: 'nfl' },
 };
 export const THEME_KEYS = Object.keys(THEMES);
 export const DEFAULT_THEME = 'midnight';
