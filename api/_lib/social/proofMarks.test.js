@@ -9,7 +9,10 @@ describe('public proof marks', () => {
       const f = proofFile(role, sport, light);
       expect(existsSync(join(process.cwd(), 'public/brand', f)), f).toBe(true);
     }
-    expect(proofFile('receipt', 'ncaam', true)).toBe('proof/receipt_college_light.webp');
+    // NBA and college use the refreshed V2 seal for every badge (cover stamp, tease avatar, end card).
+    expect(proofFile('receipt', 'ncaam', true)).toBe('proof/seal_college_light.webp');
+    expect(proofFile('avatar', 'nba', false)).toBe('proof/seal_nba_dark.webp');
+    expect(proofFile('receipt', 'nfl', true)).toBe('proof/receipt_nfl_light.webp');
     expect(proofFile('avatar', 'nfl', false)).toBe('proof/avatar_nfl_dark.webp');
   });
 });
