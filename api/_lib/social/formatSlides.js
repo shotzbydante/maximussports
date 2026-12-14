@@ -5,7 +5,7 @@
  * idea a slide, large type, a reason to swipe on the cover.
  */
 import { normalizeStyle, palette } from '../../../src/features/social/calledItStyle.js';
-import { badge, check, esc, fitTitle, foot, header, page, slidesFor as calledItSlides } from './calledItSlides.js';
+import { badge, brandSeal, check, esc, fitTitle, foot, header, page, sportTag, slidesFor as calledItSlides } from './calledItSlides.js';
 
 const pct = (v) => `${(Number(v) * 100).toFixed(1)}%`;
 const american = (n) => (Number(n) > 0 ? `+${Number(n)}` : `${Number(n)}`);
@@ -13,10 +13,9 @@ const american = (n) => (Number(n) > 0 ? `+${Number(n)}` : `${Number(n)}`);
 function assetsFor(deck, raw) {
   const style = normalizeStyle(deck.style);
   const pal = palette(style.theme, style.ink);
-  return { ...raw, palette: pal, logo: pal.light && raw.logoNavy ? raw.logoNavy : raw.logo, mascot: style.mascot === 'none' ? null : raw.mascot, flat: style.mascot === '2d' };
+  return { ...raw, palette: pal, logo: pal.light && raw.logoNavy ? raw.logoNavy : raw.logo, mascot: style.mascot === 'none' ? null : raw.mascot, flat: style.mascot === '2d', logoWhite: raw.logo };
 }
 
-const lock = (size, color) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3"/></svg>`;
 
 // ── Tease ──────────────────────────────────────────────────────────────────
 
@@ -61,33 +60,52 @@ function teaseCalls(deck, a, cfg) {
   ${foot(a, 'Swipe for why it made the cut', true)}`);
 }
 
+/** A team logo on a white disc, large, for the face-off panels. */
+function disc(team, size, logos) {
+  const src = team.logo && logos[team.logo];
+  const inner = src
+    ? `<img src="${src}" style="width:${Math.round(size * 0.72)}px;height:${Math.round(size * 0.72)}px;object-fit:contain">`
+    : `<span class="m" style="font-size:${Math.round(size * 0.26)}px;color:${esc(team.color)}">${esc(team.abbr || team.name.slice(0, 3))}</span>`;
+  return `<span class="badge" style="width:${size}px;height:${size}px;background:#fff;box-shadow:0 0 0 10px rgba(255,255,255,.22), 0 30px 60px -20px rgba(0,0,0,.55)">${inner}</span>`;
+}
+
+/**
+ * The "Face-off" cover (grid system, Dec 2026): the two teams' colours split
+ * the top of the tile, their logos face each other, and the call sits below
+ * in the biggest type on the slide. Team colours change every day, so two
+ * teases never look alike, while the layout says "tonight's play" at a glance.
+ */
 function teaseCover(deck, a, cfg) {
+  const light = a.palette.light;
+  const c = deck.conviction;
+  const kick = `${esc(deck.when)} · ${esc(deck.tipEt)}`;
+  const call = deck.call ?? 'On the board';
   return page(a, cfg.field, `
-  <div style="position:absolute;inset:0;background:radial-gradient(60% 40% at 70% 34%, rgba(255,120,31,.22), transparent 70%)"></div>
-  <div style="position:relative">
-    <div class="kick row" style="gap:16px">${a.league ? `<img src="${a.league}" style="height:58px;width:58px">` : ''}<span><span class="cold">${esc(deck.sportLabel)} · ${esc(deck.day)}</span> <span class="hot">· ${esc(deck.when)}</span></span></div>
-    <div class="m" style="margin-top:18px;font-size:${fitTitle('Locked', 'in.')}px;line-height:.9;letter-spacing:-.04em;transform:skewX(-8deg);white-space:nowrap">Locked <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">in.</span></div>
-    <div class="line" style="width:460px;margin-top:22px"></div>
-    <div class="m" style="margin-top:22px;width:${a.mascot ? 600 : 944}px;font-size:34px;line-height:1.3;color:var(--muted)">${esc(deck.when)}'s ${deck.topPlay ? 'Top Play' : 'top recommended play'} is on the board.</div>
+  <div style="position:absolute;left:0;top:0;width:1080px;height:760px;-webkit-mask-image:linear-gradient(180deg,#000 58%,transparent 100%);mask-image:linear-gradient(180deg,#000 58%,transparent 100%)">
+    <div style="position:absolute;inset:0;background:${esc(deck.away.color)};clip-path:polygon(0 0,620px 0,460px 760px,0 760px)"></div>
+    <div style="position:absolute;inset:0;background:${esc(deck.home.color)};clip-path:polygon(620px 0,1080px 0,1080px 760px,460px 760px)"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(5,12,26,.55) 0%, rgba(5,12,26,.06) 32%, rgba(5,12,26,0) 100%)"></div>
+    <div style="position:absolute;inset:0;background:repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 12px)"></div>
   </div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 40 : 10}px;top:${a.flat ? 250 : 220}px;height:${a.flat ? 380 : 430}px;transform:rotate(6deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
-  <div class="card" style="position:absolute;left:68px;right:68px;top:560px;padding:40px 44px;border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e, 0 24px 60px -24px rgba(0,0,0,.75)">
-    <div class="row" style="gap:22px">
-      ${badge(deck.away, 112, a.logos)}<span class="m" style="font-size:30px;color:#94a3b8">@</span>${badge(deck.home, 112, a.logos)}
-      <div style="flex:1"></div>
-      <span class="hit" style="width:78px;height:78px">${lock(44, '#fff')}</span>
+  <div style="position:relative;color:#fff">${sportTag(deck, { ...a, logo: a.logoWhite ?? a.logo }, `<span style="color:#fff;opacity:.92">${kick}</span>`)}</div>
+  <div style="position:absolute;right:76px;top:980px">${brandSeal(deck, a, 190)}</div>
+  <div style="position:absolute;left:110px;top:236px">${disc(deck.away, 280, a.logos)}</div>
+  <div style="position:absolute;right:110px;top:236px">${disc(deck.home, 280, a.logos)}</div>
+  <div class="m" style="position:absolute;left:490px;top:326px;width:100px;height:100px;border-radius:50%;background:#0b1b33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;letter-spacing:.06em;box-shadow:0 0 0 6px rgba(255,255,255,.85)">AT</div>
+  <div style="position:absolute;left:68px;right:68px;top:690px">
+    <div class="row" style="justify-content:space-between;align-items:flex-end;gap:20px">
+      <div class="m" style="font-size:96px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">Locked <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">in.</span></div>
     </div>
-    <div class="m" style="font-size:52px;line-height:1.05;letter-spacing:-.02em;margin-top:28px">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
-    <div style="font-size:26px;color:#6b7b93;margin-top:8px">${esc(deck.tipEt)}</div>
-    <div style="height:2px;background:#eef2f7;margin:28px 0"></div>
-    <div class="lab">Our call · ${esc(deck.marketWord)}</div>
-    <div class="row" style="justify-content:space-between;align-items:center;gap:24px;margin-top:10px">
-      <div class="m hc" style="font-size:${fitCall(deck.call, 66)}px;line-height:1;letter-spacing:-.02em;white-space:nowrap">${esc(deck.call)}</div>
-      ${meter(deck.conviction, 1)}
-    </div>
+    <div class="b" style="font-size:31px;margin-top:22px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
+    <div class="lab" style="margin-top:44px;color:var(--soft)">Our call · ${esc(deck.marketWord)}${deck.topPlay ? ' · Top Play' : ''}</div>
+    <div class="m ${light ? 'ht' : 'hc'} num" style="font-size:${fitCall(call, 150, a.seal ? 690 : 944)}px;line-height:1;letter-spacing:-.035em;margin-top:10px;white-space:nowrap">${esc(call)}</div>
+    ${c ? `<div class="row" style="gap:18px;margin-top:26px">
+      <div class="row" style="gap:6px;align-items:flex-end">${[0, 1, 2].map((i) => `<span style="display:inline-block;width:16px;height:${20 + i * 11}px;border-radius:4px;background:${i < c.bars ? 'linear-gradient(180deg,#ffc24a,#ff781f 55%,#ef3321)' : light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.18)'}"></span>`).join('')}</div>
+      <span class="m" style="font-size:30px">${esc(c.label)}</span>
+      ${deck.winChance ? `<span style="font-size:28px;color:var(--muted)">· ${(deck.winChance * 100).toFixed(1)}% win chance</span>` : ''}</div>`
+    : deck.second ? `<div class="m" style="font-size:40px;margin-top:22px;color:var(--muted)">+ ${esc(deck.second)}</div>` : ''}
   </div>
-  <div style="position:absolute;left:68px;right:68px;top:1160px;font-size:24px;color:var(--muted);line-height:1.45">Locked at ${esc(deck.lockedPt)}, before ${esc(cfg.start)}. Graded in public after the ${esc(cfg.end)}.</div>
-  ${foot(a, 'Swipe for our read on both markets', true)}`);
+  ${foot({ ...a, logo: null }, 'Swipe for our read on both markets', true)}`);
 }
 
 function teaseWhy(deck, a, cfg) {
@@ -102,7 +120,7 @@ function teaseWhy(deck, a, cfg) {
   <div class="row" style="gap:16px;margin-top:26px">
     ${badge(deck.away, 68, a.logos)}<span class="m" style="font-size:22px;color:var(--soft)">@</span>${badge(deck.home, 68, a.logos)}
     <div style="min-width:0;margin-left:8px"><div class="m" style="font-size:32px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
-    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)} · ${esc(deck.conviction.label)}</div></div>
+    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)}${deck.conviction ? ` · ${esc(deck.conviction.label)}` : ''}</div></div>
   </div>
   <div style="margin-top:26px;display:grid;gap:16px">
     ${facts.map(([n, t], i) => `<div class="card row" style="padding:30px 36px;justify-content:space-between">

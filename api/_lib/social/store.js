@@ -16,7 +16,7 @@ import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
-import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, normalizeDays, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
+import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, nextGround, normalizeDays, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
 import { slidesFor } from './formatSlides.js';
 import { CALL_TIERS, buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
@@ -103,7 +103,7 @@ export async function saveSettings(db, input) {
     daily[k] = {
       enabled: Boolean(v.enabled),
       days: normalizeWindow(v.days ?? daily[k].days),
-      // 'rotate' keeps the daily colour cycle; it is resolved per slate when the recap is drawn.
+      // 'rotate' is the grid: resolved against the previous post when the recap is drawn.
       theme: theme === ROTATE ? ROTATE : look.theme,
       mascot: look.mascot,
       ink: look.ink,
@@ -324,8 +324,31 @@ export async function getPost(db, id) {
   return data ?? null;
 }
 
+/**
+ * The grid look (Dec 2026): a daily post on 'rotate' takes the opposite
+ * ground of the Instagram post just before it (posted, or scheduled earlier),
+ * Midnight after a light post and Paper after a dark one, so the profile grid
+ * reads as a checkerboard. With no earlier post it falls back to the calendar.
+ */
+export async function gridLook(db, style, sport, slateDate, shift = 0, at = new Date()) {
+  if (style?.theme !== ROTATE) return resolveDailyStyle(style ?? {}, sport, slateDate, shift);
+  const when = new Date(at ?? Date.now()).toISOString();
+  const pick = (rows) => (rows ?? []).find((r) => r.deck?.style?.theme && r.deck?.sendInstagram !== false);
+  const [posted, scheduled] = await Promise.all([
+    db.from('social_posts').select('deck, posted_at').eq('lifecycle_status', 'posted').lt('posted_at', when).order('posted_at', { ascending: false }).limit(6),
+    db.from('social_posts').select('deck, scheduled_for').eq('lifecycle_status', 'scheduled').lt('scheduled_for', when).order('scheduled_for', { ascending: false }).limit(6),
+  ]).catch(() => [{}, {}]);
+  const a = pick(posted?.data);
+  const b = pick(scheduled?.data);
+  const prev = a && b ? (Date.parse(b.scheduled_for) > Date.parse(a.posted_at) ? b : a) : a ?? b;
+  if (!prev) return resolveDailyStyle(style, sport, slateDate, shift);
+  return normalizeStyle({ ...style, theme: nextGround(prev.deck.style.theme), ink: 'auto' });
+}
+
 const given = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null && v !== ''));
 
+// The seal on the grid covers: the flat mascot's head, by sport.
+const sealFile = (cfg) => `avatar/${cfg.mascot.split('-')[0]}-m.webp`;
 const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('-3d', '-2d') : style.mascot === 'none' ? null : cfg.mascot);
 
 /** Draws a deck's slides and uploads them. Returns [{ name, path, url }]. */
@@ -335,7 +358,7 @@ async function drawSlides(db, deck, fetcher) {
   const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
-    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null),
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null, sealFile(cfg)),
     loadLogos([...(deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
@@ -365,8 +388,8 @@ export async function createCalledItPost(db, { sport, slateDate, days = 1, style
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
   // 'auto' (daily): last night, stretching to 2 or 3 days back when one night is too thin to celebrate.
   const spans = normalizeWindow(days) === AUTO_WINDOW ? AUTO_SPANS : [normalizeDays(days)];
-  // 'rotate' (daily) resolves to this sport's colour for this slate.
-  const look = resolveDailyStyle(style ?? {}, sport, slateDate);
+  // 'rotate' (daily) takes the opposite ground of the post before it (gridLook).
+  const look = await gridLook(db, style, sport, slateDate, 0, scheduledFor ?? new Date());
   let span = spans[0];
   let picks = [];
   let deck = { skip: 'no_picks' };
@@ -698,7 +721,7 @@ export async function createTeasePost(db, { sport, slateDate, style = null, send
     loadTeams(sport, [pick.game_id], fetcher),
     loadPicks(db, sport, dayBefore(slateDate), 7).catch(() => []),
   ]);
-  const deck = buildTeaseDeck({ sport, slateDate, pick, gamePicks: board.filter((p) => String(p.game_id) === String(pick.game_id)), teams, proof: teaseProof(week, pick.market_type, cfg), style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.tease.shift), now });
+  const deck = buildTeaseDeck({ sport, slateDate, pick, gamePicks: board.filter((p) => String(p.game_id) === String(pick.game_id)), teams, proof: teaseProof(week, pick.market_type, cfg), style: await gridLook(db, style, sport, slateDate, FORMATS.tease.shift, scheduledFor ?? now), now });
   return storePost(db, { kind: 'tease', sport, slateDate, title, deck, caption: buildTeaseCaption(deck), xText: buildTeaseXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }
 
@@ -718,7 +741,7 @@ export async function createNightPost(db, { sport, slateDate, style = null, send
   const teams = await loadTeams(sport, loaded.map((p) => p.game_id), fetcher);
   const { picks, waiting } = gradeSlate(loaded, teams);
   if (waiting) return { skip: 'games_not_final' };
-  const deck = buildDeck({ sport, slateDate, picks, teams, days: 1, style: resolveDailyStyle(style ?? {}, sport, slateDate, FORMATS.night.shift), variant: 'night' });
+  const deck = buildDeck({ sport, slateDate, picks, teams, days: 1, style: await gridLook(db, style, sport, slateDate, FORMATS.night.shift, scheduledFor ?? new Date()), variant: 'night' });
   if (deck.skip) {
     log('night_skip', { sport, slateDate, reason: deck.skip });
     if (origin === 'daily' && deck.skip === 'no_winning_market') await recordSkip(db, { kind: 'night', sport, slateDate, title, message: 'No market had a winning record tonight, so there is no post.' });
@@ -731,7 +754,7 @@ export async function createNightPost(db, { sport, slateDate, style = null, send
 export async function createExplainerPost(db, { topic, slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date() }) {
   if (!EXPLAINERS[topic]) throw new SocialError('bad_topic', 'Pick a topic.');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(slateDate)) ? slateDate : now.toISOString().slice(0, 10);
-  const deck = buildExplainerDeck({ topic, slateDate: date, style: resolveDailyStyle(style ?? {}, 'nba', date, FORMATS.explainer.shift), now });
+  const deck = buildExplainerDeck({ topic, slateDate: date, style: await gridLook(db, style, 'nba', date, FORMATS.explainer.shift, scheduledFor ?? now), now });
   return storePost(db, { kind: 'explainer', sport: null, slateDate: date, title: `${FOLDER.explainer} · ${EXPLAINERS[topic].label}`, deck, caption: buildExplainerCaption(deck), xText: buildExplainerThread(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }
 

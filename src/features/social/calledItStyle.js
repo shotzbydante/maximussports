@@ -11,6 +11,24 @@ export const THEMES = {
   heat: { label: 'Max Heat', swatch: '#c2410c', top: '#3a1206', bottom: '#120604', glowA: 'rgba(255,120,31,.42)', glowB: 'rgba(239,51,33,.28)' },
   dune: { label: 'Dune', swatch: '#B7986C', top: '#efe4d1', bottom: '#cdb38c', glowA: 'rgba(255,255,255,.28)', glowB: 'rgba(11,27,51,.22)' },
   ice: { label: 'Ice', swatch: '#dcecff', top: '#f6f8fc', bottom: '#dcecff', glowA: 'rgba(22,104,227,.18)', glowB: 'rgba(255,120,31,.12)' },
+  // The grid's light ground: a warm paper that sits beside Midnight without fighting it.
+  paper: { label: 'Paper', swatch: '#f3efe6', top: '#f8f5ef', bottom: '#ebe5d9', glowA: 'rgba(255,255,255,.55)', glowB: 'rgba(183,152,108,.18)' },
+};
+
+/**
+ * The grid system (Dec 2026). Daily posts sit on one of two grounds, dark
+ * (Midnight) or light (Paper), and each post takes the opposite ground of the
+ * post before it. On a three-wide Instagram grid that alternation lands as a
+ * checkerboard, whatever the number of posts a day. MAX HEAT keeps the Heat
+ * ground as the weekly anchor tile. Sport is told by one accent colour.
+ */
+export const GROUNDS = { dark: 'midnight', light: 'paper' };
+export const groundOf = (theme) => (theme === 'paper' || theme === 'ice' || theme === 'dune' ? 'light' : 'dark');
+export const nextGround = (prevTheme) => (prevTheme && groundOf(prevTheme) === 'dark' ? GROUNDS.light : GROUNDS.dark);
+export const SPORT_MARKS = {
+  nba: { label: 'NBA', color: '#1668e3', ink: '#ffffff' },
+  ncaam: { label: 'College hoops', color: '#f26a12', ink: '#ffffff' },
+  nfl: { label: 'NFL', color: '#f2b705', ink: '#0b1b33' },
 };
 export const THEME_KEYS = Object.keys(THEMES);
 export const DEFAULT_THEME = 'midnight';
@@ -77,10 +95,16 @@ export const normalizeWindow = (d) => (d === AUTO_WINDOW ? AUTO_WINDOW : normali
  * moves one step a day, so two sports never share a colour on the same day and
  * a sport never repeats yesterday's colour: the grid stays mixed.
  */
+/**
+ * 'rotate' is the daily setting (the stored value predates the grid system).
+ * It now means the grid: the opposite ground of the previous Instagram post,
+ * resolved in the engine (store.js gridLook). resolveDailyStyle keeps the old
+ * calendar cycle only as the fallback when there is no previous post.
+ */
 export const ROTATE = 'rotate';
 // Ordered so the two sports posting on one day always pair a dark and a pale look.
-const ROTATION = ['midnight', 'dune', 'ice', 'blue', 'heat'];
-const ROTATION_OFFSET = { nba: 0, ncaam: 2, nfl: 4 };
+const ROTATION = ['midnight', 'paper'];
+const ROTATION_OFFSET = { nba: 0, ncaam: 1, nfl: 0 };
 export function dayNumber(slateDate) {
   return Math.floor(Date.parse(`${slateDate}T12:00:00Z`) / 86_400_000);
 }
