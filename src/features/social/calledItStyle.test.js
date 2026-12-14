@@ -72,20 +72,32 @@ describe('text colour (ink)', () => {
   });
 });
 
-describe('daily rotation', () => {
-  it('never gives two sports the same colour on a day, and changes every day', async () => {
-    const { rotationTheme, resolveDailyStyle, normalizeWindow } = await import('./calledItStyle.js');
+describe('daily grid', () => {
+  it('falls back to alternating Midnight and Paper by day, NBA and college hoops opposite', async () => {
+    const { rotationTheme, resolveDailyStyle, normalizeWindow, nextGround, groundOf } = await import('./calledItStyle.js');
     let prev = null;
     for (let d = 1; d <= 28; d++) {
       const day = `2026-12-${String(d).padStart(2, '0')}`;
-      const t = ['nba', 'ncaam', 'nfl'].map((s) => rotationTheme(s, day));
-      expect(new Set(t).size).toBe(3);
-      if (prev) expect(t[0]).not.toBe(prev);
-      prev = t[0];
+      const [nba, ncaam] = ['nba', 'ncaam'].map((s) => rotationTheme(s, day));
+      expect(['midnight', 'paper']).toContain(nba);
+      expect(nba).not.toBe(ncaam);
+      if (prev) expect(nba).not.toBe(prev);
+      prev = nba;
     }
+    expect(nextGround('midnight')).toBe('paper');
+    expect(nextGround('heat')).toBe('paper');
+    expect(nextGround('dune')).toBe('midnight');
+    expect(nextGround('paper')).toBe('midnight');
+    expect(groundOf('ice')).toBe('light');
     expect(resolveDailyStyle({ theme: 'rotate', mascot: '2d', ink: 'gold' }, 'nba', '2026-12-09')).toEqual({ theme: rotationTheme('nba', '2026-12-09'), mascot: '2d', ink: 'auto' });
     expect(resolveDailyStyle({ theme: 'heat' }, 'nba', '2026-12-09').theme).toBe('heat');
     expect(normalizeWindow('auto')).toBe('auto');
     expect(normalizeWindow('3')).toBe(3);
+  });
+  it('keeps Paper a light ground with navy text', () => {
+    const p = palette('paper');
+    expect(p.light).toBe(true);
+    expect(p.fg).toBe('#0b1b33');
+    expect(normalizeStyle({ theme: 'paper' }).theme).toBe('paper');
   });
 });

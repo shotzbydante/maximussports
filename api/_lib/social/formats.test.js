@@ -185,8 +185,8 @@ describe('shared style helpers', () => {
     expect(got[0]).toBe('cover');
     expect(pickXSlides(['cover', 'why', 'cta'])).toEqual(['cover', 'why', 'cta']);
   });
-  it('gives each format its own colour on the same day', () => {
+  it('keeps every format on one of the two grid grounds', () => {
     const themes = FORMAT_KEYS.map((k, i) => rotationTheme('nba', '2026-12-10', [0, 1, 3, 2][i]));
-    expect(new Set(themes).size).toBe(themes.length);
+    for (const t of themes) expect(['midnight', 'paper']).toContain(t);
   });
 });

@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { failureCause } from '../lib/socialFailure';
-import { FORMATS, INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, formatOf, inkIsFaint, rotationTheme, inkLabel, inkOptions, normalizeStyle, pickXSlides, splitThread, themeLabel, themeSwatch } from '../features/social/calledItStyle';
+import { FORMATS, INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, formatOf, inkIsFaint, inkLabel, inkOptions, normalizeStyle, pickXSlides, splitThread, themeLabel, themeSwatch } from '../features/social/calledItStyle';
 import ConnectionsCard from '../components/social/ConnectionsCard';
 import SocialNav from '../components/social/SocialNav';
 import StyleFields from '../components/social/StyleFields';
@@ -66,7 +66,6 @@ const today = () => localInput(new Date()).slice(0, 10);
 // "Tonight" until 4 AM Pacific, as the job counts it.
 const tonight = () => localInput(new Date(Date.now() - 4 * 3_600_000)).slice(0, 10);
 // The slate the next daily draw (3 AM Pacific) will recap: today's, until 3 AM tomorrow.
-const nextDailySlate = () => localInput(new Date(Date.now() - 3 * 3_600_000)).slice(0, 10);
 const clock = (h, m) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, h ?? 0, m ?? 0)));
 
 function xCount(text) {
@@ -292,7 +291,7 @@ function PostCard({ post, busy, run, x, sports }) {
   );
 }
 
-function DailyRow({ sportKey, label, value, saved, onChange }) {
+function DailyRow({ label, value, saved, onChange }) {
   const on = Boolean(saved?.enabled);
   const set = (patch) => onChange({ ...value, ...patch });
   return (
@@ -305,11 +304,11 @@ function DailyRow({ sportKey, label, value, saved, onChange }) {
         {WINDOW_DAYS.map((d) => <option key={d} value={d}>{WINDOWS[d].label}</option>)}
       </select>
       <select className={styles.input} aria-label={`${label} colour`} value={value.theme === ROTATE ? ROTATE : THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: e.target.value === ROTATE ? 'auto' : value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
-        <option value={ROTATE}>Rotate (next: {THEMES[rotationTheme(sportKey, nextDailySlate())].label})</option>
+        <option value={ROTATE}>Grid (alternates Midnight and Paper)</option>
         {THEME_KEYS.map((t) => <option key={t} value={t}>{THEMES[t].label}</option>)}
         {value.theme !== ROTATE && !THEME_KEYS.includes(value.theme) && <option value="custom">{themeLabel(value.theme)}</option>}
       </select>
-      <select className={styles.input} aria-label={`${label} text colour`} disabled={value.theme === ROTATE} title={value.theme === ROTATE ? 'Rotating colours use their paired text colour' : ''} value={value.theme !== ROTATE && value.ink && value.ink !== 'auto' ? (INKS[value.ink] ? value.ink : 'custom') : 'auto'} onChange={(e) => e.target.value !== 'custom' && set({ ink: e.target.value })}>
+      <select className={styles.input} aria-label={`${label} text colour`} disabled={value.theme === ROTATE} title={value.theme === ROTATE ? 'The grid uses each ground\'s paired text colour' : ''} value={value.theme !== ROTATE && value.ink && value.ink !== 'auto' ? (INKS[value.ink] ? value.ink : 'custom') : 'auto'} onChange={(e) => e.target.value !== 'custom' && set({ ink: e.target.value })}>
         <option value="auto">Paired text</option>
         {inkOptions(value.theme ?? 'midnight').map((k) => <option key={k} value={k}>{INKS[k].label} text</option>)}
         {value.ink && value.ink !== 'auto' && !inkOptions(value.theme ?? 'midnight').includes(value.ink) && <option value={INKS[value.ink] ? value.ink : 'custom'}>{inkLabel(value.ink)} text</option>}
@@ -595,7 +594,7 @@ export default function SocialQueue() {
             </p>
             <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
             {daily && Object.entries(sports).map(([k, label]) => (
-              <DailyRow key={k} sportKey={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
+              <DailyRow key={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
             ))}
             {xCheck}
             <div className={styles.actions}>

@@ -11,7 +11,7 @@
  * src/features/social/calledItStyle.js): CSS variables carry the theme, so a
  * pale theme gets navy text and the navy wordmark.
  */
-import { normalizeStyle, palette, pickXSlides } from '../../../src/features/social/calledItStyle.js';
+import { SPORT_MARKS, normalizeStyle, palette, pickXSlides } from '../../../src/features/social/calledItStyle.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -91,16 +91,11 @@ export function header(right, [lead, accent] = ['Called', 'it.']) {
 
 // Manrope's Latin subset has no arrow glyph, so the arrow is drawn.
 const arrow = '<svg width="26" height="18" viewBox="0 0 26 18" style="margin-left:10px;vertical-align:-2px"><path d="M1 9h22M15 2l8 7-8 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px"><img src="${a.logo}">${a.league ? `<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span><img src="${a.league}" style="height:46px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
+export const foot = (a, right, withArrow = false) => `<div class="foot"><span class="row" style="gap:18px">${a.logo ? `<img src="${a.logo}">` : ''}${a.league ? `${a.logo ? '<span style="width:2px;height:40px;background:var(--soft);opacity:.5"></span>' : ''}<img src="${a.league}" style="height:46px">` : ''}</span><span>${esc(right)}${withArrow ? arrow : ''}</span></div>`;
 
 export function page(a, fieldKind, body) {
   const p = a.palette;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${css(a, p)}</style></head><body><div class="s">${field(fieldKind, p.lines)}<div class="grain"></div><div class="vig"></div><div class="frame"></div>${body}</div></body></html>`;
-}
-
-function fitHero(rec) {
-  const n = rec.length;
-  return n <= 3 ? 230 : n <= 4 ? 200 : n <= 5 ? 172 : 144;
 }
 
 const signed = (u) => `${u > 0 ? '+' : ''}${u.toFixed(1)}`;
@@ -132,11 +127,11 @@ export function namedTeams(row) {
 }
 
 /** The cover's "best call" names a team, so its logo sits beside the line. */
-function bestBadges(deck, logos) {
+function bestBadges(deck, logos, size = 64) {
   const best = (deck.rows ?? []).find((r) => r.won && r.pick && String(deck.subtitle ?? '').includes(r.pick));
   const teams = namedTeams(best);
   if (!teams.length) return '';
-  return `<div class="row" style="flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-14px' : ''}">${badge(t, 64, logos)}</span>`).join('')}</div>`;
+  return `<div class="row" style="flex-shrink:0">${teams.map((t, i) => `<span style="${i ? 'margin-left:-14px' : ''}">${badge(t, size, logos)}</span>`).join('')}</div>`;
 }
 
 /**
@@ -145,42 +140,92 @@ function bestBadges(deck, logos) {
  * other records, then the promise and the footer. Every band keeps 40px+
  * clear of the next, and the mascot stays right of the hero column.
  */
+/**
+ * The sport tag that opens every grid cover: one solid colour per sport, so
+ * NBA, college hoops and NFL read apart at thumbnail size.
+ */
+export function sportTag(deck, a, extra = '') {
+  const m = SPORT_MARKS[deck.sport] ?? { label: deck.sportLabel, color: '#1668e3', ink: '#fff' };
+  const disc = a.league ? `<span style="display:inline-flex;width:50px;height:50px;border-radius:50%;background:#fff;align-items:center;justify-content:center;margin:-4px 4px -4px -10px"><img src="${a.league}" style="width:40px;height:40px"></span>` : '';
+  return `<div class="row" style="gap:22px;max-width:880px">
+    ${a.logo ? `${brandMark(a)}<span style="width:2px;height:46px;background:currentColor;opacity:.25"></span>` : ''}
+    <span class="row" style="gap:12px;padding:12px 26px;border-radius:14px;background:${m.color};color:${m.ink};font-size:27px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;box-shadow:0 10px 24px -12px ${m.color};white-space:nowrap">${disc}${esc(m.label)}</span>
+    ${extra ? `<span style="font-size:25px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--soft);white-space:nowrap">${extra}</span>` : ''}</div>`;
+}
+export const sportColor = (deck) => SPORT_MARKS[deck.sport]?.color ?? '#1668e3';
+
+/**
+ * The Maximus seal: the mascot's head in a stamped ring, "Maximus Sports ·
+ * graded in public". Small and fixed in place, it signs every grid cover
+ * without repeating the full mascot on each tile.
+ */
+export function brandSeal(deck, a, size = 210, words = 'MAXIMUS SPORTS · GRADED IN PUBLIC · ') {
+  if (!a.seal) return '';
+  const r = size / 2;
+  const ring = sportColor(deck);
+  const light = a.palette.light;
+  const ink = light ? '#0b1b33' : '#ffffff';
+  const id = `sealpath${size}`;
+  return `<div style="position:relative;width:${size}px;height:${size}px;transform:rotate(-10deg);filter:drop-shadow(0 14px 24px rgba(0,0,0,${light ? '.18' : '.5'}))">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="position:absolute;inset:0">
+      <circle cx="${r}" cy="${r}" r="${r - 2}" fill="${light ? '#ffffff' : '#0b1b33'}" stroke="${ring}" stroke-width="5"/>
+      <circle cx="${r}" cy="${r}" r="${r * 0.64}" fill="${ring}"/>
+      <defs><path id="${id}" d="M ${r} ${r} m -${r * 0.81} 0 a ${r * 0.81} ${r * 0.81} 0 1 1 ${r * 1.62} 0 a ${r * 0.81} ${r * 0.81} 0 1 1 -${r * 1.62} 0"/></defs>
+      <text font-family="M" font-weight="800" font-size="${Math.round(size * 0.088)}" letter-spacing="${(size * 0.012).toFixed(1)}" fill="${ink}"><textPath href="#${id}" textLength="${(Math.PI * r * 1.62 - 6).toFixed(0)}">${esc(words)}</textPath></text>
+    </svg>
+    <div style="position:absolute;left:${r * 0.36}px;top:${r * 0.36}px;width:${r * 1.28}px;height:${r * 1.28}px;border-radius:50%;overflow:hidden">
+      <img src="${a.seal}" style="position:absolute;left:50%;top:6%;width:118%;transform:translateX(-50%)"></div>
+  </div>`;
+}
+
+/** The wordmark that opens every grid cover, ahead of the sport tag. */
+export const brandMark = (a) => `<img src="${a.logo}" style="height:62px;display:block">`;
+
+/** The record as big as the column allows: about 0.6em a digit, 0.4em a dash. */
+function fitRecord(rec, width = 944, max = 520) {
+  const s = String(rec);
+  const digits = (s.match(/\d/g) || []).length;
+  const dashes = s.length - digits;
+  return Math.floor(Math.min(max, width / (digits * 0.6 + dashes * 0.4 - s.length * 0.04)));
+}
+
+const cap = (t) => String(t ?? '').replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * The "Scoreboard" cover (grid system, Dec 2026). One hero (the record, as big
+ * as it fits), then what it was on, then up to three other records as a
+ * ticker, then the best call. No mascot: the mascot lives on the last slide,
+ * on MAX HEAT and in the reels, so the grid stops repeating one figure.
+ */
 function coverSlide(deck, a, cfg) {
   const [lead, accent] = deck.headline ?? ['Called', 'it.'];
   const others = deck.stats.slice(1, 4);
-  const top = deck.hero.id === 'top';
-  const heroUnits = `${signed(deck.hero.units)} units${top ? ' · our highest-confidence tier' : ''}`;
-  const kicker = deck.variant === 'night' ? 'Final tonight' : deck.days === 7 ? "The week's receipts" : deck.days > 1 ? `${deck.days} days of receipts` : 'The receipts';
-  const sub = Boolean(deck.subtitle);
-  const heroTop = sub ? 478 : 388;
-  const statsTop = 918;
   const light = a.palette.light;
+  const kicker = deck.variant === 'night' ? 'Final tonight' : deck.days >= 7 ? `Last ${deck.days} days` : deck.days > 1 ? `${esc(deck.day)} · ${deck.days} days` : esc(deck.day);
+  const fs = fitRecord(deck.hero.record);
+  const best = (deck.rows ?? []).find((r) => r.won && r.pick && String(deck.subtitle ?? '').includes(r.pick));
+  const bestText = best ? String(deck.subtitle).slice(String(deck.subtitle).indexOf('Best call')) : deck.subtitle;
+  const rule = light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.14)';
   return page(a, cfg.field, `
-  <div style="position:absolute;inset:0;background:radial-gradient(55% 38% at 76% 50%, rgba(255,120,31,${light ? '.16' : '.22'}), transparent 70%)"></div>
+  <div style="position:absolute;inset:0;background:radial-gradient(70% 40% at 20% 46%, ${light ? 'rgba(22,163,74,.10)' : 'rgba(34,197,94,.14)'}, transparent 70%)"></div>
   <div style="position:relative">
-    <div class="kick row" style="gap:16px;font-size:23px;letter-spacing:.18em">${a.league ? `<img src="${a.league}" style="height:50px;width:50px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.2))">` : ''}<span><span class="cold">${esc(deck.sportLabel)}</span><span style="opacity:.35;margin:0 12px">/</span><span class="cold">${esc(deck.day)}</span><span style="opacity:.35;margin:0 12px">/</span><span class="hot">${kicker}</span></span></div>
-    <div class="m" style="margin-top:34px;font-size:${fitTitle(lead, accent)}px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
-    <div class="line" style="width:200px;height:5px;margin-top:28px"></div>
-    ${sub ? `<div class="glass row" style="margin-top:36px;width:${a.mascot ? 640 : 944}px;gap:20px;padding:18px 26px 18px 18px">${bestBadges(deck, a.logos)}<div class="b" style="flex:1;min-width:0;font-size:26px;line-height:1.36;color:var(--fg)">${esc(deck.subtitle)}</div></div>` : ''}
+    ${sportTag(deck, a, kicker)}
+    <div class="m" style="margin-top:44px;font-size:${Math.min(112, fitTitle(lead, accent))}px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
+    <div style="width:180px;height:8px;border-radius:9px;margin-top:26px;background:${sportColor(deck)}"></div>
+    <div style="position:absolute;right:-4px;top:676px">${brandSeal(deck, a)}</div>
+    <div class="m gt num" style="margin-top:${fs > 440 ? 0 : 30}px;margin-left:-12px;font-size:${fs}px;line-height:.9;letter-spacing:-.06em;white-space:nowrap;filter:drop-shadow(0 16px 40px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
+    <div class="row" style="gap:12px 20px;margin-top:6px;flex-wrap:wrap;max-width:680px">
+      <span class="m" style="font-size:52px;line-height:1.1;letter-spacing:-.02em">${esc(cap(deck.hero.label))}</span>
+      <span class="pill num" style="font-size:26px;color:var(--green);background:${light ? 'rgba(20,83,45,.08)' : 'rgba(74,222,128,.10)'};border:1.5px solid ${light ? 'rgba(20,83,45,.2)' : 'rgba(74,222,128,.3)'}">${signed(deck.hero.units)} units</span>
+    </div>
   </div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;right:${a.flat ? 66 : 52}px;top:${heroTop - 70}px;height:${a.flat ? 440 : 480}px;transform:rotate(5deg);filter:drop-shadow(0 26px 34px rgba(${light ? '60,40,10,.32' : '0,0,0,.6'}))">` : ''}
-  <div style="position:absolute;left:68px;top:${heroTop}px;width:${a.mascot ? 600 : 944}px">
-    <div class="m gt num" style="font-size:${fitHero(deck.hero.record)}px;line-height:.86;letter-spacing:-.06em;margin-left:-8px;filter:drop-shadow(0 14px 36px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
-    <div class="m" style="font-size:40px;line-height:1.08;letter-spacing:-.02em;margin-top:22px">on ${esc(deck.sportLabel)}<br>${esc(deck.hero.label)}</div>
-    <div class="pill num" style="margin-top:18px;font-size:22px;color:var(--green);background:${light ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.08)'};border:1.5px solid ${light ? 'rgba(20,83,45,.18)' : 'rgba(74,222,128,.25)'}">${esc(heroUnits)}</div>
-  </div>
-  ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:${statsTop}px;display:grid;grid-template-columns:repeat(${others.length},1fr);gap:20px">
-    ${others.map((st) => `
-      <div class="card" style="padding:28px 24px 26px;text-align:center;position:relative;overflow:hidden">
-        <div style="position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#ffc24a,#ff781f,#ef3321)"></div>
-        <div class="lab" style="font-size:17px;color:#7a8aa1">${esc(st.label)}</div>
-        <div class="m hc num" style="font-size:76px;line-height:1;letter-spacing:-.04em;margin-top:12px">${esc(st.record)}</div>
-        <div class="pill num" style="margin-top:14px;padding:6px 14px;font-size:18px;color:#166534;background:#eaf7ef">${signed(st.units)} units</div></div>`).join('')}
+  ${others.length ? `<div style="position:absolute;left:68px;right:68px;top:965px;border-top:2px solid ${rule};padding-top:30px;display:grid;grid-template-columns:repeat(3,1fr)">
+    ${others.map((st, i) => `<div style="${i ? `border-left:2px solid ${rule};padding-left:30px;` : ''}">
+      <div class="m num" style="font-size:76px;line-height:1;letter-spacing:-.04em">${esc(st.record)}</div>
+      <div class="lab" style="margin-top:12px;font-size:19px;color:var(--soft)">${esc(st.label.replace(/^recommended /, ''))}</div></div>`).join('')}
   </div>` : ''}
-  <div class="row" style="position:absolute;left:68px;right:68px;top:${others.length ? 1176 : 1100}px;gap:12px;font-size:21px;color:var(--soft);line-height:1.4">
-    <svg width="20" height="22" viewBox="0 0 20 22" style="flex-shrink:0;opacity:.8"><rect x="2" y="9" width="16" height="12" rx="3" fill="currentColor"/><path d="M5.5 9V6.5a4.5 4.5 0 0 1 9 0V9" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
-    <span>${deck.days === 7 ? 'Seven days of picks. ' : deck.days > 1 ? `${deck.days} days of picks. ` : ''}Every pick locked before ${esc(cfg.start)}, graded after the ${esc(cfg.end)}.</span></div>
-  ${foot(a, 'Swipe for every result', true)}`);
+  ${bestText ? `<div class="row" style="position:absolute;left:68px;right:68px;top:${others.length ? 1150 : 1060}px;gap:18px">${best ? bestBadges(deck, a.logos, 54) : ''}<div class="b" style="font-size:27px;line-height:1.35;color:var(--muted)">${esc(bestText)}</div></div>` : ''}
+  ${foot({ ...a, logo: null }, 'Swipe for every result', true)}`);
 }
 
 function listSlide(deck, a, cfg, rows, idx, pages, extra) {

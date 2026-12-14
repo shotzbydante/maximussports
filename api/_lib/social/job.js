@@ -114,7 +114,8 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
   const slate = localDate(now, tz, -1);
   const { data: rows } = await db.from('social_posts').select('sport, slate_date').eq('kind', 'called_it').eq('origin', 'daily').eq('slate_date', slate);
   const made = new Set((rows ?? []).map((r) => `${r.sport}|${r.slate_date}`));
-  for (const need of lineupNeeds({ now, settings, made })) {
+  // In slot order, so each recap's grid ground follows the one scheduled before it.
+  for (const need of lineupNeeds({ now, settings, made }).sort((x, y) => x.slot - y.slot)) {
     if (timeLeft() < BUILD_MS) break;
     try {
       const r = await createCalledItPost(db, {
