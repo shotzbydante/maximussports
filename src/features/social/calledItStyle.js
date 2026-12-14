@@ -32,7 +32,16 @@ export const nextGround = (prevTheme) => (prevTheme && groundOf(prevTheme) === '
  *   avatar  text-free face in the accent ring, 48-160px: the tease, watermarks
  * Each comes per sport and per tone (dark or light ground).
  */
-export const proofFile = (role, sport, light) => `proof/${role}_${SPORT_MARKS[sport]?.proof ?? 'nba'}_${light ? 'light' : 'dark'}.webp`;
+export const proofFile = (role, sport, light) => {
+  const key = SPORT_MARKS[sport]?.proof ?? 'nba';
+  // The refreshed V2 pack replaced only the NBA and college seals; their
+  // receipt and avatar files still carry the old face. Until V2 versions of
+  // those exist, every badge for those sports is the V2 seal, so one post
+  // never shows two faces. NFL's pack was not refreshed and stays as is.
+  const r = SEAL_ONLY.has(key) ? 'seal' : role;
+  return `proof/${r}_${key}_${light ? 'light' : 'dark'}.webp`;
+};
+const SEAL_ONLY = new Set(['nba', 'college']);
 export const SPORT_MARKS = {
   // One source of truth for the sport accent: the tag and the proof marks (public/brand/proof/) share it.
   nba: { label: 'NBA', color: '#327BFF', ink: '#ffffff', proof: 'nba' },
