@@ -9,8 +9,9 @@
  * of what they looked at did, losses included.
  *
  * Rules:
- *   - only picks that were recommended when viewed, and only when the graded
- *     pick is the same call the person saw (same line)
+ *   - only picks that were recommended when viewed, graded at the line the
+ *     person saw: the saved pick at that line when there is one, otherwise
+ *     the final score against the viewed number (lines move between saves)
  *   - a pick is announced to a person once (email_send_log metadata)
  *   - the email respects the account's `called_it` choice; the in-app alert
  *     does not need it
@@ -40,6 +41,34 @@ export function lineFromLabel(label) {
   if (/\b(pk|pick ?'?em)\b/i.test(text)) return 0;
   const m = text.match(/[+-]?\d+(?:\.\d+)?(?!.*\d)/);
   return m ? Number(m[0]) : null;
+}
+
+/**
+ * Grade a spread or total at the number a person saw, from the final score.
+ * The board saves a pick only at some of the lines it moves through, so the
+ * line someone viewed is often not one that was graded.
+ * @returns {'won'|'lost'|'push'|null} null when the call or the score cannot be read
+ */
+export function gradeAtLine(label, pickKey, score) {
+  if (!score || score.away == null || score.home == null) return null;
+  const line = lineFromLabel(label);
+  if (line == null) return null;
+  const away = Number(score.away);
+  const home = Number(score.home);
+  const key = String(pickKey ?? '');
+  const text = String(label ?? '').trim();
+  const verdict = (x) => (x > 0 ? 'won' : x < 0 ? 'lost' : 'push');
+  const totalSide = /-total-(over|under)$/i.exec(key)?.[1] ?? /^(over|under)\b/i.exec(text)?.[1];
+  if (totalSide) {
+    const total = away + home;
+    return verdict(totalSide.toLowerCase() === 'over' ? total - line : line - total);
+  }
+  const side = /-(?:spread|runline)-(home|away)$/i.exec(key)?.[1];
+  if (side) {
+    const margin = side.toLowerCase() === 'home' ? home - away : away - home;
+    return verdict(margin + line);
+  }
+  return null;
 }
 
 const sameLine = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(Number(a) - Number(b)) < 0.01);
@@ -102,8 +131,15 @@ export function calledItPlan(views, graded, { alerted = new Set(), now = Date.no
     const k = keyOf(v.sport, v.pick_key);
     // The graded pick must be the call this person actually saw: same line.
     const seen = lineFromLabel(v.selection_label);
-    const g = (graded.get(k) || []).find((x) => sameLine(x.line, seen));
-    if (!g) continue;
+    const versions = graded.get(k) || [];
+    let g = versions.find((x) => sameLine(x.line, seen));
+    if (!g) {
+      // No save at this line: grade the viewed number against the final score.
+      const base = versions.find((x) => x.score);
+      const status = base && gradeAtLine(v.selection_label, v.pick_key, base.score);
+      if (!status) continue;
+      g = { ...base, status, line: seen, price: null, book: null };
+    }
     if (now - Date.parse(g.settledAt) > resultWindowH * HOUR) continue;
     const entry = byUser.get(v.user_id) || { hits: [], tally: { won: 0, lost: 0, push: 0 } };
     entry.tally[g.status] += 1;
