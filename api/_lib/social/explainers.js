@@ -11,20 +11,21 @@ import { THREAD_BREAK } from '../../../src/features/social/calledItStyle.js';
 import { SITE } from './calledIt.js';
 
 export const EXPLAINERS = {
-  fair_price: {
-    label: 'Why the price has to beat fair value',
+  // Replaced the Dec 2026 "beat the fair price" topic: the engines now pick the most likely outcome.
+  how_we_pick: {
+    label: 'How we pick: the most likely outcome',
     kicker: 'How we pick',
-    title: ['Beat the', 'fair price.'],
-    hook: 'A pick is only as good as the number you get.',
+    title: ['The likely', 'outcome.'],
+    hook: 'We pick what is most likely to happen, then show you the price.',
     pages: [
-      { h: 'Every line has a fair price.', body: 'We take the same line at every major book and strip out the vig. What is left is the market\'s own win chance for each side.', stat: ['Fair', 'the price with no vig'] },
-      { h: 'One book is often off.', body: 'Books move at different speeds. When one posts a better number or price than the fair one, that gap is the edge.', stat: ['Edge', 'posted price vs fair price'] },
-      { h: 'No edge, no pick.', body: 'A pick is recommended only when the posted price beats fair value. Some nights the board is short. That is the point.', stat: ['0', 'picks forced onto a slate'] },
+      { h: 'Outcomes, not price gaps.', body: 'Each sport has its own engine. It looks for the result most likely to happen, from ratings, rest, weather and the market itself.', stat: ['1', 'question: what happens?'] },
+      { h: 'Every call has a win chance.', body: 'It comes from how the same kind of spot has done over past seasons, held back toward 50% until the evidence is strong.', stat: ['%', 'on every call'] },
+      { h: 'No strong spot, no pick.', body: 'A pick is recommended only when that win chance clears our bar. Some nights the board is short. That is the point.', stat: ['0', 'picks forced onto a slate'] },
     ],
     thread: [
-      'Why we only recommend a pick when the price beats fair value 🧵',
-      'Every line has a fair price. Take the same line at every major book, strip out the vig, and you have the market\'s own win chance for each side.',
-      'Books move at different speeds. When one posts a better number or price than the fair one, that gap is the edge. No gap, no pick. Some nights the board is short on purpose.',
+      'How we pick: the most likely outcome, not a price gap 🧵',
+      'Each sport has its own engine. It looks for the result most likely to happen, from ratings, rest, weather and the market itself.',
+      'Every call carries a win chance, from how the same spot has done over past seasons. A pick is recommended only when that clears our bar. Some nights the board is short on purpose.',
     ],
   },
   graded_public: {
@@ -51,12 +52,12 @@ export const EXPLAINERS = {
     hook: 'Not every pick on the board is a bet.',
     pages: [
       { h: 'Top Play.', body: 'The highest-confidence tier. There are only a few on a slate, and some slates have none.', stat: ['Tier 1', 'highest confidence'] },
-      { h: 'Recommended.', body: 'The posted price beats fair value by enough to act on. These are the picks we stand behind.', stat: ['Tier 2', 'price beats fair value'] },
+      { h: 'Recommended.', body: 'Our win chance clears the bar to act on. These are the picks we stand behind.', stat: ['Tier 2', 'win chance clears the bar'] },
       { h: 'Lean.', body: 'The side we would take if we had to pick. It is tracked and graded like everything else, and it is not a recommendation.', stat: ['Tier 3', 'a side, not a bet'] },
     ],
     thread: [
       'Top Play, recommended, lean: what the three tiers on our board mean 🧵',
-      'Top Play is the highest-confidence tier. A slate has only a few, and some have none.\n\nRecommended means the posted price beats fair value by enough to act on.',
+      'Top Play is the highest-confidence tier. A slate has only a few, and some have none.\n\nRecommended means our win chance clears the bar to act on.',
       'A lean is the side we would take if we had to pick. It is tracked and graded like everything else. It is not a recommendation.',
     ],
   },
@@ -103,7 +104,12 @@ export function nextExplainer(last) {
 
 export const explainerLink = (key, source = 'x') => `${SITE}/record?utm_source=${source}&utm_medium=social&utm_campaign=explainer_${key}`;
 
-export function buildExplainerDeck({ topic, slateDate, style = null, now = new Date() }) {
+/** Topics renamed since they were posted. */
+const RENAMED = { fair_price: 'how_we_pick' };
+export const explainerKey = (topic) => RENAMED[topic] ?? topic;
+
+export function buildExplainerDeck({ topic: asked, slateDate, style = null, now = new Date() }) {
+  const topic = explainerKey(asked);
   const t = EXPLAINERS[topic];
   if (!t) return { skip: 'unknown_topic' };
   return {

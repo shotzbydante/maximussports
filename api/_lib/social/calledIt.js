@@ -402,22 +402,44 @@ export function teamLine(t) {
   return [t.record, t.standing, t.seed, t.ats ? `${t.ats} ATS` : null].filter(Boolean).join(' · ');
 }
 
+/** "College hoops" reads lower-case inside a sentence; NBA and NFL stay as they are. */
+const inlineLabel = (label) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
+
+/**
+ * The best verified record line, with the sport in it: "9-3 on NBA Top Plays
+ * (+5.2u)", "14-5 on recommended college hoops totals (+8.1u)". The content
+ * plan (Dec 14 2026) opens every receipts post with this. Pure.
+ */
+export function heroLine(deck, st = deck.hero) {
+  const sport = inlineLabel(deck.sportLabel);
+  const label = st.id === 'top' ? `${sport} Top Plays`
+    : /^recommended /.test(st.label) ? `recommended ${sport} ${st.label.replace(/^recommended /, '')}`
+      : `${sport} ${st.label.toLowerCase()}`;
+  return `${st.record} on ${label} (${unitsText(st.units)})`;
+}
+
+/** The window in words for the first line: "last night", "Dec 10–13", "this week". */
+function windowWords(deck, cfg) {
+  if (deck.variant === 'night') return cfg.noun === 'night' ? 'tonight' : 'today';
+  const span = normalizeDays(deck.days);
+  if (span === 1) return `on ${deck.day}`;
+  return deck.day;
+}
+
+/** Hashtags stay at five or fewer (content plan): two sport tags, up to two teams, the brand. */
+export const MAX_TAGS = 5;
+
 export function buildCaption(deck) {
   const cfg = SPORTS[deck.sport];
   const lines = [];
   const span = normalizeDays(deck.days);
   const night = deck.variant === 'night';
-  lines.push(night
-    ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} ${cfg.noun === 'night' ? "Tonight's" : "Today's"} ${deck.sportLabel} finals are in.`
-    : span === 7
-    ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} A week of ${deck.sportLabel} receipts, ${deck.day}.`
-    : span > 1
-      ? `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} ${deck.sportLabel} receipts, ${deck.day}.`
-      : `✅ ${headlineText(deck).toUpperCase()} ${cfg.emoji} ${deck.sportLabel} receipts from ${deck.day} are in.`);
-  if (deck.subtitle) lines.push(deck.subtitle);
-  const heroSub = deck.hero.id === 'top' ? ' Our highest-confidence tier.' : '';
-  lines.push(`${statEmoji(deck.hero)} ${statLine(deck.hero)}.${heroSub} Posted before ${cfg.start}, graded after the ${cfg.end}.${deck.misses ? ` The miss${deck.misses > 1 ? 'es are' : ' is'} on slide 2 too.` : ''}`);
-  const hl = deck.rows.filter((r) => r.won).slice(0, 4);
+  // First line: the record, never a generic opener.
+  lines.push(`${statEmoji(deck.hero)} ${heroLine(deck)}, ${windowWords(deck, cfg)}.`);
+  lines.push([`✅ ${headlineText(deck)}`, deck.subtitle].filter(Boolean).join(' '));
+  const heroSub = deck.hero.id === 'top' ? 'Top Play is our highest-confidence tier. ' : '';
+  lines.push(`${heroSub}${deck.misses ? `❌ The miss${deck.misses > 1 ? 'es come' : ' comes'} first, on slide 2.` : '❌ No misses in these markets. Slide 2 shows it.'} Every pick posted before ${cfg.start}, graded after the ${cfg.end}.`);
+  const hl = deck.rows.filter((r) => r.won).slice(0, 3);
   if (hl.length) {
     lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
   }
@@ -428,10 +450,12 @@ export function buildCaption(deck) {
   if (sheet.length) {
     lines.push(['📋 Where they stand:', ...sheet.map((t) => `${t.name}: ${teamLine(t)}`)].join('\n'));
   }
-  lines.push(`🔒 Every pick is locked before ${cfg.start} and graded in public, win or lose.\n👉 ${night ? 'The full record is at the link in bio' : "Today's board is up. Link in bio"} 🔗`);
-  const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 4);
+  // One CTA: receipts are the conversion post, so it is the free sign-up. One question.
+  lines.push(`🔒 Locked before ${cfg.start}, graded in public, win or lose.\n👉 The next board is up. Sign up free at the link in bio 🔗`);
+  lines.push('Which of these did you have? 👇');
+  const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 2);
   const body = ensureResponsibleLine(lines.join('\n\n'));
-  return `${body}\n\n${[...cfg.tags, ...teamTags, '#MaximusSports'].join(' ')}`;
+  return `${body}\n\n${[...cfg.tags.slice(0, 2), ...teamTags, '#MaximusSports'].slice(0, MAX_TAGS).join(' ')}`;
 }
 
 /** The X post: under 250 characters as X counts them, with a tagged link. */
@@ -445,8 +469,9 @@ export function buildXText(deck) {
   const campaign = night ? `night_${deck.sport}_${deck.slateDate.replace(/-/g, '')}` : `called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${span > 1 ? `_${span}d` : ''}`;
   const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=${campaign}`;
   const when = night ? (cfg.noun === 'night' ? 'tonight' : 'today') : span > 1 ? `last ${span} days` : deck.day;
-  const head = `✅ ${headlineText(deck)} ${cfg.emoji} ${deck.sportLabel}, ${when}:`;
-  const main = `${statEmoji(deck.hero)} ${statLine(deck.hero)}`;
+  // The key number first (content plan), then the headline.
+  const main = `${statEmoji(deck.hero)} ${heroLine(deck)}, ${when}`;
+  const head = `✅ ${headlineText(deck)} ${cfg.emoji}`;
   const more = deck.stats.slice(1, 3).map((st) => `${statEmoji(st)} ${statLine(st)}`).join('\n');
   const best = deck.spotlights[0] ? `${rowEmoji(deck.spotlights[0])} ${deck.spotlights[0].pick}: ${deck.spotlights[0].reason}` : null;
   const proof = `🔒 Locked before ${cfg.start}, graded in public.`;
@@ -454,20 +479,21 @@ export function buildXText(deck) {
   const tags = cfg.tags.slice(0, 2).join(' ');
   const rg = X_RESPONSIBLE;
   // The help line stays as long as anything else does; hashtags and extra stats go first.
+  const misses = deck.misses ? `❌ ${deck.misses} miss${deck.misses > 1 ? 'es' : ''}, shown in the slides.` : null;
   const options = [
-    [head, main, more, best, proof, cta, rg, tags],
-    [head, main, more, best, proof, cta, rg],
-    [head, main, more, proof, cta, rg],
-    [head, main, best, proof, cta, rg],
-    [head, main, proof, cta, rg],
-    [head, main, cta, rg],
-    [head, main, link],
+    [main, head, more, best, misses, proof, cta, rg, tags],
+    [main, head, more, best, misses, proof, cta, rg],
+    [main, head, more, misses, proof, cta, rg],
+    [main, head, best, misses, proof, cta, rg],
+    [main, head, misses, proof, cta, rg],
+    [main, head, cta, rg],
+    [main, link],
   ];
   for (const o of options) {
     const text = o.filter(Boolean).join('\n');
     if (xLength(text) <= X_TEXT_TARGET) return text;
   }
-  return `${head} ${main} ${link}`;
+  return `${main} ${link}`;
 }
 
 /** Hype words never go out, even in a recap. */

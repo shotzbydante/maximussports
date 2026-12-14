@@ -9,7 +9,8 @@ describe('Called It looks', () => {
     expect(normalizeStyle({ theme: '#0f766e', mascot: 'none' })).toEqual({ theme: '#0f766e', mascot: 'none', ink: 'auto' });
     expect(normalizeDays('7')).toBe(7);
     expect(normalizeDays(3)).toBe(3);
-    expect(normalizeDays(5)).toBe(1);
+    expect(normalizeDays(5)).toBe(5);
+    expect(normalizeDays(8)).toBe(1);
   });
   it('uses navy text on pale themes and light text on dark ones', () => {
     expect(palette('ice').light).toBe(true);
@@ -99,5 +100,21 @@ describe('daily grid', () => {
     expect(p.light).toBe(true);
     expect(p.fg).toBe('#0b1b33');
     expect(normalizeStyle({ theme: 'paper' }).theme).toBe('paper');
+  });
+});
+
+describe('recap cadence', () => {
+  it('cleans weekday lists and names the presets', async () => {
+    const { cadenceOf, cadenceSpan, normalizeWeekdays } = await import('./calledItStyle.js');
+    expect(normalizeWeekdays([4, 1, 1, 9])).toEqual([1, 4]);
+    expect(normalizeWeekdays([0, 1, 2, 3, 4, 5, 6])).toBeNull();
+    expect(normalizeWeekdays(null)).toBeNull();
+    expect(cadenceOf([1, 4])).toBe('mon_thu');
+    expect(cadenceOf(null)).toBe('daily');
+    expect(cadenceOf([2, 5])).toBe('custom');
+    expect(cadenceSpan([1, 4], 1)).toBe(4);
+    expect(cadenceSpan([1, 4], 4)).toBe(3);
+    expect(cadenceSpan([1], 1)).toBe(7);
+    expect(cadenceSpan(null, 3)).toBe(1);
   });
 });

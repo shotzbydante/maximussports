@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { isAdminUser } from '../config/admin';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { failureCause } from '../lib/socialFailure';
-import { FORMATS, INKS, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, formatOf, inkIsFaint, inkLabel, inkOptions, normalizeStyle, pickXSlides, splitThread, themeLabel, themeSwatch } from '../features/social/calledItStyle';
+import { CADENCES, CADENCE_KEYS, FORMATS, INKS, cadenceOf, MASCOTS, ROTATE, THEMES, THEME_KEYS, WINDOWS, WINDOW_DAYS, formatOf, inkIsFaint, inkLabel, inkOptions, normalizeStyle, pickXSlides, splitThread, themeLabel, themeSwatch } from '../features/social/calledItStyle';
 import ConnectionsCard from '../components/social/ConnectionsCard';
 import SocialNav from '../components/social/SocialNav';
 import StyleFields from '../components/social/StyleFields';
@@ -34,12 +34,15 @@ const SKIP_TEXT = {
   no_recommended_pick: 'no recommended pick is on the board that has not started yet (leans are never teased)',
   games_not_final: 'not every game with a pick is final yet',
   unknown_topic: 'pick a topic',
+  too_few_closed: 'too few recommended spreads and totals had a closing line that week',
+  did_not_beat_close: 'more recommended picks closed on a worse number than a better one that week',
 };
 const TABS = [
   { key: 'called_it', label: 'Called It', blurb: 'Morning recap of what we got right' },
   { key: 'tease', label: 'Tonight\'s top play', blurb: 'Evening tease that sends people to the board' },
   { key: 'night', label: 'Final tonight', blurb: 'Results the same night' },
   { key: 'explainer', label: 'Explainers', blurb: 'How the picks work, weekly' },
+  { key: 'beat_close', label: 'Beat the Close', blurb: 'Weekly: locked line vs closing line' },
   { key: 'scorecard', label: 'Scorecard', blurb: 'Which format brings people in' },
 ];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -86,6 +89,7 @@ function postTitle(post, sports) {
   if (post.kind === 'tease') return d.away ? `${sport} top play: ${d.away.name} at ${d.home.name} · ${d.day}` : `${sport} top play · ${post.slate_date}`;
   if (post.kind === 'night') return `${sport}: final tonight · ${d.day ?? post.slate_date}`;
   if (post.kind === 'explainer') return `Explainer: ${d.topicLabel ?? post.title}`;
+  if (post.kind === 'beat_close') return d.stats ? `Beat the Close: ${d.stats.all.beat} of ${d.stats.all.n} · ${d.day}` : `Beat the Close · ${post.slate_date}`;
   const span = d.days > 1 ? `${d.day ?? post.slate_date} (${d.days} days)` : d.day ?? post.slate_date;
   return `${sport}: what we got right · ${span}`;
 }
@@ -299,8 +303,12 @@ function DailyRow({ label, value, saved, onChange }) {
       <label className={styles.dailySport}><input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set({ enabled: e.target.checked })} /> <b>{label}</b></label>
       <input type="time" className={styles.input} aria-label={`${label} posting time`} value={`${String(value.hour ?? 10).padStart(2, '0')}:${String(value.minute ?? 0).padStart(2, '0')}`}
         onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); set({ hour: h, minute: m }); }} />
+      <select className={styles.input} aria-label={`${label} how often`} value={cadenceOf(value.weekdays)} onChange={(e) => e.target.value !== 'custom' && set({ weekdays: CADENCES[e.target.value].weekdays })}>
+        {CADENCE_KEYS.map((k) => <option key={k} value={k}>{CADENCES[k].label}</option>)}
+        {cadenceOf(value.weekdays) === 'custom' && <option value="custom">Custom days</option>}
+      </select>
       <select className={styles.input} aria-label={`${label} results window`} value={value.days === 'auto' ? 'auto' : WINDOW_DAYS.includes(value.days) ? value.days : 1} onChange={(e) => set({ days: e.target.value === 'auto' ? 'auto' : Number(e.target.value) })}>
-        <option value="auto">Auto (1–3 days)</option>
+        <option value="auto">{value.weekdays ? 'Auto (since last post)' : 'Auto (1–3 days)'}</option>
         {WINDOW_DAYS.map((d) => <option key={d} value={d}>{WINDOWS[d].label}</option>)}
       </select>
       <select className={styles.input} aria-label={`${label} colour`} value={value.theme === ROTATE ? ROTATE : THEME_KEYS.includes(value.theme) ? value.theme : 'custom'} onChange={(e) => e.target.value !== 'custom' && set({ theme: e.target.value, ink: e.target.value === ROTATE ? 'auto' : value.ink && value.ink !== 'auto' && inkIsFaint(e.target.value, value.ink) ? 'auto' : value.ink })}>
@@ -317,7 +325,7 @@ function DailyRow({ label, value, saved, onChange }) {
         {Object.entries(MASCOTS).map(([m, v]) => <option key={m} value={m}>{v.label}</option>)}
       </select>
       <span className={on ? styles.pillOn : styles.pillOff}>
-        {on ? `On: posts itself at ${clock(saved.hour, saved.minute)} PT` : 'Off: draft for you'}
+        {on ? `On: ${saved.weekdays ? `${CADENCES[cadenceOf(saved.weekdays)]?.label ?? 'set days'}, ` : ''}posts itself at ${clock(saved.hour, saved.minute)} PT` : 'Off: draft for you'}
       </span>
     </div>
   );
@@ -438,7 +446,7 @@ export default function SocialQueue() {
   const [xDaily, setXDaily] = useState(false);
   const [make, setMake] = useState({ sport: 'nba', slateDate: yesterday(), days: 1 });
   const [makeLook, setMakeLook] = useState({ theme: 'midnight', mascot: '3d', ink: 'auto' });
-  const [makeOther, setMakeOther] = useState({ sport: 'ncaam', topic: 'fair_price' });
+  const [makeOther, setMakeOther] = useState({ sport: 'ncaam', topic: 'how_we_pick' });
 
   const load = useCallback(async () => {
     try {
@@ -590,9 +598,9 @@ export default function SocialQueue() {
           <section className={styles.panel}>
             <h2>Automatic daily recaps</h2>
             <p className={styles.dim}>
-              Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
+              Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>How often</b>: receipts are proof, not reach, so the content plan runs them twice a week (<b>Mon + Thu</b>); on the off days nothing is drawn. On a twice-weekly or weekly cadence, <b>Auto</b> covers every slate since the previous posting day (Monday: Thu–Sun, Thursday: Mon–Wed). Every day, <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. Every recap opens with its best record line and puts the misses on slide 2. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
             </p>
-            <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
+            <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>How often</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
             {daily && Object.entries(sports).map(([k, label]) => (
               <DailyRow key={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
             ))}
@@ -611,7 +619,7 @@ export default function SocialQueue() {
           <section className={styles.panel}>
             <h2>Make tonight&apos;s tease</h2>
             <p className={styles.dim}>
-              Takes the highest-rated <b>recommended</b> pick on today&apos;s board that has not started (Top Play first) and announces that it is locked. It spells out our call (side and number) and our conviction, with our call on the game&apos;s other market beside it (a lean is labelled a lean), the win chance and the fair price. The best price and the book stay on the board. Only a Top Play or a recommended pick can headline a tease, so some days there is nothing to make.
+              Takes the highest-rated <b>recommended</b> pick on today&apos;s board that has not started (Top Play first) and announces that it is locked. It spells out our call (side and number) and our conviction, with our call on the game&apos;s other market beside it (a lean is labelled a lean), our win chance beside what the price implies, and the time and price it locked at. The caption opens with the call and ends with one follow ask and one question. Only a Top Play or a recommended pick can headline a tease, so some days there is nothing to make.
             </p>
             <div className={styles.makeGrid}>
               <div className={styles.makeFields}>{sportSelect}<span /></div>
@@ -716,6 +724,52 @@ export default function SocialQueue() {
             </div>
           </section>
           {queue('No explainer waiting. Make one above.', 'Posted explainers.')}
+        </>
+      )}
+
+      {tab === 'beat_close' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make a Beat the Close recap</h2>
+            <p className={styles.dim}>
+              The week&apos;s recommended spreads and totals, every sport: the line we locked against the line the market closed at. Five slides: the count that beat the close, what that means in plain English, the best of the week, the ones that closed worse (always shown), and the record. No post when fewer than 6 picks closed or when more closed worse than better.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>
+                <label className={styles.field}>
+                  <span className={styles.lbl}>Last day of the week</span>
+                  <input type="date" className={styles.input} value={makeOther.closeDate ?? yesterday()} onChange={(e) => setMakeOther({ ...makeOther, closeDate: e.target.value })} />
+                </label>
+                <span />
+              </div>
+              <StyleFields name="make-close" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'beat_close', slateDate: makeOther.closeDate ?? yesterday(), ...makeLook }, 'Measuring the week against the close and drawing the slides…')}>Make draft</button>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic weekly recap</h2>
+            <p className={styles.dim}>Off until you turn it on. When on, it covers the 7 days ending the day before, once a week at this time. A week that does not clear the bar makes no post, and the reason is listed under History.</p>
+            <div className={styles.autoRow}>
+              <label className={styles.dailySport}><input type="checkbox" checked={Boolean(formats.beat_close?.enabled)} onChange={(e) => setFormats({ ...formats, beat_close: { ...formats.beat_close, enabled: e.target.checked } })} /> <b>Weekly</b></label>
+              <span className={styles.sendRow}>
+                <select className={styles.input} aria-label="Day of the week" value={formats.beat_close?.weekday ?? 2} onChange={(e) => setFormats({ ...formats, beat_close: { ...formats.beat_close, weekday: Number(e.target.value) } })}>
+                  {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+                </select>
+                <TimeInput label="Beat the Close posting time" value={formats.beat_close ?? { hour: 10, minute: 0 }} onChange={(v) => setFormats({ ...formats, beat_close: v })} />
+              </span>
+              <span className={settings.formats?.beat_close?.enabled ? styles.pillOn : styles.pillOff}>
+                {settings.formats?.beat_close?.enabled ? `On: ${WEEKDAYS[settings.formats.beat_close.weekday ?? 2]}s at ${clock(settings.formats.beat_close.hour, settings.formats.beat_close.minute)} PT` : 'Off: make drafts by hand'}
+              </span>
+            </div>
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('beat_close') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('beat_close') || dirtyX)} onClick={() => saveAuto(formats.beat_close?.enabled ? ['the weekly Beat the Close'] : [], 'posting')}>Save Beat the Close settings</button>
+            </div>
+          </section>
+          {queue('No Beat the Close recap waiting. Make one above.', 'Posted recaps, and weeks that did not clear the bar.')}
         </>
       )}
 
