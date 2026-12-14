@@ -155,30 +155,20 @@ export function sportTag(deck, a, extra = '') {
 export const sportColor = (deck) => SPORT_MARKS[deck.sport]?.color ?? '#1668e3';
 
 /**
- * The Maximus seal: the mascot's head in a stamped ring, "Maximus Sports ·
- * graded in public". Small and fixed in place, it signs every grid cover
- * without repeating the full mascot on each tile.
+ * A Public Proof mark (seal, receipt or avatar) for this deck's sport and
+ * ground, loaded by loadBrandAssets into a.proof. `tilt` in degrees.
  */
-export function brandSeal(deck, a, size = 210, words = 'MAXIMUS SPORTS · GRADED IN PUBLIC · ') {
-  if (!a.seal) return '';
-  const r = size / 2;
-  const ring = sportColor(deck);
-  const light = a.palette.light;
-  const ink = light ? '#0b1b33' : '#ffffff';
-  const id = `sealpath${size}`;
-  return `<div style="position:relative;width:${size}px;height:${size}px;transform:rotate(-10deg);filter:drop-shadow(0 14px 24px rgba(0,0,0,${light ? '.18' : '.5'}))">
-    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="position:absolute;inset:0">
-      <circle cx="${r}" cy="${r}" r="${r - 2}" fill="${light ? '#ffffff' : '#0b1b33'}" stroke="${ring}" stroke-width="5"/>
-      <circle cx="${r}" cy="${r}" r="${r * 0.64}" fill="${ring}"/>
-      <defs><path id="${id}" d="M ${r} ${r} m -${r * 0.81} 0 a ${r * 0.81} ${r * 0.81} 0 1 1 ${r * 1.62} 0 a ${r * 0.81} ${r * 0.81} 0 1 1 -${r * 1.62} 0"/></defs>
-      <text font-family="M" font-weight="800" font-size="${Math.round(size * 0.088)}" letter-spacing="${(size * 0.012).toFixed(1)}" fill="${ink}"><textPath href="#${id}" textLength="${(Math.PI * r * 1.62 - 6).toFixed(0)}">${esc(words)}</textPath></text>
-    </svg>
-    <div style="position:absolute;left:${r * 0.36}px;top:${r * 0.36}px;width:${r * 1.28}px;height:${r * 1.28}px;border-radius:50%;overflow:hidden">
-      <img src="${a.seal}" style="position:absolute;left:50%;top:6%;width:118%;transform:translateX(-50%)"></div>
-  </div>`;
+export function proofMark(a, role, size, tilt = 0) {
+  const src = a.proof?.[role];
+  if (!src) return '';
+  return `<img src="${src}" style="display:block;width:${size}px;height:${size}px;${tilt ? `transform:rotate(${tilt}deg);` : ''}filter:drop-shadow(0 16px 26px rgba(0,0,0,${a.palette.light ? '.16' : '.45'}))">`;
 }
 
 /** The wordmark that opens every grid cover, ahead of the sport tag. */
+/** The end card's mark: the detailed seal, unrotated; the full mascot when there is no seal. */
+export const endMark = (a, top = 110, size = 460) => (a.proof?.seal
+  ? `<div style="position:absolute;left:50%;top:${top}px;transform:translateX(-50%)">${proofMark(a, 'seal', size)}</div>`
+  : a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:${top}px;height:${size + 10}px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : '');
 export const brandMark = (a) => `<img src="${a.logo}" style="height:62px;display:block">`;
 
 /** The record as big as the column allows: about 0.6em a digit, 0.4em a dash. */
@@ -212,7 +202,7 @@ function coverSlide(deck, a, cfg) {
     ${sportTag(deck, a, kicker)}
     <div class="m" style="margin-top:44px;font-size:${Math.min(112, fitTitle(lead, accent))}px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(lead)} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(accent)}</span></div>
     <div style="width:180px;height:8px;border-radius:9px;margin-top:26px;background:${sportColor(deck)}"></div>
-    <div style="position:absolute;right:-4px;top:676px">${brandSeal(deck, a)}</div>
+    <div style="position:absolute;right:-6px;top:668px">${proofMark(a, 'receipt', 226, -7)}</div>
     <div class="m gt num" style="margin-top:${fs > 440 ? 0 : 30}px;margin-left:-12px;font-size:${fs}px;line-height:.9;letter-spacing:-.06em;white-space:nowrap;filter:drop-shadow(0 16px 40px ${a.palette.winGlow})">${esc(deck.hero.record)}</div>
     <div class="row" style="gap:12px 20px;margin-top:6px;flex-wrap:wrap;max-width:680px">
       <span class="m" style="font-size:52px;line-height:1.1;letter-spacing:-.02em">${esc(cap(deck.hero.label))}</span>
@@ -305,7 +295,7 @@ function ctaSlide(deck, a, cfg) {
   const host = deck.link.replace(/^https?:\/\//, '');
   return page(a, cfg.field, `
   <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
-  ${a.mascot ? `<img src="${a.mascot}" style="position:absolute;left:50%;top:110px;height:470px;transform:translateX(-50%);filter:drop-shadow(0 24px 40px rgba(0,0,0,${a.palette.light ? '.25' : '.6'}))">` : ''}
+  ${endMark(a)}
   <div style="position:absolute;left:68px;right:68px;top:620px;text-align:center">
     <div class="kick hot">${deck.variant === 'night' ? 'Tomorrow\'s board is next' : 'Today\'s board is up'}</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Next slate.<br><span class="ht">Same receipts.</span></div>
