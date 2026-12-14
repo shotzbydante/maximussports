@@ -14,6 +14,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import usePinnedTeams from '../../hooks/usePinnedTeams';
 import { mascotFor } from '../../brand/mascots';
 import { track } from '../../analytics/index';
@@ -27,6 +28,7 @@ import AskIdeas from './AskIdeas';
 import AskTopCall from './AskTopCall';
 import { useTopCall } from './useTopCall';
 import { parseAnswer } from './answerFormat';
+import { greeting, staleCount, whenLabel } from './askOpen';
 import { angleFor, ideas, pageContext, starters } from './askContext';
 import a from './ask.module.css';
 
@@ -114,6 +116,9 @@ function AtTheLimit({ t }) {
   return <p className={a.notice} role="status">You have used today’s {usage.cap} questions. They reset at midnight Eastern.</p>;
 }
 
+/** Scroll position that shows the end of the last answer (and the line under it) at the bottom of the view. */
+const endOfThread = (el, list) => (list ? Math.max(0, list.offsetTop + list.offsetHeight + 44 - el.clientHeight) : el.scrollHeight);
+
 const EMAIL_PROMPT_KEY = 'mx_ask_email_prompt_closed';
 const ANGLE_KEY = 'mx_ask_angle';
 const emailPromptClosed = () => { try { return window.sessionStorage.getItem(EMAIL_PROMPT_KEY) === '1'; } catch { return false; } };
@@ -158,7 +163,24 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const nba = ctx.league === 'nba';
   // Maximus holds a basketball on a college or NBA page.
   const mascot = mascotFor(ctx.league || SPORT).flat;
-  const { messages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, askedKey, ask, clear, want, tier, userId, guestPass, maxChars } = t;
+  const { messages: allMessages, usage, ready, reason, loading, busy, streamed, working, draft, setDraft, notice, askedKey, ask, clear, want, tier, userId, guestPass, maxChars } = t;
+  const { user } = useAuth();
+  const meta = user?.user_metadata || {};
+  const accountName = meta.full_name || meta.name || meta.display_name || '';
+
+  // In the panel, a thread that has gone quiet is set aside when it loads
+  // (decided once per open): the panel greets instead of reopening mid-answer.
+  const panel = variant === 'panel';
+  const [cut, setCut] = useState(null);
+  const [showEarlier, setShowEarlier] = useState(false);
+  if (panel && cut === null && !loading) setCut(staleCount(allMessages));
+  const hidden = panel && !showEarlier ? (cut || 0) : 0;
+  const messages = useMemo(() => (hidden ? allMessages.slice(hidden) : allMessages), [allMessages, hidden]);
+  const earlierAt = hidden ? whenLabel(allMessages[hidden - 1]?.createdAt) : '';
+  // Reopened while the thread is still recent: it picks up at the end of the last answer.
+  const resumed = panel && cut === 0 && allMessages.length > 0;
+  const resumedAt = resumed && messages.length === allMessages.length && askedKey === null
+    ? whenLabel(allMessages.at(-1)?.createdAt) : '';
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [emailClosed, setEmailClosed] = useState(emailPromptClosed);
@@ -203,12 +225,14 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   // Nothing scrolls while the words arrive: the reader keeps their place.
   const lastUserId = [...messages].reverse().find((m) => m.role === 'user')?.id;
   const placed = useRef(null);
+  const restored = useRef(null);
+  const threadRef = useRef(null);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     const turn = lastUserId != null ? el?.querySelector(`[data-ask-turn="${lastUserId}"]`) : null;
     const spacer = endRef.current;
     if (!el || !spacer) return;
-    if (variant !== 'panel') {
+    if (!panel) {
       if (turn && placed.current !== lastUserId) {
         if (placed.current !== null || busy) turn.scrollIntoView({ block: 'start' });
         placed.current = lastUserId;
@@ -219,7 +243,17 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
     // Measured from where the content ends (the spacer's own top), never by
     // collapsing the spacer first: collapsing it lets the browser pull the
     // view back down to the bottom, which hid the answer under the question.
-    if (turn) {
+    // Opening on a conversation already there: show the end of it, with no
+    // room left under it. The question goes to the top only once one is asked.
+    if (placed.current === null && !busy) {
+      if (cut === null) return;
+      spacer.style.height = '0px';
+      placed.current = lastUserId ?? 'none';
+      restored.current = lastUserId ?? 'none';
+      el.scrollTop = endOfThread(el, threadRef.current);
+      return;
+    }
+    if (turn && restored.current !== lastUserId) {
       const content = spacer.offsetTop - turn.offsetTop;
       spacer.style.height = `${Math.max(0, el.clientHeight - content - 20)}px`;
     } else {
@@ -229,7 +263,12 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
       placed.current = lastUserId;
       el.scrollTop = turn.offsetTop - 10;
     }
-  }, [lastUserId, messages.length, streamed, working, busy, variant]);
+  }, [lastUserId, messages.length, streamed, working, busy, panel, cut]);
+
+  // Bringing the earlier conversation back shows where it ended.
+  useLayoutEffect(() => {
+    if (showEarlier && scrollRef.current) scrollRef.current.scrollTop = endOfThread(scrollRef.current, threadRef.current);
+  }, [showEarlier]);
 
   // The box grows with what is typed, up to a few lines. (CSS field-sizing is not in Safari.)
   useLayoutEffect(() => {
@@ -266,7 +305,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
     [ctx, pinnedTeams, usage?.shopPrices],
   );
   const toggleIdeas = () => {
-    if (!showIdeas) track('ask_ideas_opened', { sport: ctx.league || SPORT, page: ctx.kind, from: 'page' });
+    if (!showIdeas) track('ask_ideas_opened', { sport: ctx.league || SPORT, page: ctx.kind, from: panel ? 'panel' : 'page' });
     setShowIdeas(!showIdeas);
   };
   // Opening the ideas page starts it from the top.
@@ -276,7 +315,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const workingLine = working || WORKING[tick % WORKING.length];
   const over = draft.length > maxChars;
-  const empty = messages.length === 0 && !loading && !busy;
+  const empty = messages.length === 0 && !loading && !busy && !(panel && cut === null);
   // The picks by email, under a guest's newest answer. At the limit the dock asks instead.
   // Not when that answer already carries the email field of its own (the locked-calls card): one ask at a time.
   const answerAsksForEmail = !!messages.find((m) => m.id === lastAssistantId)?.cards?.some((c) => c.type === 'locked');
@@ -284,21 +323,21 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
     && (guestPass ? emailSent : !emailClosed && !answerAsksForEmail);
   // The full page opens with the week's top call already answered, in place
   // of the greeting: the page's own heading has said whose page this is.
-  const top = useTopCall(variant === 'page');
+  const top = useTopCall(variant === 'page' || (panel && (ctx.league || SPORT) === 'nfl' && cut !== null && (cut > 0 || allMessages.length === 0)));
   const leadWithCall = variant === 'page' && !off && !capped && top !== null;
   // An earlier conversation is still in the panel when it opens on a new page:
   // offer that page's questions above the box, so the next one is about what is on screen.
-  const offerPageQuestions = variant === 'panel' && !empty && !loading && !showIdeas && !busy && !off && !capped && askedKey !== ctx.key;
+  const offerPageQuestions = panel && askedKey !== null && !empty && !loading && !showIdeas && !busy && !off && !capped && askedKey !== ctx.key;
 
   return (
     <section className={`${a.chat} ${variant === 'panel' ? a.inPanel : a.inPage}`} aria-label="Ask Maximus">
       <div className={a.scroll} ref={scrollRef}>
-        {messages.length > 0 && (
+        {(messages.length > 0 || (showIdeas && empty)) && (
           <div className={a.bar}>
             {showIdeas && (
               <button type="button" className={`${a.clear} ${a.barLeft}`} onClick={() => setShowIdeas(false)}>Back to the conversation</button>
             )}
-            {showIdeas ? null : confirmClear ? (
+            {showIdeas || hidden ? null : confirmClear ? (
               <span className={a.confirm}>
                 Clear this conversation?
                 <button type="button" onClick={onClear}>Clear</button>
@@ -310,7 +349,51 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
           </div>
         )}
 
-        {empty && (
+        {hidden > 0 && !empty && (
+          <button type="button" className={a.earlier} onClick={() => setShowEarlier(true)}>
+            Last chat {earlierAt} <u>Show it</u>
+          </button>
+        )}
+
+        {empty && panel && !showIdeas && (
+          <div className={a.empty}>
+            {hidden > 0 && (
+              <button type="button" className={`${a.earlier} ${a.earlierTop}`} onClick={() => setShowEarlier(true)}>
+                Last chat {earlierAt} <u>Show it</u>
+              </button>
+            )}
+            <h2 className={a.hello}>
+              {user ? `${greeting(accountName)} ` : ''}
+              {college ? 'I’ve done the math on today’s college games.' : nba ? 'I’ve done the math on tonight’s NBA games.' : 'I’ve done the math on this week.'}
+            </h2>
+            <p className={a.sub}>
+              {college ? 'Ask about a game, a price or a team.' : 'Ask about a pick, a price or a matchup.'} I’ll give you my call, the reason and how strong it is.
+              {tier === 'guest' && usage?.left > 0 && ` Your first ${usage.cap} questions need no account.`}
+            </p>
+            {!off && !capped && top && (
+              <button type="button" className={a.nextCall} disabled={busy} onClick={() => send(top.why, 'top_call')}>
+                <span className={a.nextCallDot} aria-hidden="true" />
+                <span className={a.nextCallText}>
+                  <b>{top.card.recommended ? 'My top call' : 'My strongest lean'}: {top.card.label}</b>
+                  <span>{top.card.away.name} at {top.card.home.name}</span>
+                </span>
+                <span className={a.nextCallGo} aria-hidden="true">Why →</span>
+              </button>
+            )}
+            {!off && !capped && (
+              <div className={a.chips}>
+                {prompts.slice(0, 2).map((q) => (
+                  <button key={q} type="button" className={a.chipBtn} disabled={busy} onClick={() => send(q, 'starter')}>{q}</button>
+                ))}
+                <button type="button" className={a.chipGhost} onClick={toggleIdeas}>
+                  <span aria-hidden="true">💡</span> See everything I can do
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {empty && !panel && (
           <div className={a.empty}>
             {leadWithCall ? (
               <>
@@ -335,11 +418,11 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
           </div>
         )}
 
-        {showIdeas && !empty && (
+        {showIdeas && (!empty || panel) && (
           <AskIdeas sections={ideaSections} onAsk={(q) => send(q, 'idea')} disabled={busy || off || capped} />
         )}
 
-        <ol className={a.thread} hidden={showIdeas && !empty}>
+        <ol className={a.thread} ref={threadRef} hidden={showIdeas && !empty}>
           {messages.map((m) => (
             <Message
               key={m.id}
@@ -365,6 +448,7 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
             </li>
           )}
         </ol>
+        {resumedAt && !showIdeas && <p className={a.resumedAt}>Last message {resumedAt}</p>}
         {offerEmail && (
           <AnswerEmail guestPass={guestPass} sent={emailSent} onSent={() => setEmailSent(true)} onClose={closeEmail} />
         )}
@@ -404,12 +488,26 @@ export default function AskThread({ variant = 'page', autoFocus = false, seed = 
               className={a.input}
               rows={1}
               value={draft}
-              placeholder={college ? 'Ask about a college game, a price or a team' : nba ? 'Ask about an NBA game, a pick or a team' : 'Ask about a pick, a price or a matchup'}
+              placeholder={panel
+                ? (college ? 'Ask about a college game' : nba ? 'Ask about an NBA game' : 'Ask about a pick or a game')
+                : (college ? 'Ask about a college game, a price or a team' : nba ? 'Ask about an NBA game, a pick or a team' : 'Ask about a pick, a price or a matchup')}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               disabled={off || loading}
               enterKeyHint="send"
             />
+            {panel && (
+              <button
+                type="button"
+                className={`${a.boxIdeas} ${showIdeas ? a.boxIdeasOn : ''}`}
+                onClick={toggleIdeas}
+                aria-pressed={showIdeas}
+                aria-label={showIdeas ? 'Back to the conversation' : 'See what Maximus can do'}
+                title="Ideas"
+              >
+                <span aria-hidden="true">💡</span>
+              </button>
+            )}
             <button type="submit" className={a.send} disabled={busy || off || loading || !draft.trim() || over} aria-label="Send">
               <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="M10 16V4M10 4 5 9M10 4l5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
