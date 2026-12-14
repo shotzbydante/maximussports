@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { gradeByKey, calledItPlan, lineFromLabel, runCalledIt, LOG_TYPE } from './calledIt.js';
+import { gradeByKey, calledItPlan, gradeAtLine, lineFromLabel, runCalledIt, LOG_TYPE } from './calledIt.js';
 import { getSubject, renderHTML, renderText, tallyText, scoreText } from '../../src/emails/templates/calledIt.js';
 import { calledItLine } from '../../src/features/slip/slipFormat.js';
 import { resolvePreferences } from './emailDefaults.js';
@@ -32,6 +32,8 @@ const views = [
   view('u1', 'nba', 'g4-total-under', 'Under 210'),
   view('u2', 'nfl', 'g2-total-under', 'Under 36'),
   view('u3', 'nba', 'g1-total-over', 'Over 221.5'),
+  view('u7', 'nba', 'g1-total-over', 'Over 238.5'),
+  view('u8', 'ncaam', 'ncaam-g3-runline-home', 'Arkansas -31'),
   view('u5', 'nba', 'g1-total-over', 'Over 224.5'),
   view('u6', 'nba', 'g5-moneyline-home', 'Nets to win'),
   view('u4', 'nba', 'g1-total-over', 'Over 223.5', false),
@@ -60,21 +62,44 @@ describe('gradeByKey', () => {
   });
 });
 
+describe('gradeAtLine', () => {
+  it('grades totals and spreads from the final score at the viewed number', () => {
+    expect(gradeAtLine('Under 220.5', '401-total-under', { away: 100, home: 117 })).toBe('won');
+    expect(gradeAtLine('Over 223', '401-total-over', { away: 113, home: 113 })).toBe('won');
+    expect(gradeAtLine('Over 226', '401-total-over', { away: 113, home: 113 })).toBe('push');
+    expect(gradeAtLine('MIA -8', '401-spread-away', { away: 110, home: 101 })).toBe('won');
+    expect(gradeAtLine('MIA -8', '401-spread-away', { away: 108, home: 101 })).toBe('lost');
+    expect(gradeAtLine('Belmont +1.5', 'ncaam-401-runline-home', { away: 70, home: 69 })).toBe('won');
+    expect(gradeAtLine('Oregon State PK', 'ncaam-401-runline-home', { away: 70, home: 70 })).toBe('push');
+  });
+  it('gives up when the call or the score cannot be read', () => {
+    expect(gradeAtLine('Nets to win', '401-moneyline-home', { away: 1, home: 2 })).toBeNull();
+    expect(gradeAtLine('Over 220', '401-total-over', null)).toBeNull();
+  });
+});
+
 describe('calledItPlan', () => {
   const graded = gradeByKey(picks, results);
   it('tells a person about the winners they viewed, across sports, with an honest tally', () => {
     const plan = calledItPlan(views, graded, { now: NOW });
-    expect([...plan.keys()]).toEqual(['u1', 'u6']);
+    expect([...plan.keys()]).toEqual(['u1', 'u3', 'u6']);
     expect(plan.get('u6').hits[0]).toMatchObject({ label: 'Nets to win', home: { short: 'BKN' } });
     const u1 = plan.get('u1');
     expect(u1.hits.map((h) => h.key)).toEqual(['nba:g1-total-over', 'ncaam:ncaam-g3-runline-home']);
     expect(u1.tally).toEqual({ won: 2, lost: 1, push: 0 });
     expect(u1.hits[0]).toMatchObject({ label: 'Over 223.5', sport: 'nba', score: { away: 120, home: 118 } });
   });
-  it('says nothing to someone whose only viewed pick lost, saw a different line, or saw a lean', () => {
+  it('grades a line that was never saved against the final score', () => {
+    const plan = calledItPlan(views, graded, { now: NOW });
+    // Over 221.5 was never saved; the game went 120-118 (238), so it won at the number u3 saw.
+    expect(plan.get('u3').hits[0]).toMatchObject({ label: 'Over 221.5', price: null, book: null, score: { away: 120, home: 118 } });
+    // Over 238.5 lost at 238, and Arkansas -31 lost by winning 90-60: no alert.
+    expect(plan.has('u7')).toBe(false);
+    expect(plan.has('u8')).toBe(false);
+  });
+  it('says nothing to someone whose only viewed pick lost or saw a lean', () => {
     const plan = calledItPlan(views, graded, { now: NOW });
     expect(plan.has('u2')).toBe(false);
-    expect(plan.has('u3')).toBe(false);
     expect(plan.has('u4')).toBe(false);
     // u5 saw the earlier 224.5, which lost: no alert, even though 223.5 won.
     expect(plan.has('u5')).toBe(false);
