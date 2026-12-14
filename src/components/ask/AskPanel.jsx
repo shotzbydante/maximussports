@@ -7,6 +7,9 @@
  * steps back, then closes. On a wider screen it is a panel docked in the
  * corner, with the full page one click away.
  *
+ * The header is the name and a close button. Ideas live in the box, and
+ * the handle (or tapping the box) is how the sheet grows.
+ *
  * It is not a modal: the page behind stays usable. Escape closes it, and
  * focus returns to the launcher.
  */
@@ -18,7 +21,6 @@ import { useAsk } from './askState';
 import { pageContext } from './askContext';
 import AskThread from './AskThread';
 import a from './ask.module.css';
-import { track } from '../../analytics/index';
 
 const PHONE = '(max-width: 719px)';
 const DRAG_STEP_PX = 70;
@@ -36,7 +38,7 @@ function usePhone() {
 }
 
 export default function AskPanel() {
-  const { close, expanded, setExpanded, ideasOpen, setIdeasOpen } = useAsk();
+  const { close, expanded, setExpanded } = useAsk();
   const phone = usePhone();
   const { pathname } = useLocation();
   const sport = pageContext(pathname).league || 'nfl';
@@ -133,34 +135,14 @@ export default function AskPanel() {
           <b id="ask-panel-title" ref={titleRef} tabIndex={-1}>Maximus</b>
           <span>{{ ncaam: 'College basketball picks and prices', nba: 'NBA picks, games and standings' }[sport] || 'NFL picks, prices and matchups'}</span>
         </p>
-        <button
-          type="button"
-          className={`${a.ideasPill} ${ideasOpen ? a.ideasPillOn : ''}`}
-          aria-pressed={ideasOpen}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            if (!ideasOpen) track('ask_ideas_opened', { sport, from: 'header' });
-            setIdeasOpen(!ideasOpen);
-          }}
-        >
-          <span aria-hidden="true">💡</span> {ideasOpen ? 'Chat' : 'Ideas'}
-        </button>
-        {phone ? (
-          <button type="button" className={a.panelBtn} onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Make smaller' : 'Make full screen'}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              {expanded
-                ? <path d="M3 6l5 5 5-5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-                : <path d="M3 10l5-5 5 5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />}
-            </svg>
-          </button>
-        ) : (
+        {!phone && (
           <Link to="/nfl/ask" className={a.panelBtn} aria-label="Open the full page" title="Open the full page">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </Link>
         )}
-        <button type="button" className={a.panelBtn} onClick={close} aria-label="Close">
+        <button type="button" className={`${a.panelBtn} ${a.panelClose}`} onClick={close} aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /></svg>
         </button>
       </header>
