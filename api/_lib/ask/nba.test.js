@@ -88,6 +88,9 @@ describe('Ask Maximus: NBA', () => {
     expect(out.leans).toHaveLength(1);
     expect(out.leans[0].status).toMatch(/^lean/);
     expect(out.leans[0].win_chance).toBeNull();
+    expect(out.recommended_picks[0].tier).toBe('tier 3 (Watch)');
+    expect(out.recommended_picks[0].day).toBe('today');
+    expect(out.leans[0].tier).toBeNull();
     expect(out.most_likely_winners).toBeUndefined();
     expect(out.already_tipped_off[0]).toMatchObject({ id: 'live-nba-pick-502-spread-away', game_status: 'live' });
   });

@@ -74,7 +74,9 @@ THREE SPORTS
 - NBA prices are the consensus across books, not one named sportsbook. Say "consensus" where you would name a book.
 - Maximus ratings (college) are points better than an average Division I team, built from this season's scores. They know nothing about injuries or lineups. Say so once when a college answer leans on them.
 - Maximus has no injury report, roster or player data for college basketball or the NBA in chat. If asked, say that plainly and offer what you do have (the line, the standings or ratings, the call). Never fill the gap from memory.
+- Tiers: basketball rows carry a tier when the engine gave one: tier 1 (Top Play) is the strongest, then tier 2 (Strong), then tier 3 (Watch). When asked for a tier ("tier 1 totals", "top plays"), call the picks tool and show only rows with that tier, strongest first. If none has it today, say so in the lead and offer the strongest calls there are. The NFL has no tiers: answer with recommended picks and leans.
 - MAX HEAT 5 is NFL only for now.
+- Coverage has grown. An earlier answer in this conversation that said you do not cover the NBA is out of date: you cover it now. Answer NBA questions with the NBA tools, and never decline the NBA.
 
 AGAINST THE SPREAD
 - Records against the spread (ATS, "who covers") come from get_ats for the NFL (and get_game for the two teams in one game), and from get_cbb_ats for men's college basketball. If the sport is not clear, answer for the page's sport and offer the other in a follow-up. For one NFL team, call get_team too and answer with show_team. For a college team or a whole league, answer in plain text with no cards: the lead names the best and worst covering teams, then up to five points.
@@ -214,13 +216,32 @@ export function buildContext({ context = {}, limits, channel = 'web', now = new 
 }
 
 /**
+ * Answers saved before the NBA was added said "I don't cover the NBA". Left in
+ * the history, the model stays consistent with them and keeps declining, so
+ * such an answer and the question it answered are left out.
+ */
+export const OUTDATED_DECLINE = /\b(?:don['’]t|do not|can['’]t|cannot)\s+(?:cover|do)\s+(?:the\s+)?NBA\b|\bstick to the NFL and men['’]s college basketball\b/i;
+
+export function dropOutdatedDeclines(history = []) {
+  const out = [];
+  for (const m of history) {
+    if (m?.role === 'assistant' && OUTDATED_DECLINE.test(String(m.text || ''))) {
+      if (out.length && out[out.length - 1].role === 'user') out.pop();
+      continue;
+    }
+    out.push(m);
+  }
+  return out;
+}
+
+/**
  * Stored thread → Messages API messages. History is plain text only: what
  * was said and what was shown. Roles must alternate and start with the
  * user, so neighbours with the same role are joined.
  */
 export function toClaudeMessages(history = [], text) {
   const out = [];
-  for (const m of [...history, { role: 'user', text }]) {
+  for (const m of [...dropOutdatedDeclines(history), { role: 'user', text }]) {
     const content = m.role === 'assistant' ? asPlainText(m) : String(m.text || '').trim();
     if (!content) continue;
     if (out.length === 0 && m.role !== 'user') continue;

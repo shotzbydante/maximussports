@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { reply, toClaudeMessages, toPlain, buildContext, HOUSE_RULES, AskError, MAX_ROUNDS } from './agent.js';
+import { reply, toClaudeMessages, dropOutdatedDeclines, toPlain, buildContext, HOUSE_RULES, AskError, MAX_ROUNDS } from './agent.js';
 import { ClaudeError } from '../claude.js';
 import { fakeConnector, GUEST, FREE, PRO, NOW } from './fixtures.js';
 
@@ -302,6 +302,26 @@ describe('toClaudeMessages', () => {
     expect(out[1].content).toContain('[locked] 2 more calls are open with a free account');
     expect(out[1].content).toMatch(/may have moved since: read them again/);
     expect(out[2].content).toBe('why?');
+  });
+
+  it('leaves out answers saved before the NBA was added, with the question they answered', () => {
+    const history = [
+      { role: 'user', text: 'nba picks tomorrow?' },
+      { role: 'assistant', text: "I don't cover the NBA, so I can't give you tomorrow's picks." },
+      { role: 'user', text: 'nfl picks?' },
+      { role: 'assistant', text: 'Under 40 at BetMGM.' },
+      { role: 'user', text: 'nba?' },
+      { role: 'assistant', text: "I don't cover the NBA. I stick to the NFL and men's college basketball." },
+    ];
+    expect(dropOutdatedDeclines(history).map((m) => m.text)).toEqual(['nfl picks?', 'Under 40 at BetMGM.']);
+    const out = toClaudeMessages(history, 'tier 1 NBA totals?');
+    expect(out.map((m) => m.content).join(' ')).not.toMatch(/cover the NBA/);
+    expect(out.at(-1)).toEqual({ role: 'user', content: 'tier 1 NBA totals?' });
+  });
+
+  it('tells the model it covers the NBA and how tiers work', () => {
+    expect(HOUSE_RULES).toMatch(/never decline the NBA/);
+    expect(HOUSE_RULES).toMatch(/tier 1 \(Top Play\)/);
   });
 
   it('keeps roles alternating and starting with the user', () => {
