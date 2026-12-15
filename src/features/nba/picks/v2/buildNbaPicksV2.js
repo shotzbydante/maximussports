@@ -579,7 +579,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         prob: 0.5, reason: 'no_strong_signal', driver: 'ratings',
         why: sp.rationale?.headline || `${sp.selection?.label}.`,
         whyShort: 'Lean, coin flip',
-        note: `A lean, not a pick: across ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games since 2008, season scoring margins have not beaten the closing spread at any gap size.`,
+        note: `A lean, not a pick. We tested this on ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games over the last 18 seasons, and the side our ratings favored won about half the time against the spread. That is a coin flip, so we track and grade it but do not recommend it.`,
         ...pickText(nbaReasoning(sp, { kind: 'spread', rest, driver: 'ratings', games: NBA_OUTCOME_CAL.games })),
       }));
     }
@@ -619,7 +619,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         prob: 0.5, reason: 'no_strong_signal', driver: 'recent_scoring',
         why: tot.rationale?.headline || `${tot.selection?.label}.`,
         whyShort: 'Lean, coin flip',
-        note: 'A lean, not a pick: since 2008, recent scoring has not beaten the closing total, so this is close to a coin flip.',
+        note: 'A lean, not a pick. We tested this projection on every NBA game over the last 18 seasons, and the side it pointed to won about half the time. That is a coin flip, so we track and grade it but do not recommend it.',
         ...pickText(nbaReasoning(tot, { kind: 'total', rest })),
       }));
     }

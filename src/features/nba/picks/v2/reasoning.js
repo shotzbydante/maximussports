@@ -122,7 +122,7 @@ function totalReasoning(pick, { tier, prob, record, rest }) {
     }, [...lead, S('record', track), S('rest', restLine), S('price', priceSentence(pick)), S('injuries', NO_INJURIES)]);
   }
 
-  const note = 'A lean, not a pick: since 2008, recent scoring has not beaten the closing total, so this is close to a coin flip.';
+  const note = 'A lean, not a pick. We tested this projection on every NBA game over the last 18 seasons, and the side it pointed to won about half the time. That is a coin flip, so we track and grade it but do not recommend it.';
   const read = f.projection || f.recent || `${label}.`;
   return done({ why: read, whyShort: 'Lean, coin flip', note },
     [S('lean', note), ...lead, S('rest', restLine), S('injuries', NO_INJURIES)]);
@@ -183,7 +183,7 @@ function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGam
     ]);
   }
 
-  const note = `A lean, not a pick: across ${isNum(calGames) ? calGames.toLocaleString('en-US') : 'thousands of'} games since 2008, season scoring margins have not beaten the closing spread at any gap size.`;
+  const note = `A lean, not a pick. We tested this on ${isNum(calGames) ? calGames.toLocaleString('en-US') : 'thousands of'} games over the last 18 seasons, and the side our ratings favored won about half the time against the spread. That is a coin flip, so we track and grade it but do not recommend it.`;
   const read = ratings
     ? `${ratings} The ${team} are ${!isNum(line) ? 'the side' : line > 0 ? `getting ${line}` : line < 0 ? `laying ${Math.abs(line)}` : 'at pick’em'}.`
     : (pick.rationale?.headline || `${pick.selection?.label || team}.`);
