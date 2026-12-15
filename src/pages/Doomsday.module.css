@@ -53,7 +53,7 @@
 .tallyItem b { color: #fff; font-size: 1rem; }
 
 /* ── Sport groups ─────────────────────────────────────────────────────── */
-.group + .group { margin-top: 30px; }
+.group + .group { margin-top: 24px; }
 .groupHead { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
 .groupLogo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #fff; flex-shrink: 0; box-shadow: 0 8px 20px -10px rgba(0,0,0,0.6); }
 .groupLogo img { width: 38px; height: 38px; object-fit: contain; }
@@ -61,21 +61,21 @@
 .legend { margin: 0 0 14px; font-size: 0.9375rem; line-height: 1.5; color: #b9d8cb; max-width: 76ch; }
 
 /* ── Picks ────────────────────────────────────────────────────────────── */
-.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.list + .list, .email + .list { margin-top: 14px; }
-.pick { padding: 16px 18px 18px; border-radius: 22px; background: #fff; color: var(--ink); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.75); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.list + .list, .email + .list { margin-top: 10px; }
+.pick { padding: 12px 14px 12px; border-radius: 18px; background: #fff; color: var(--ink); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.75); }
 .pickTop { display: flex; align-items: center; gap: 10px; }
 .num {
-  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
   background: linear-gradient(135deg, #12c08a, var(--emerald-deep)); color: #fff;
-  font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 1.125rem;
+  font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 0.875rem;
 }
-.role { padding: 4px 11px; border-radius: 999px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.role { padding: 3px 9px; border-radius: 999px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .role_top { background: linear-gradient(135deg, #ffe08a, var(--gold)); color: #4a3200; }
 .role_rec { background: rgba(16, 185, 129, 0.14); color: var(--emerald-deep); }
 .role_lean { border: 1px solid var(--hair); color: var(--ink-3); }
 .status { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
-.when { font-size: 0.8125rem; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.when { font-size: 0.75rem; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
 .live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--emerald-deep); }
 .live b { font-weight: inherit; }
 .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); animation: pulse 1.6s ease-out infinite; }
@@ -84,26 +84,25 @@
 .graded { font-size: 0.8125rem; font-weight: 800; color: var(--emerald-deep); text-decoration: none; white-space: nowrap; }
 .graded:hover { text-decoration: underline; }
 
-.pickMain { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.pickMain { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .logos { display: inline-flex; align-items: center; flex-shrink: 0; }
-.logos img { width: 46px; height: 46px; object-fit: contain; padding: 4px; border-radius: 50%; background: #f3f7f5; border: 2px solid #fff; }
-.logos img + img { margin-left: -10px; }
+.logos img { width: 36px; height: 36px; object-fit: contain; padding: 3px; border-radius: 50%; background: #f3f7f5; border: 2px solid #fff; }
+.logos img + img { margin-left: -8px; }
 .pickText { min-width: 0; }
-.label { margin: 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: clamp(1.5rem, 6.6vw, 2.25rem); line-height: 1.05; letter-spacing: -0.03em; color: var(--ink); }
-.price { margin: 4px 0 0; font-size: 1rem; font-weight: 700; color: var(--ink-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.label { margin: 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: clamp(1.25rem, 5.6vw, 1.75rem); line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); }
+.price { margin: 2px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--ink-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .win { padding: 2px 9px; border-radius: 999px; background: rgba(16, 185, 129, 0.12); color: var(--emerald-deep); font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
-.matchup { margin: 12px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--ink-3); }
-.why { margin: 8px 0 0; padding-left: 18px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); }
-.why li + li { margin-top: 4px; }
+.matchup { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--ink-3); }
+.why { margin: 4px 0 0; padding-left: 16px; font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
+.why li + li { margin-top: 2px; }
 .why li::marker { color: var(--emerald); }
 
-.ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
-.btnGame {
-  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; padding: 10px 12px; border-radius: 14px;
-  background: #eef5f1; color: var(--ink); font-size: 0.9375rem; font-weight: 800; text-decoration: none; text-align: center;
-}
-.btnGame:hover { background: #e1ede7; }
-.btnGame:focus-visible, .submit:focus-visible, .recordLink:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.cardFoot { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.cardFoot > :first-child { flex: 1; min-width: 0; }
+.cardFoot li a { min-height: 34px; padding: 6px 12px; font-size: 0.8125rem; }
+.boardLink { flex-shrink: 0; font-size: 0.8125rem; font-weight: 800; color: var(--emerald-deep); text-decoration: none; white-space: nowrap; padding: 8px 2px; }
+.boardLink:hover { text-decoration: underline; }
+.boardLink:focus-visible, .submit:focus-visible, .recordLink:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 /* ── Rules and record ─────────────────────────────────────────────────── */
 .rules { margin-top: 32px; padding: 22px 20px; border-radius: 24px; border: 1px solid rgba(245, 200, 75, 0.35); background: rgba(3, 37, 27, 0.65); }

@@ -86,8 +86,8 @@ function PickCard({ pick, n, now, board }) {
       </div>
       <div className={s.pickMain}>
         <span className={s.logos} aria-hidden="true">
-          <img src={pick.away.logo} alt="" width="44" height="44" loading="lazy" />
-          <img src={pick.home.logo} alt="" width="44" height="44" loading="lazy" />
+          <img src={pick.away.logo} alt="" width="36" height="36" loading="lazy" />
+          <img src={pick.home.logo} alt="" width="36" height="36" loading="lazy" />
         </span>
         <div className={s.pickText}>
           <h3 className={s.label}>{pick.label}</h3>
@@ -101,10 +101,10 @@ function PickCard({ pick, n, now, board }) {
       <ul className={s.why}>
         {pick.why.map((w) => <li key={w}>{w}</li>)}
       </ul>
-      <div className={s.ask}>
-        <AskChips items={pick.asks} source="doomsday_pick" sport={pick.sport} detail={{ n }} />
+      <div className={s.cardFoot}>
+        <AskChips items={pick.asks.slice(0, 1)} label="" source="doomsday_pick" sport={pick.sport} league={pick.sport} detail={{ n }} />
+        <Link className={s.boardLink} to={board} onClick={click('board')}>Full board →</Link>
       </div>
-      <Link className={s.btnGame} to={board} onClick={click('board')}>Full board and live lines →</Link>
     </li>
   );
 }
@@ -255,7 +255,7 @@ export default function Doomsday() {
         {!guest && (
           <section className={s.more}>
             <h2 className={s.moreTitle}>Ask about anything else on the board.</h2>
-            <AskChips tone="dark" source="doomsday_more" label="" sport="ncaam"
+            <AskChips tone="dark" source="doomsday_more" label="" sport="ncaam" league="ncaam"
               items={['What are your best college basketball bets today?', 'Which NBA total do you like most tonight?', 'What is your record this season?']} />
           </section>
         )}

@@ -35,6 +35,8 @@ export function pageContext(pathname = '/') {
   if (team && nick(team[1])) return { kind: 'team', teams: [team[1]], key: `team:${team[1]}` };
   if (path === '/nfl/insights') return { kind: 'picks', teams: [], key: 'picks' };
   if (path === '/max-heat') return { kind: 'heat', teams: [], key: 'heat' };
+  // The Doomsday basketball page: college and NBA picks. College by default; a chip can name the NBA.
+  if (path === '/doom') return { kind: 'picks', league: 'ncaam', teams: [], key: 'doom' };
   return { kind: 'home', teams: [], key: 'home' };
 }
 
@@ -93,7 +95,7 @@ export function pagePayload(ctx) {
 export function launcherAllowed(pathname = '/') {
   const path = String(pathname).split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/ask' || path === '/nfl/ask') return false; // the full page is already the chat
-  return path === '/' || path === '/nfl' || path.startsWith('/nfl/') || path === '/max-heat'
+  return path === '/' || path === '/nfl' || path.startsWith('/nfl/') || path === '/max-heat' || path === '/doom'
     || path === '/ncaam' || path.startsWith('/ncaam/')
     || path === '/nba' || path.startsWith('/nba/');
 }

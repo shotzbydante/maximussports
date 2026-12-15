@@ -136,7 +136,7 @@ function AskState({ userId, authLoading, status, children }) {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [userId, loaded, applyThread]);
 
-  const ask = useCallback(async (raw, source = 'typed') => {
+  const ask = useCallback(async (raw, source = 'typed', league = null) => {
     const text = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!text || busyRef.current || text.length > MAX_CHARS) return;
     busyRef.current = true;
@@ -150,7 +150,9 @@ function AskState({ userId, authLoading, status, children }) {
     const before = messagesRef.current;
     setMessages((prev) => [...prev, mine]);
     const started = Date.now();
-    const page = pageContext(pathRef.current);
+    const here = pageContext(pathRef.current);
+    // A chip can name its sport, for a page that carries more than one (/doom).
+    const page = league ? { ...here, league } : here;
     setAskedKey(page.key);
     track('ask_message_sent', { sport: page.league || SPORT, source, length: text.length, page: page.kind, signed_in: !!userId });
 
@@ -194,7 +196,7 @@ function AskState({ userId, authLoading, status, children }) {
   // A question asked from a page button waits for the thread to load, then sends.
   useEffect(() => {
     if (!queued || !loaded || busy || !ready) return undefined;
-    const t = setTimeout(() => { setQueued(null); ask(queued.question, queued.source); }, 0);
+    const t = setTimeout(() => { setQueued(null); ask(queued.question, queued.source, queued.league); }, 0);
     return () => clearTimeout(t);
   }, [queued, loaded, busy, ready, ask]);
 
@@ -214,13 +216,14 @@ function AskState({ userId, authLoading, status, children }) {
    * Open the panel. With a question, send it: a tap on "Ask why" should
    * produce an answer, not an empty box.
    */
-  const openAsk = useCallback(({ question = null, source = 'launcher' } = {}) => {
+  const openAsk = useCallback(({ question = null, source = 'launcher', league = null } = {}) => {
     setWanted(true);
     setOpen(true);
-    const from = pageContext(pathRef.current);
+    const here = pageContext(pathRef.current);
+    const from = league ? { ...here, league } : here;
     // The section chat was opened from: 'ncaam' on a college basketball page, otherwise the NFL.
     track('ask_opened', { sport: from.league || SPORT, source, page: from.kind, with_question: !!question });
-    if (question) setQueued({ question, source });
+    if (question) setQueued({ question, source, league });
   }, []);
   const close = useCallback(() => { setOpen(false); setExpanded(false); setIdeasOpen(false); }, []);
 
