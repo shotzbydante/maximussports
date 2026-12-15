@@ -49,7 +49,7 @@ function Numbers({ pick }) {
       }
     }
   }
-  if (pick.model?.dataQuality != null) rows.push(`Data quality ${Math.round(pick.model.dataQuality * 100)} out of 100. There is no injury report in the model yet.`);
+  if (pick.model?.dataQuality != null) rows.push(`Data quality ${Math.round(pick.model.dataQuality * 100)} out of 100. The model does not adjust for injuries.`);
   if (rows.length === 0) return null;
   return (
     <details className={`${h.why} ${h.whyInCard}`}>

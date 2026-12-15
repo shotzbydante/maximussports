@@ -1,0 +1,143 @@
+/* GameReport: injury report and headlines on every game page. */
+.section {
+  --gr-out: #b4321f;
+  --gr-out-soft: rgba(180, 50, 31, 0.09);
+  --gr-warn: #9a5b06;
+  --gr-warn-soft: rgba(154, 91, 6, 0.1);
+  --gr-quiet: var(--color-text-muted, #5d6f8a);
+  --gr-quiet-soft: rgba(93, 111, 138, 0.1);
+  --gr-line: var(--color-border-light, rgba(22, 104, 227, 0.12));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin-top: 84px;
+}
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.title { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; color: var(--color-text, #0b1b33); }
+.sub { margin: 4px 0 0; max-width: 62ch; font-size: 0.8125rem; line-height: 1.5; color: var(--color-text-muted, #5d6f8a); }
+.stamp { font-size: 0.75rem; color: var(--color-text-muted, #5d6f8a); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--gr-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.teams { display: grid; grid-template-columns: 1fr 1fr; }
+.team { min-width: 0; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+.team + .team { border-left: 1px solid var(--gr-line); }
+
+.teamHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.teamName { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.9375rem; font-weight: 700; color: var(--color-text, #0b1b33); }
+.count {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: var(--gr-warn);
+  background: var(--gr-warn-soft);
+  font-variant-numeric: tabular-nums;
+}
+.countQuiet { color: var(--gr-quiet); background: var(--gr-quiet-soft); }
+
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.player { display: grid; grid-template-columns: 98px 1fr; align-items: baseline; gap: 10px; padding: 8px 0; }
+.player + .player { border-top: 1px solid var(--gr-line); }
+.status {
+  justify-self: start;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: var(--gr-quiet);
+  background: var(--gr-quiet-soft);
+}
+.s_out { color: var(--gr-out); background: var(--gr-out-soft); }
+.s_doubtful { color: var(--gr-out); background: var(--gr-out-soft); }
+.s_questionable, .s_dayToDay { color: var(--gr-warn); background: var(--gr-warn-soft); }
+.who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.name { font-size: 0.875rem; font-weight: 600; color: var(--color-text, #0b1b33); }
+.pos { margin-left: 6px; font-size: 0.75rem; font-weight: 500; color: var(--color-text-muted, #5d6f8a); }
+.detail { font-size: 0.8125rem; color: var(--color-text-secondary, #3b4d68); }
+
+.none { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--color-text-muted, #5d6f8a); }
+.card > .none { padding: 16px 18px; }
+.more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary, #1668e3);
+  cursor: pointer;
+}
+.more:hover { text-decoration: underline; }
+.reserve { font-size: 0.8125rem; color: var(--color-text-muted, #5d6f8a); }
+.reserve summary { cursor: pointer; font-weight: 600; }
+.reserve p { margin: 6px 0 0; line-height: 1.5; color: var(--color-text-secondary, #3b4d68); }
+
+.news { border-top: 1px solid var(--gr-line); padding: 14px 18px 8px; }
+.newsTitle {
+  margin: 0 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted, #5d6f8a);
+}
+.newsList { list-style: none; margin: 0; padding: 0; }
+.newsList li + li { border-top: 1px solid var(--gr-line); }
+.newsItem { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; text-decoration: none; color: inherit; }
+.newsHeadline { font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--color-text, #0b1b33); }
+.newsItem:hover .newsHeadline { color: var(--color-primary, #1668e3); }
+.newsMeta { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--color-text-muted, #5d6f8a); }
+.topic { font-weight: 700; font-size: 0.6875rem; padding: 3px 6px; border-radius: 5px; line-height: 1; color: var(--gr-quiet); background: var(--gr-quiet-soft); }
+.topicInjury { color: var(--gr-out); background: var(--gr-out-soft); }
+
+.bone { height: 14px; border-radius: 6px; background: var(--gr-quiet-soft); animation: grPulse 1.4s ease-in-out infinite; }
+.boneHead { height: 20px; width: 55%; }
+.boneShort { width: 70%; }
+@keyframes grPulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; } }
+
+/* The note on a pick card. */
+.note {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 16px 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-decoration: none;
+  color: var(--color-text-secondary, #3b4d68);
+  background: rgba(93, 111, 138, 0.07);
+}
+a.note:hover { background: rgba(93, 111, 138, 0.12); }
+.noteWarn { background: rgba(154, 91, 6, 0.08); }
+a.noteWarn:hover { background: rgba(154, 91, 6, 0.13); }
+.noteDot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: #5d6f8a; transform: translateY(-1px); }
+.noteWarn .noteDot { background: #b4321f; }
+.noteText { min-width: 0; flex: 1; }
+.noteText b { font-weight: 700; color: var(--color-text, #0b1b33); }
+.noteGo { flex-shrink: 0; font-weight: 600; color: var(--color-primary, #1668e3); }
+.noteRow { margin: 4px 0 0; padding: 0; background: none; font-size: 0.75rem; color: var(--color-text-muted, #5d6f8a); }
+.noteRow.noteWarn { background: none; }
+a.noteRow:hover { background: none; text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .teams { grid-template-columns: 1fr; }
+  .team + .team { border-left: 0; border-top: 1px solid var(--gr-line); }
+  .team { padding: 14px 14px 12px; }
+  .news { padding: 12px 14px 6px; }
+  .player { grid-template-columns: 92px 1fr; }
+  .noteGo { display: none; }
+}

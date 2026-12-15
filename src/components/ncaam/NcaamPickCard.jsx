@@ -10,6 +10,7 @@
  */
 
 import SlipButton from '../slip/SlipButton';
+import InjuryNote from '../game/InjuryNote';
 import slip from '../slip/slip.module.css';
 import { usePickView } from '../../features/slip/usePickView';
 import { Fragment } from 'react';
@@ -160,6 +161,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
       {why && <p className={h.logic}><TeamText text={why} teams={teamsOf(pick)} /></p>}
       {recommended && <YourBookLine pick={pick} books={detail?.books} sport="ncaam" surface={surface} rank={rank} />}
       {children}
+      {surface !== 'ncaam_game_page' && <InjuryNote sport="ncaam" away={away} home={home} gameId={pick.gameId} surface={surface} />}
 
       <div className={h.pickFoot}>
         <span className={h.footFacts}>

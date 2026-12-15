@@ -44,7 +44,7 @@ function TeamRow({ team, isLoser, showScore, to }) {
 }
 
 /** `call` is the strongest pick or lean on this game from the picks board, if any. */
-export default function NbaGameCard({ game, call }) {
+export default function NbaGameCard({ game, call, showMatchupLink = true }) {
   const { buildPath } = useWorkspace();
   if (!game) return null;
 
@@ -104,6 +104,9 @@ export default function NbaGameCard({ game, call }) {
           {[game.venue?.name, gs.isLive && (hasSpread || hasTotal) ? 'Lines are live' : null, !showScore && market.booksCount ? `${market.booksCount} books` : null].filter(Boolean).join(' · ')}
         </span>
         <span className={s.gameFootLinks}>
+          {showMatchupLink && away?.slug && home?.slug && (
+            <Link to={buildPath(`/games/${away.slug}-at-${home.slug}`)}>Matchup and injuries</Link>
+          )}
           {links?.gamecastUrl && (
             <a
               href={links.gamecastUrl}

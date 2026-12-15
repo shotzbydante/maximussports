@@ -54,8 +54,9 @@ export default function NbaPicks() {
           </p>
           <p className={h.prose}>
             Everything else is a lean or a most-likely-winner call: saved and graded so the record is complete, but
-            not a pick, and scored under 50. The model has no injury report yet. A star sitting out moves an NBA line
-            more than anything it sees, so check the lineup before tip-off.
+            not a pick, and scored under 50. The model does not adjust for injuries. A star sitting out moves an NBA
+            line more than anything it sees, so each pick lists who may miss the game and links to the full
+            injury report. Check it before tip-off.
           </p>
         </div>
       </section>

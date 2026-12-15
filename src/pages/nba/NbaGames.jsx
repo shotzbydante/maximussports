@@ -154,8 +154,8 @@ export default function NbaGames() {
 
       <p className={s.note}>
         Lines are the consensus across sportsbooks. A call marked “Maximus’s pick” is one of the engine’s
-        highest-conviction calls; a “lean” is tracked and graded but is not a pick. The model has no injury
-        report yet, so check the lineup before acting on any of it.
+        highest-conviction calls; a “lean” is tracked and graded but is not a pick. The model does not adjust
+        for injuries, so open a game’s matchup for the injury report before acting on any of it.
       </p>
     </div>
   );

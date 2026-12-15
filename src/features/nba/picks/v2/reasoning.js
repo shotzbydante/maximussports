@@ -31,7 +31,7 @@ const done = (out, sections) => {
   return { ...out, sections: list, bullets: list.map((x) => x.text) };
 };
 
-const NO_INJURIES = 'The model has no injury report yet, so check the lineups before tip.';
+const NO_INJURIES = 'The model does not adjust for injuries, so check the injury report on this game before tip.';
 
 /** Where the projected total came from, in plain words. */
 const TOTAL_SOURCE = {

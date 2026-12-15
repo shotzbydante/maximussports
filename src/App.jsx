@@ -45,6 +45,7 @@ const MlbCompare      = lazy(() => import('./pages/mlb/MlbCompare'));
 
 const NbaHome       = lazy(() => import('./pages/nba/NbaHome'));
 const NbaGames      = lazy(() => import('./pages/nba/NbaGames'));
+const NbaGameMatchup = lazy(() => import('./pages/nba/NbaGameMatchup'));
 const NbaTeams      = lazy(() => import('./pages/nba/NbaTeams'));
 const NbaTeamDetail = lazy(() => import('./pages/nba/NbaTeamDetail'));
 const NbaNewsFeed   = lazy(() => import('./pages/nba/NbaNewsFeed'));
@@ -155,6 +156,7 @@ export default function App() {
                   <Route path="nba" element={<WorkspaceGate workspaceId={WorkspaceId.NBA} />}>
                     <Route index element={<NbaHome />} />
                     <Route path="games" element={<RouteGate><NbaGames /></RouteGate>} />
+                    <Route path="games/:matchup" element={<RouteGate><NbaGameMatchup /></RouteGate>} />
                     <Route path="teams" element={<RouteGate><NbaTeams /></RouteGate>} />
                     <Route path="teams/:slug" element={<RouteGate><NbaTeamDetail /></RouteGate>} />
                     <Route path="news" element={<RouteGate><NbaNewsFeed /></RouteGate>} />

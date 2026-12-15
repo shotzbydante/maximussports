@@ -9,6 +9,7 @@
  */
 
 import SlipButton from '../../slip/SlipButton';
+import InjuryNote from '../../game/InjuryNote';
 import slip from '../../slip/slip.module.css';
 import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -242,6 +243,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
       {/* One Pro line per card: the locked-price note wins when it shows. */}
       {!(pick.lock?.move && proNudge) && <YourBookLine pick={pick} books={game?.market?.books} sport="nfl" surface="nfl_home" rank={rank} />}
       {children}
+      <InjuryNote sport="nfl" away={away} home={home} surface="nfl_ticket" />
 
       <div className={h.pickFoot}>
         <span className={h.footFacts}>

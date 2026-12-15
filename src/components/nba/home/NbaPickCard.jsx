@@ -16,6 +16,7 @@ import slip from '../../slip/slip.module.css';
 import { usePickView } from '../../../features/slip/usePickView';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import InjuryNote from '../../game/InjuryNote';
 import { NbaLogo } from './NbaTeamTag';
 import { fmtLine, fmtOdds, nbaNickname, tipLong, tipShort } from './nbaFormat';
 import { MARKET_NAME, isLowerConviction, linesFor, hasEvidence, nbaPickSummary, score, totalSample } from './nbaPickHelpers';
@@ -95,7 +96,7 @@ function Reasoning({ pick, summary, open }) {
   );
 }
 
-export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, reasoning = false, reasoningOpen = false, children }) {
+export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, reasoning = false, reasoningOpen = false, injuryNote = true, children }) {
   const viewRef = usePickView(pick, 'nba', { rank, lean });
   const m = pick.matchup || {};
   // The games feed knows each team's record; the pick only knows who is playing.
@@ -156,6 +157,7 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, 
       {summary && <p className={h.logic}>{summary}</p>}
       {reasoning && <Reasoning pick={pick} summary={summary} open={reasoningOpen} />}
       {children}
+      {injuryNote && <InjuryNote sport="nba" away={away} home={home} surface={lean ? 'nba_lean_ticket' : 'nba_ticket'} />}
 
       <div className={h.pickFoot}>
         <span className={h.footFacts}>
