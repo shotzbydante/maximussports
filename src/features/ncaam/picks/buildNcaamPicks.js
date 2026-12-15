@@ -32,10 +32,15 @@ import { projectGame } from './ratings.js';
 import { ratingsSideOutcome, winChance, recordText, CALIBRATION } from './outcome.js';
 
 // 2.0.0: recommended and ranked by win chance at the number on offer; no moneyline recommendations.
-export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.0.0';
+// 2.1.0: tiered by how many points better than the market the number is; spreads need 1.5,
+//        prices no more than 10 minutes behind the freshest book, signals can be put on probation.
+export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.1.0';
+
+/** The two signals this engine recommends on, as the calibration job names them. */
+export const NCAAM_SIGNALS = Object.freeze({ runline: 'ncaam_spread', total: 'ncaam_total' });
 
 export const NCAAM_DEFAULT_CONFIG = Object.freeze({
-  version: 'ncaam-picks-v2-2026-12-09a',
+  version: 'ncaam-picks-v2-2026-12-15a',
   sport: 'ncaam',
   /**
    * Minimum expected value per unit staked for each tier. Higher than the
@@ -50,6 +55,18 @@ export const NCAAM_DEFAULT_CONFIG = Object.freeze({
    * won 57.1% (Nov 30 to Dec 7, 2026, 224 graded).
    */
   probThresholds: Object.freeze({ tier1: 0.555, tier2: 0.545, tier3: 0.535 }),
+  /**
+   * v2.1.0. Points better than the consensus line a number has to be. Graded
+   * Dec 9 to 14, 2026: numbers 1.5 to 2 points better went 42-28 (60%), one
+   * point better 65-54, and spreads as a whole 54-50. So a spread needs 1.5
+   * and a total needs 1. The win chance above stays as a floor (its tier 3 bar).
+   */
+  minEdge: Object.freeze({ runline: 1.5, total: 1 }),
+  /**
+   * Tiers by the size of that edge. The win-chance tiers did not separate
+   * winners from losers (tier 1 went 3-5); the size of the edge did.
+   */
+  edgeTiers: Object.freeze({ tier1: 2, tier2: 1.5, tier3: 1 }),
   /** A recommended ticket's price can be no worse than this, so a better number is not bought with a worse price. */
   maxJuice: -125,
   maxPerTier: Object.freeze({ tier1: 3, tier2: 4, tier3: 5 }),
@@ -81,6 +98,9 @@ export const HOLD_REASONS = Object.freeze({
   thin_market: 'Too few books have posted this game to form a consensus. Tracked, not recommended.',
   data_gap: 'Maximus ratings disagree with the market by more than they should. Something is missing from the ratings, usually a player. Tracked, not recommended.',
   juice: 'The number is better than the market, but the price is steeper than the engine takes. Tracked, not recommended.',
+  thin_edge: 'The number is better than the market, but by less than the engine takes: a point and a half on a spread, a point on a total. Tracked, not recommended.',
+  unconfirmed_line: 'This number is two points or more off the market and no second book is near it, so it is more likely an old line than a gift. Tracked, not recommended.',
+  signal_probation: 'Picks like this have won less than 52.4% of their last 50, which is break-even. They are tracked, not recommended, until that record recovers.',
   winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
 });
@@ -96,6 +116,9 @@ const HOLD_SHORT = Object.freeze({
   data_gap: 'Tracked, ratings out of line',
   early_ratings: 'Tracked, too few games',
   juice: 'Tracked, steep price',
+  thin_edge: 'Tracked, thin edge',
+  unconfirmed_line: 'Held, one book alone',
+  signal_probation: 'Tracked, on probation',
 });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
@@ -155,9 +178,19 @@ function tierForProb(p, t) {
   if (p >= t.tier3) return 'tier3';
   return null;
 }
+/** v2.1.0: tier from points better than the market. Null when the edge is under the bar for its market. */
+export function tierForEdge(edge, kind, cfg = NCAAM_DEFAULT_CONFIG) {
+  const min = { ...NCAAM_DEFAULT_CONFIG.minEdge, ...(cfg.minEdge || {}) }[kind];
+  const t = { ...NCAAM_DEFAULT_CONFIG.edgeTiers, ...(cfg.edgeTiers || {}) };
+  if (!isNum(edge) || !isNum(min) || edge < min) return null;
+  if (edge >= t.tier1) return 'tier1';
+  if (edge >= t.tier2) return 'tier2';
+  if (edge >= t.tier3) return 'tier3';
+  return null;
+}
 const pct = (p, d = 1) => (isNum(p) ? `${(p * 100).toFixed(d)}%` : '');
 
-function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null }) {
+function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null, signal = null, edge = null, confirmed = null }) {
   const away = teamShape(game.teams.away);
   const home = teamShape(game.teams.home);
   const team = side === 'away' ? away : side === 'home' ? home : null;
@@ -187,7 +220,14 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       neutralSite: !!game.venue?.neutralSite,
       network: game.broadcast?.network || null,
     },
-    betScore: { total: round3(score), components: { winChance: round3(winShare), ev: round3(ev), gap: r1(gap), books: consensus?.books ?? 0 }, weights: null },
+    betScore: {
+      total: round3(score),
+      // `signal` names what made this a pick, so the calibration job can grade it (and keep grading it on probation).
+      components: { winChance: round3(winShare), ev: round3(ev), gap: r1(gap), books: consensus?.books ?? 0, ...(signal ? { signal, edgePoints: r1(edge), confirmed: confirmed === true } : {}) },
+      weights: null,
+    },
+    signal: signal || null,
+    marketEdge: signal ? r1(edge) : null,
     why,
     whyShort: whyShort || why,
     // Stored with the pick, so a graded row can be shown by name without the team's page.
@@ -262,6 +302,8 @@ export function buildNcaamPicks({
   config = NCAAM_DEFAULT_CONFIG,
   modelVersion = NCAAM_MODEL_VERSION,
   now = new Date(),
+  /** Live records by signal from the calibration job: { ncaam_spread: { probation }, ncaam_total: { probation } }. */
+  signals = null,
 } = {}) {
   const cfg = { ...NCAAM_DEFAULT_CONFIG, ...(config || {}) };
   const probBars = { ...NCAAM_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
@@ -315,34 +357,43 @@ export function buildNcaamPicks({
       for (const side of Object.keys(offers[kind])) {
         const list = offers[kind][side];
         const byChance = (x, y) => (winChance(y.probs) - winChance(x.probs)) || (y.ev - x.ev);
-        const clean = list.filter((o) => !o.flags.stale && !o.flags.implausible && okPrice(o)).sort(byChance)[0] || null;
-        let offer = clean && tierForProb(winChance(clean.probs), probBars) ? clean : null;
+        const usable = (o) => !o.flags.stale && !o.flags.implausible && !o.flags.unconfirmed && okPrice(o);
+        const clears = (o) => !!o && !!tierForProb(winChance(o.probs), probBars);
+        const clean = list.filter(usable).sort(byChance)[0] || null;
+        let offer = clears(clean) ? clean : null;
         let reason = null;
         if (!offer) {
           // The likeliest number overall, when it clears the bar but cannot be taken: held back, with the reason.
           const top = [...list].sort(byChance)[0];
-          if (!top || !tierForProb(winChance(top.probs), probBars)) continue;
+          if (!clears(top)) continue;
           offer = top;
-          reason = top.flags.stale ? 'stale_price' : top.flags.implausible ? 'price_outlier' : 'juice';
+          reason = top.flags.stale ? 'stale_price' : top.flags.unconfirmed ? 'unconfirmed_line' : top.flags.implausible ? 'price_outlier' : 'juice';
         }
         const prob = winChance(offer.probs);
-        const tier = tierForProb(prob, probBars);
+        // v2.1.0: the tier is the size of the edge in points, not the win chance.
+        const tier = tierForEdge(offer.edge, kind, cfg);
+        const signal = NCAAM_SIGNALS[kind];
         if (reason) { /* held below */ }
+        else if (!tier) reason = 'thin_edge';
         else if (!(hoursOut <= cfg.lockWindowHours)) reason = 'outside_window';
         else if (kind === 'runline' && Math.abs(offer.line) > guards.maxSpread) reason = 'big_spread';
+        else if (signals?.[signal]?.probation === true) reason = 'signal_probation';
+        const shadow = reason === 'signal_probation';
         const team = kind === 'total' ? null : teamOf(side);
         const label = kind === 'total' ? `${side === 'over' ? 'Over' : 'Under'} ${offer.line}` : `${team.name} ${fmtLine(offer.line)}`;
         const words = heroWhy({ kind, offer, label, consensus, sideLine: sideLine(side), prob });
         const book = { key: offer.book, title: offer.title, updated: offer.updated };
         if (reason) {
           hold(reason);
-          if (!wantLeans) continue;
+          // A pick held on probation is still written and graded on every game: that record is how it comes back.
+          if (!wantLeans && !shadow) continue;
           // Shown on a featured game so the reader sees why a likely-looking number is not a pick.
           const held = makePick({
             game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
             role: 'tracking', reason, score: leanScore(0, prob),
             why: `${words.why} ${HOLD_REASONS[reason].replace(' Tracked, not recommended.', '')}`,
             whyShort: HOLD_SHORT[reason], modelSource: 'market', projection, consensus,
+            ...(shadow ? { signal, edge: offer.edge, confirmed: offer.confirmed } : {}),
           });
           if (!picks[kind] || (picks[kind].modelProb ?? 0) < held.modelProb) picks[kind] = held;
           continue;
@@ -351,7 +402,9 @@ export function buildNcaamPicks({
         gameHeroes.push(makePick({
           game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
           tier, role: 'hero', score: convictionFromProb(prob), ...words,
+          signal, edge: offer.edge, confirmed: offer.confirmed,
           bullets: [
+            `${offer.edge} ${offer.edge === 1 ? 'point' : 'points'} better than the market’s number${offer.confirmed ? ', and a second book is within half a point of it' : ''}. ${kind === 'runline' ? 'A spread needs a point and a half' : 'A total needs a point'}.`,
             `Win chance ${pct(prob)} at ${fmtLine(kind === 'total' ? null : offer.line) || offer.line}, from the consensus of ${consensus.books} books with the vig removed.`,
             ro && ro.side === side && ro.strong
               ? `Maximus ratings agree: they make this side ${Math.abs(ro.gap)} points better than the line once their flatness is undone (${recordText(ro.record)} in games like this).`
@@ -442,11 +495,15 @@ export function buildNcaamPicks({
       for (const p of Object.values(picks)) if (p && p.pickRole !== 'hero') all.push(p);
     }
 
+    // Off the featured slate, the only calls kept are picks held on probation, so they can be graded.
+    const shadows = wantLeans ? [] : Object.values(picks).filter((p) => p && p.pickRole !== 'hero' && p.lowSignalReason === 'signal_probation');
+    all.push(...shadows);
+
     const rate = (t) => {
       const r = ratings?.teams?.[t.slug];
       return r ? { rating: r.rating, rank: r.rank, off: r.off, offRank: r.offRank, def: r.def, defRank: r.defRank, games: r.games } : null;
     };
-    if (wantLeans || gameHeroes.length > 0) {
+    if (wantLeans || gameHeroes.length > 0 || shadows.length > 0) {
       byGame.push({
         gameId: String(game.gameId),
         startTime: game.startTime,
@@ -509,7 +566,8 @@ export function buildNcaamPicks({
       games: upcoming.length,
       featuredGames: leanGames.size,
       ratings: ratings ? { teams: ratings.teamCount, games: ratings.games, average: ratings.average, homeCourt: ratings.homeCourt } : null,
-      model: { probThresholds: probBars, maxJuice: cfg.maxJuice, lockWindowHours: cfg.lockWindowHours },
+      model: { probThresholds: probBars, minEdge: { ...NCAAM_DEFAULT_CONFIG.minEdge, ...(cfg.minEdge || {}) }, edgeTiers: { ...NCAAM_DEFAULT_CONFIG.edgeTiers, ...(cfg.edgeTiers || {}) }, maxJuice: cfg.maxJuice, lockWindowHours: cfg.lockWindowHours },
+      signals: signals ? Object.fromEntries(Object.values(NCAAM_SIGNALS).map((k) => [k, signals[k] ? { probation: signals[k].probation === true, last: signals[k].last || null } : null])) : null,
     },
   };
 }

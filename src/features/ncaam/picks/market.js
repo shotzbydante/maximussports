@@ -23,12 +23,25 @@ export const MARKET_PARAMS = Object.freeze({
   minBooks: 5,
   /** Offshore books in the feed: counted in the consensus, never named as the place to bet. */
   notBettable: Object.freeze(['bovada', 'betonlineag', 'mybookieag', 'lowvig', 'betus', 'betanysports']),
-  /** A spread or total this far from the consensus line is an alternate or a stale number. */
-  maxLineGap: 1.5,
+  /**
+   * A spread or total this far from the consensus line is an alternate or a stale number.
+   * 2.5 since v2.1.0, so a number two points off the market can be a pick; one that far
+   * off must be confirmed by a second book (confirmGap, confirmWithin).
+   */
+  maxLineGap: 2.5,
   /** An apparent edge above this is far more likely a stale price than a gift. */
   maxPlausibleEv: 0.09,
-  /** Minutes behind the freshest book before an offer is treated as stale. */
-  staleMinutes: 30,
+  /** The same cap for a number a second book confirms: two books are rarely stale together. */
+  maxConfirmedEv: 0.14,
+  /**
+   * Minutes behind the freshest book before an offer is treated as stale.
+   * 10 since v2.1.0 (was 30): a number we name has to be one a reader can still get.
+   */
+  staleMinutes: 10,
+  /** A line this many points or more off the consensus needs a second book near it. */
+  confirmGap: 2,
+  /** How near that second book's line has to be. */
+  confirmWithin: 0.5,
 });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
@@ -101,6 +114,11 @@ export function priceOffers({ market, side, books = [], fair, consensus, params 
   const key = market === 'moneyline' ? 'h2h' : market;
   const newest = freshest(books, key);
   const out = [];
+  // Every book's line in this market, to tell a number the market half agrees with from one book alone.
+  const lines = market === 'moneyline' ? [] : books
+    .map((b) => ({ key: b?.key, line: market === 'spread' ? b?.spread?.homeLine : b?.total?.line }))
+    .filter((x) => isNum(x.line));
+  const marketLine = market === 'spread' ? consensus?.spreadHome : market === 'total' ? consensus?.total : null;
   for (const b of books) {
     if (!b || p.notBettable.includes(b.key)) continue;
     let line = null, price = null, probs = null;
@@ -127,11 +145,20 @@ export function priceOffers({ market, side, books = [], fair, consensus, params 
     if (!isNum(ev)) continue;
     const updated = Date.parse(b[key]?.lastUpdate || b.lastUpdate || '');
     const stale = Number.isFinite(updated) && newest > 0 && newest - updated > p.staleMinutes * 60_000;
+    const raw = market === 'spread' ? b.spread.homeLine : market === 'total' ? b.total.line : null;
+    // Points off the consensus line, whichever way; `edge` is the part of it that helps this side.
+    const gap = isNum(raw) && isNum(marketLine) ? Math.abs(raw - marketLine) : 0;
+    const edge = !isNum(raw) || !isNum(marketLine) ? 0
+      : market === 'spread' ? (side === 'home' ? raw - marketLine : marketLine - raw)
+        : (side === 'over' ? marketLine - raw : raw - marketLine);
+    const confirmed = market === 'moneyline' || lines.some((x) => x.key !== b.key && Math.abs(x.line - raw) <= p.confirmWithin);
     out.push({
       book: b.key, title: b.title || b.key, line, price, probs, ev,
       implied: impliedProb(price),
       updated: Number.isFinite(updated) ? new Date(updated).toISOString() : null,
-      flags: { stale, implausible: ev > p.maxPlausibleEv },
+      edge: Math.round(edge * 2) / 2,
+      confirmed,
+      flags: { stale, implausible: ev > (confirmed && market !== 'moneyline' ? p.maxConfirmedEv : p.maxPlausibleEv), unconfirmed: gap >= p.confirmGap && !confirmed },
     });
   }
   return out.sort((a, b) => b.ev - a.ev);
@@ -139,7 +166,7 @@ export function priceOffers({ market, side, books = [], fair, consensus, params 
 
 /** The best offer that is neither stale nor implausibly good, or null. */
 export function bestOffer(offers = []) {
-  return offers.find((o) => !o.flags.stale && !o.flags.implausible) || null;
+  return offers.find((o) => !o.flags.stale && !o.flags.implausible && !o.flags.unconfirmed) || null;
 }
 
 /** The best clean price for a side at exactly `line` (or any moneyline). */

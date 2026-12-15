@@ -41,8 +41,8 @@ const REST_SPOT = { homePlayedYesterday: true, awayPlayedYesterday: false };
 const REST_ONLY = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
 
 describe('nba outcome', () => {
-  it('is engine 3.1.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.1.0');
+  it('is engine 3.2.0', () => {
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.2.0');
   });
 
   it('backs the rested road team against a home team on the second night, at its shrunk record', () => {
@@ -139,6 +139,31 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
     }
     // Spreads are still leans without the rest spot.
     expect(maximusPicks(r).filter((p) => p.market.type === 'runline')).toHaveLength(0);
+  });
+
+  it('holds a signal on probation as a lean, still tagged so it can earn its way back', () => {
+    const base = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG });
+    const recs = maximusPicks(base).filter((p) => p.market.type === 'total');
+    const tiers = [...new Set(recs.map((p) => p.tier))];
+    const signals = Object.fromEntries(tiers.map((t) => [`nba_total_${t}`, { probation: true, last: { n: 30, won: 14, lost: 16, winRate: 0.467 }, record: { won: 20, lost: 20 } }]));
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, signals });
+    expect(maximusPicks(r).filter((p) => p.market.type === 'total')).toHaveLength(0);
+    for (const was of recs) {
+      const now = r.fullSlatePicks.find((p) => p.gameId === was.gameId && p.market.type === 'total');
+      expect(now.pickRole).toBe('tracking');
+      expect(now.lowSignalReason).toBe('signal_probation');
+      expect(now.betScore.components.signal).toBe(`nba_total_${was.tier}`);
+    }
+    expect(r.fullSlatePicks.filter((p) => p.market.type === 'total')).toHaveLength(5);
+  });
+
+  it('tags every recommended pick with the signal that produced it', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { rest: REST_SPOT } } });
+    for (const p of maximusPicks(r)) {
+      const want = p.market.type === 'total' ? `nba_total_${p.tier}` : 'nba_rest_spot';
+      expect(p.signal).toBe(want);
+      expect(p.betScore.components.signal).toBe(want);
+    }
   });
 
   it('keeps the rest spot beside the recommended totals', () => {

@@ -123,7 +123,8 @@ export default function NbaPickCard({ pick, game, rank, to, asOf, lean = false, 
           {rank != null && <span className={h.rank} aria-label={`Pick ${rank}`}>{rank}</span>}
           <span className={h.chip}>{MARKET_NAME[pick.market?.type] || 'Pick'}</span>
           {rank === 1 && !lean && <span className={`${h.chip} ${h.chipUp}`}>Tonight’s top play</span>}
-          {lean && <span className={`${h.chip} ${h.chipWarn}`}>Lean, not a pick</span>}
+          {rank !== 1 && !lean && pick.tier === 'tier1' && <span className={`${h.chip} ${h.chipUp}`}>Top Play</span>}
+          {lean && <span className={`${h.chip} ${h.chipWarn}`}>{pick.lowSignalReason === 'signal_probation' ? 'Lean, on probation' : 'Lean, not a pick'}</span>}
           {lower && <span className={`${h.chip} ${h.chipWarn}`}>Lower conviction</span>}
         </span>
         <span>{[tipShort(m.startTime || game?.startTime), game?.broadcast?.network].filter(Boolean).join(', ')}</span>

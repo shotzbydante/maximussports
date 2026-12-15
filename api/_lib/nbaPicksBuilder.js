@@ -22,6 +22,7 @@
  *     today + tomorrow directly (same window MLB uses).
  */
 
+import { getSignals } from './pickSignals.js';
 import { normalizeEvent, ESPN_SCOREBOARD, FETCH_TIMEOUT_MS } from '../nba/live/_normalize.js';
 import { enrichGamesWithOdds } from '../nba/live/_odds.js';
 import { restFor } from '../../src/features/nba/picks/v2/outcome.js';
@@ -456,6 +457,7 @@ export async function buildNbaPicksBoard(opts = {}) {
       // No injury feed yet — engine assumes worst-case and refuses Top Play
       // for favorites. Flip this to `true` once an injury source is wired.
       injuryDataAvailable: false,
+      signals: await getSignals(),
     });
     freshBoard = {
       ...result,
