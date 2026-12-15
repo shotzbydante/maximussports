@@ -112,6 +112,11 @@
       "permanent": false
     },
     {
+      "source": "/ig/doom",
+      "destination": "/doom?utm_source=instagram&utm_medium=social&utm_campaign=doomsday_locks_dec15&utm_content=carousel",
+      "permanent": false
+    },
+    {
       "source": "/x",
       "destination": "/?utm_source=x&utm_medium=social&utm_campaign=x_profile",
       "permanent": false
