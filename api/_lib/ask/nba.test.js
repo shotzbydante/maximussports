@@ -89,7 +89,7 @@ describe('Ask Maximus: NBA', () => {
     expect(out.leans[0].status).toMatch(/^lean/);
     expect(out.leans[0].win_chance).toBeNull();
     expect(out.recommended_picks[0].tier).toBe('tier 3 (Watch)');
-    expect(out.recommended_picks[0].day).toBe('today');
+    expect(out.recommended_picks[0].day).toMatch(/^(today|tomorrow)/);
     expect(out.leans[0].tier).toBeNull();
     expect(out.most_likely_winners).toBeUndefined();
     expect(out.already_tipped_off[0]).toMatchObject({ id: 'live-nba-pick-502-spread-away', game_status: 'live' });
@@ -117,7 +117,7 @@ describe('Ask Maximus: NBA', () => {
     expect(out.standings[0]).toMatch(/New York Knicks: 14-9, No. 3 in the Eastern Conference/);
     expect(out.calls_on_this_game.map((c) => c.id)).toContain('nba-pick-501-spread-away');
     expect(out.not_available).toMatch(/injury/);
-    expect((await runTool('get_nba_game', { team: 'Heat' }, ctx())).error).toMatch(/do not play tonight/);
+    expect((await runTool('get_nba_game', { team: 'Heat' }, ctx())).error).toMatch(/do not play today or tomorrow/);
   });
 
   it('gives standings and a team', async () => {
@@ -125,7 +125,7 @@ describe('Ask Maximus: NBA', () => {
     expect(st.east[0]).toMatch(/^No. 2 Boston Celtics 15-8/);
     expect(st.west).toBeUndefined();
     const t = await runTool('get_nba_team', { team: 'Nuggets' }, ctx());
-    expect(t.game_tonight.game).toBe('Los Angeles Lakers at Denver Nuggets');
+    expect(t.next_game.game).toBe('Los Angeles Lakers at Denver Nuggets');
   });
 
   it('reports the record by role and shows the record card', async () => {
@@ -153,6 +153,27 @@ describe('Ask Maximus: NBA', () => {
     expect(games.shown).toEqual(['nba-game-501']);
     const news = await runTool('show_news', { say: 'x', ids: ['nba-news-1'] }, c);
     expect(news.shown).toBe(1);
+  });
+
+  it('sees tomorrow\'s games and calls, labelled by day, and filters by day', async () => {
+    const etYmd = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const noonTomorrowEt = (() => { const d = new Date(`${etYmd(Date.now())}T17:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString(); })();
+    const g3 = { gameId: '601', status: 'upcoming', startTime: noonTomorrowEt, teams: { away: { ...lal }, home: { ...bos } }, market: { pregameTotal: 231.5 }, gameState: {} };
+    const asked = [];
+    const tomorrowPick = pick({ id: '601-total-over', gameId: '601', matchup: { awayTeam: lal, homeTeam: bos, startTime: noonTomorrowEt }, pickRole: 'hero', tier: 'tier1', market: { type: 'total', line: 231.5, priceAmerican: -110 }, selection: { side: 'over', label: 'Over 231.5' }, modelProb: 0.6, conviction: { score: 80 } });
+    const c = ctx({
+      getStoredBoard: async () => ({ ...board, fullSlatePicks: [...board.fullSlatePicks, tomorrowPick] }),
+      getScoreboard: async (day) => { asked.push(day); return asked.length === 1 ? [g1, g2] : [g3]; },
+    });
+    const slate = await runTool('get_nba_slate', {}, c);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toBe(etYmd(Date.parse(noonTomorrowEt)).replace(/-/g, ''));
+    expect(slate.games.find((g) => g.game_id === 'nba-game-601').day).toMatch(/^tomorrow/);
+    const tomorrow = await runTool('get_nba_picks', { day: 'tomorrow' }, c);
+    expect(tomorrow.recommended_picks.map((p) => p.id)).toEqual(['nba-pick-601-total-over']);
+    expect(tomorrow.recommended_picks[0].tier).toBe('tier 1 (Top Play)');
+    const lakers = await runTool('get_nba_game', { team: 'Lakers', day: 'tomorrow' }, c);
+    expect(lakers.game_id).toBe('nba-game-601');
   });
 
   it('says the NBA is unavailable without its connector', async () => {
