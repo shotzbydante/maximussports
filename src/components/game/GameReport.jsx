@@ -25,6 +25,7 @@ function Player({ p }) {
       <span className={r.who}>
         <span className={r.name}>{p.name}{p.position && <span className={r.pos}>{p.position}</span>}</span>
         {detail && <span className={r.detail}>{detail}</span>}
+        {p.comment && <span className={r.comment}>{p.comment}</span>}
       </span>
     </li>
   );

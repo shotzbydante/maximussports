@@ -14,7 +14,9 @@ const LEAGUE_WORD = { nfl: 'NFL', nba: 'NBA', ncaam: 'basketball' };
 const INJURY = /\b(injur(y|ies|ed)|questionable|doubtful|ruled out|out (for|vs|against|tonight|sunday|monday|thursday|saturday)|sidelined|return(s|ing)?|status|lineup|starting|game.?time decision|suspend(ed|sion)|concussion|inactive[s]?|load management|rest(ing|ed)?)\b/i;
 const PREVIEW = /\b(preview|prediction|how to watch|odds|spread|matchup|keys to|what to know|picks?)\b/i;
 const LOW_SIGNAL = /\b(promo code|bonus code|sportsbook promo|stream free|free live stream|parlay|same.?game|prop bets?|best bets|fantasy|dfs|tickets)\b/i;
-const PREMIUM = /espn|nba\.com|nfl\.com|the athletic|associated press|ap news|reuters|yahoo sports|cbs sports|fox sports|nbc sports|sports illustrated|usa today/i;
+const PREMIUM = /espn|nba\.com|nfl\.com|ncaa\.com|the athletic|associated press|ap news|reuters|yahoo sports|cbs sports|fox sports|nbc sports|sports illustrated|usa today|bleacher report|sb nation|rotowire|hoopshype|action network|sporting news|new york times|washington post|los angeles times|boston globe|masslive|the ringer|247sports|on3|field level media/i;
+/** Trade talk and reaction pieces are not news about this game. */
+const OFF_TOPIC = /\b(trade (rumors?|talks?|target|deadline|buzz)|rumors?|fans react|mock(s|ed)?|power rankings|mock draft)\b/i;
 const OTHER_SPORT = {
   nba: /\b(nfl|mlb|nhl|wnba|football|baseball|hockey)\b/i,
   nfl: /\b(nba|mlb|nhl|basketball|baseball|hockey)\b/i,
@@ -56,11 +58,15 @@ export function scoreHeadline(item, ctx, now = Date.now()) {
   const h = mentions(t, ctx.home.words);
   if (!a && !h) return null;
   if (OTHER_SPORT[ctx.sport]?.test(t) || LOW_SIGNAL.test(t)) return null;
+  const premium = PREMIUM.test(item.source);
+  // A source we do not know has to be about both teams to make the list.
+  if (!premium && !(a && h)) return null;
+  if (OFF_TOPIC.test(t)) return null;
   let s = a && h ? 8 : 3;
   const injury = INJURY.test(t);
   if (injury) s += 5;
   else if (PREVIEW.test(t)) s += 1;
-  if (PREMIUM.test(item.source)) s += 2;
+  if (premium) s += 2;
   const ageH = item.publishedAt ? (now - Date.parse(item.publishedAt)) / 3_600_000 : 96;
   if (ageH <= 12) s += 6; else if (ageH <= 24) s += 4; else if (ageH <= 48) s += 2; else if (ageH > 96) s -= 6;
   return { score: s, topic: injury ? 'injury' : PREVIEW.test(t) ? 'preview' : null, team: a && h ? 'both' : a ? 'away' : 'home' };
@@ -76,14 +82,29 @@ function dedup(items) {
   });
 }
 
-/** Score, filter, order and trim. */
+const STOP = new Set(['with', 'from', 'that', 'this', 'will', 'have', 'over', 'into', 'about', 'after', 'against', 'their', 'there', 'which', 'while', 'would', 'could', 'during', 'history', 'injury']);
+const keyWords = (title) => new Set(title.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w)));
+/** Two headlines on the same story share most of their longer words. */
+function sameStory(a, b) {
+  const x = keyWords(a); const y = keyWords(b);
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared += 1;
+  return shared >= 3 && shared >= Math.min(x.size, y.size) * 0.5;
+}
+
+/** Score, filter, order and trim, keeping one headline per story. */
 export function rankHeadlines(items, ctx, now = Date.now()) {
-  return dedup(items)
+  const ranked = dedup(items)
     .map((it) => ({ it, r: scoreHeadline(it, ctx, now) }))
     .filter((x) => x.r && x.r.score > 4)
-    .sort((x, y) => y.r.score - x.r.score || String(y.it.publishedAt).localeCompare(String(x.it.publishedAt)))
-    .slice(0, MAX_ITEMS)
-    .map(({ it, r }, i) => ({ id: `gn-${i}`, title: it.title, link: it.link, source: it.source, publishedAt: it.publishedAt, topic: r.topic, team: r.team }));
+    .sort((x, y) => y.r.score - x.r.score || String(y.it.publishedAt).localeCompare(String(x.it.publishedAt)));
+  const kept = [];
+  for (const x of ranked) {
+    if (kept.length >= MAX_ITEMS) break;
+    if (kept.some((k) => sameStory(k.it.title, x.it.title))) continue;
+    kept.push(x);
+  }
+  return kept.map(({ it, r }, i) => ({ id: `gn-${i}`, title: it.title, link: it.link, source: it.source, publishedAt: it.publishedAt, topic: r.topic, team: r.team }));
 }
 
 async function searchNews(query, window) {

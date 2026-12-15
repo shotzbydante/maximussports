@@ -65,6 +65,16 @@
 .pos { margin-left: 6px; font-size: 0.75rem; font-weight: 500; color: var(--color-text-muted, #5d6f8a); }
 .detail { font-size: 0.8125rem; color: var(--color-text-secondary, #3b4d68); }
 
+.comment {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--color-text-muted, #5d6f8a);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .none { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--color-text-muted, #5d6f8a); }
 .card > .none { padding: 16px 18px; }
 .more {

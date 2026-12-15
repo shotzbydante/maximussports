@@ -81,6 +81,17 @@ describe('game news', () => {
     expect(ranked[1].topic).toBe('preview');
   });
 
+  it('drops trade talk, unknown sources on one team, and a second headline on the same story', () => {
+    const at = '2026-12-15T15:00:00.000Z';
+    const items = [
+      { title: 'Hornets open to trade talks; will Lakers and Celtics swoop?', link: 'https://x/1', source: 'Yahoo Sports', publishedAt: at },
+      { title: 'Celtics guard questionable with ankle sprain', link: 'https://x/2', source: 'randomblog.id', publishedAt: at },
+      { title: 'Lakers send Luka Doncic on road trip with calf injury', link: 'https://x/3', source: 'ESPN', publishedAt: at },
+      { title: 'Luka Doncic joins Lakers road trip despite calf injury', link: 'https://x/4', source: 'Yahoo Sports', publishedAt: at },
+    ];
+    expect(rankHeadlines(items, ctx, now).map((h) => h.link)).toEqual(['https://x/3']);
+  });
+
   it('ignores a headline about neither team', () => {
     expect(scoreHeadline({ title: 'Knicks win again', source: 'ESPN', publishedAt: null }, ctx, now)).toBeNull();
   });
