@@ -24,7 +24,8 @@ import { NBA_MODEL_VERSION } from '../../../src/features/nba/picks/v2/buildNbaPi
 import { NBA_TEAMS } from '../../../src/sports/nba/teams.js';
 import { getJson } from '../../_globalCache.js';
 import { tipDay } from './ncaam.js';
-import { yesterdayET, daysAgoFromYesterdayET } from '../dateWindows.js';
+import { shiftDay } from '../ncaamSlate.js';
+import { yesterdayET, daysAgoFromYesterdayET, todayET, etDateCompact } from '../dateWindows.js';
 import { fmtOdds, fmtLine, kickoffET, MARKET_LABEL } from './cards.js';
 
 const BOARD_FRESH_MS = 15 * 60 * 1000;
@@ -80,7 +81,7 @@ export function createNbaConnector(deps = {}) {
   const d = {
     getStoredBoard: () => getJson(`nba:picks:built:latest:${NBA_MODEL_VERSION}`),
     buildBoard: () => buildNbaPicksBoard(),
-    getScoreboard: () => fetchScoreboard(),
+    getScoreboard: (dateStr) => fetchScoreboard({ dateStr }),
     enrich: enrichGamesWithOdds,
     getStandings: () => callJsonHandler(standingsHandler),
     getScorecards: seasonScorecards,
@@ -106,7 +107,13 @@ export function createNbaConnector(deps = {}) {
       return { board: fresh || null, asOf: fresh ? d.now() : null, stale: false };
     }),
     games: () => once('games', async () => {
-      const games = (await d.getScoreboard().catch(() => [])) || [];
+      // Today's games and tomorrow's: the picks board carries both, so chat must see both.
+      const today = todayET(new Date(d.now()));
+      const days = [today, shiftDay(today, 1)].map(etDateCompact);
+      const lists = await Promise.all(days.map((day) => Promise.resolve(d.getScoreboard(day)).catch(() => [])));
+      const seen = new Set();
+      const games = lists.flat().filter((g) => g && !seen.has(String(g.gameId)) && seen.add(String(g.gameId)))
+        .sort((a, b) => (ms(a.startTime) ?? 0) - (ms(b.startTime) ?? 0));
       const upcoming = games.filter((g) => g.status === 'upcoming');
       let priced = upcoming;
       try { priced = await d.enrich(upcoming); } catch { /* ESPN's own lines stay */ }
@@ -137,31 +144,34 @@ export function createNbaConnector(deps = {}) {
 
 const teamArg = { type: 'string', description: 'NBA team as people say it: "Celtics", "Lakers", "Boston", "OKC".' };
 
+const DAY_ARG = { type: 'string', enum: ['today', 'tomorrow'], description: 'Only this day (Eastern). Leave out for both.' };
+
 export const NBA_TOOL_DEFS = [
   {
     name: 'get_nba_picks',
-    description: 'Maximus\'s NBA calls for tonight: recommended picks (a side or total that wins more often than its price needs, by Maximus\'s backtests) and leans (lower conviction), each with its line, consensus price, win chance when there is one, and reason. Also the most likely winner of each game, and tonight\'s calls whose games have tipped off. Use for any NBA question about picks, best bets, leans or how tonight\'s calls are doing.',
+    description: 'Maximus\'s NBA calls for today and tomorrow (every row says its day): recommended picks (a side or total that wins more often than its price needs, by Maximus\'s backtests) and leans (lower conviction), each with its line, consensus price, win chance when there is one, and reason. Also the most likely winner of each game, and tonight\'s calls whose games have tipped off. Use for any NBA question about picks, best bets, leans or how tonight\'s calls are doing.',
     input_schema: {
       type: 'object',
       properties: {
         market: { type: 'string', enum: ['spread', 'moneyline', 'total'], description: 'Only this market.' },
         team: { ...teamArg, description: 'Only calls on this team\'s game.' },
+        day: DAY_ARG,
       },
     },
   },
   {
     name: 'get_nba_slate',
-    description: 'Tonight\'s NBA games: teams with records, tip-off, live score or final, and the consensus spread, total and moneyline. Use for schedule, scores and "what are the lines" questions.',
-    input_schema: { type: 'object', properties: {} },
+    description: 'Today\'s and tomorrow\'s NBA games (every row says its day): teams with records, tip-off, live score or final, and the consensus spread, total and moneyline. Use for schedule, scores and "what are the lines" questions.',
+    input_schema: { type: 'object', properties: { day: DAY_ARG } },
   },
   {
     name: 'get_nba_game',
-    description: 'Everything Maximus has on one NBA game tonight: lines, both teams\' records and standings, and the calls on it. Use for "break down", "who do you like" and "why" questions about an NBA matchup.',
-    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either team in the game.' } }, required: ['team'] },
+    description: 'Everything Maximus has on one NBA game today or tomorrow (the team\'s next game unless day is given): lines, both teams\' records and standings, and the calls on it. Use for "break down", "who do you like" and "why" questions about an NBA matchup.',
+    input_schema: { type: 'object', properties: { team: { ...teamArg, description: 'Either team in the game.' }, day: DAY_ARG }, required: ['team'] },
   },
   {
     name: 'get_nba_team',
-    description: 'One NBA team this season: record, conference rank, streak, last 10, and its game tonight if it has one.',
+    description: 'One NBA team this season: record, conference rank, streak, last 10, and its next game today or tomorrow if it has one.',
     input_schema: { type: 'object', properties: { team: teamArg }, required: ['team'] },
   },
   {
@@ -183,7 +193,7 @@ export const NBA_TOOL_DEFS = [
 
 export const NBA_TOOL_STATUS = {
   get_nba_picks: 'Pulling the NBA board',
-  get_nba_slate: 'Checking tonight’s games',
+  get_nba_slate: 'Checking the games',
   get_nba_game: 'Breaking down the matchup',
   get_nba_team: 'Checking the team',
   get_nba_standings: 'Reading the standings',
@@ -250,6 +260,7 @@ function gameFact(g) {
   return {
     game_id: `nba-game-${g.gameId}`,
     game: matchup(away, home),
+    day: tipDay(g.startTime),
     status: g.status,
     tipoff: kickoffET(g.startTime),
     score: g.status !== 'upcoming' && away.score != null && home.score != null ? `${away.name} ${away.score}, ${home.name} ${home.score}` : null,
@@ -279,10 +290,19 @@ export function findNbaTeam(typed) {
   return null;
 }
 
-function findGame(games, typed) {
+/** Which ET day a game is on, as 'today' or 'tomorrow' (or null). */
+function dayKey(iso, now = Date.now()) {
+  const d = tipDay(iso, now);
+  return d === 'today' ? 'today' : d?.startsWith('tomorrow') ? 'tomorrow' : null;
+}
+const onDay = (day) => (g) => !day || dayKey(g.startTime) === day;
+
+/** A team's game: its next one not yet final (today before tomorrow), unless `day` says which. */
+function findGame(games, typed, day = null) {
   const t = findNbaTeam(typed);
   if (!t) return null;
-  const game = games.find((g) => g.teams.away.slug === t.slug || g.teams.home.slug === t.slug);
+  const mine = games.filter((g) => (g.teams.away.slug === t.slug || g.teams.home.slug === t.slug) && onDay(day)(g));
+  const game = mine.find((g) => g.status !== 'final') || mine[0] || null;
   return game ? { game, team: t } : { game: null, team: t };
 }
 
@@ -304,7 +324,7 @@ function openCalls(board, ctx, now = Date.now()) {
   return { open, locked: Math.max(0, all.length - open.size), games: new Set(all.map((p) => String(p.gameId))).size };
 }
 const guestNote = (locked, games) => (locked > 0
-  ? `This visitor has no account. ${locked} more ${locked === 1 ? 'call' : 'calls'} across ${games} ${games === 1 ? 'game' : 'games'} tonight ${locked === 1 ? 'is' : 'are'} not in this result. A free account opens all of them. You may say that once, briefly. Never guess or hint at what they are.`
+  ? `This visitor has no account. ${locked} more ${locked === 1 ? 'call' : 'calls'} across ${games} ${games === 1 ? 'game' : 'games'} ${locked === 1 ? 'is' : 'are'} not in this result. A free account opens all of them. You may say that once, briefly. Never guess or hint at what they are.`
   : undefined);
 
 // ── Read tools ──────────────────────────────────────────────────────────────
@@ -315,12 +335,14 @@ const byStrength = (a, b) => (b.modelProb || 0) - (a.modelProb || 0) || (b.convi
 async function getPicks(input, ctx) {
   const [{ board, asOf, stale }, { games }] = await Promise.all([ctx.nba.picks(), ctx.nba.games()]);
   const market = MARKET_ARG[input?.market] || null;
-  const hit = input?.team ? findGame(games, input.team) : null;
-  if (input?.team && !hit?.game) return { error: `No NBA game tonight matches "${input.team}".` };
+  const day = input?.day === 'today' || input?.day === 'tomorrow' ? input.day : null;
+  const hit = input?.team ? findGame(games, input.team, day) : null;
+  if (input?.team && !hit?.game) return { error: `No NBA game ${day || 'today or tomorrow'} matches "${input.team}".` };
   const now = Date.now();
   const { open, locked, games: lockedGames } = openCalls(board, ctx, now);
   const keep = (p) => (!open || open.has(p.id)) && (!market || p.market?.type === market)
-    && (!hit || String(p.gameId) === String(hit.game.gameId)) && Date.parse(p.matchup?.startTime) > now;
+    && (!hit || String(p.gameId) === String(hit.game.gameId)) && Date.parse(p.matchup?.startTime) > now
+    && (!day || dayKey(p.matchup?.startTime, now) === day);
   const all = (board?.fullSlatePicks || []).filter(keep);
   const recommended = all.filter((p) => p.pickRole === 'hero').sort(byStrength);
   const winners = all.filter((p) => p.pickRole !== 'hero' && isWinnerOnly(p)).sort(byStrength);
@@ -331,8 +353,10 @@ async function getPicks(input, ctx) {
   const inPlay = (open ? [] : board?.startedPicks || [])
     .filter((p) => (!market || p.market === market) && (!hit || String(p.gameId) === String(hit.game.gameId)))
     .map((p) => inPlayRow(p, byId)).filter(Boolean).slice(0, 10).map(inPlayFact);
+  const upcomingDays = [...new Set((board?.fullSlatePicks || []).filter((p) => Date.parse(p.matchup?.startTime) > now).map((p) => tipDay(p.matchup?.startTime, now)).filter(Boolean))];
   return {
-    day: 'tonight',
+    days_on_the_board: upcomingDays,
+    days_rule: 'Every row says its day. Call a game on a later day by that day ("tomorrow"), never "tonight", and never mix days in one lead without saying so.',
     as_of: stamp(asOf),
     stale: stale ? 'These prices are older than 15 minutes. Say so if you quote them.' : undefined,
     recommended_picks: recommended.slice(0, 8).map(pickFact),
@@ -340,29 +364,31 @@ async function getPicks(input, ctx) {
     most_likely_winners: (market === 'moneyline' || hit) ? winners.slice(0, 8).map(pickFact) : undefined,
     already_tipped_off: inPlay,
     leans_only: recommended.length === 0 && leans.length > 0
-      ? 'Nothing clears the bar to recommend tonight. These are leans: lead with the strongest ones and why. Say once that they are leans, close to a coin flip. Do not open with "no recommended picks".' : undefined,
+      ? 'Nothing clears the bar to recommend here. These are leans: lead with the strongest ones and why. Say once that they are leans, close to a coin flip. Do not open with "no recommended picks".' : undefined,
     none: recommended.length === 0 && leans.length === 0 && inPlay.length === 0 ? 'No call matches this. Lines may not be posted yet.' : undefined,
     account_note: guestNote(locked, lockedGames),
     rule: QUOTE_RULE,
   };
 }
 
-async function getSlate(_input, ctx) {
-  const { games, asOf } = await ctx.nba.games();
+async function getSlate(input, ctx) {
+  const { games: all, asOf } = await ctx.nba.games();
+  const day = input?.day === 'today' || input?.day === 'tomorrow' ? input.day : null;
+  const games = all.filter(onDay(day));
   return {
-    day: 'tonight',
     as_of: stamp(asOf),
     games: games.map(gameFact),
-    none: games.length === 0 ? 'No NBA games tonight.' : undefined,
+    none: games.length === 0 ? `No NBA games ${day || 'today or tomorrow'}.` : undefined,
     rule: QUOTE_RULE,
   };
 }
 
 async function getGame(input, ctx) {
   const { games, asOf } = await ctx.nba.games();
-  const hit = findGame(games, input?.team);
+  const day = input?.day === 'today' || input?.day === 'tomorrow' ? input.day : null;
+  const hit = findGame(games, input?.team, day);
   if (!hit) return { error: `No NBA team matches "${input?.team || ''}".` };
-  if (!hit.game) return { error: `The ${hit.team.name} do not play tonight.` };
+  if (!hit.game) return { error: `The ${hit.team.name} do not play ${day || 'today or tomorrow'}.` };
   const { game } = hit;
   const [{ board }, standings] = await Promise.all([ctx.nba.picks().catch(() => ({ board: null })), ctx.nba.standings()]);
   const fact = gameFact(game);
@@ -390,14 +416,14 @@ async function getTeam(input, ctx) {
   const t = findNbaTeam(input?.team);
   if (!t) return { error: `No NBA team matches "${input?.team || ''}".` };
   const [{ games, asOf }, standings] = await Promise.all([ctx.nba.games(), ctx.nba.standings()]);
-  const game = games.find((g) => g.teams.away.slug === t.slug || g.teams.home.slug === t.slug);
+  const game = findGame(games, t.slug)?.game || null;
   const s = standings[t.slug];
   return {
     team: t.name,
     slug: t.slug,
     standing: standingLine(t.name, s) || 'Standings are unavailable right now.',
     division: t.division,
-    game_tonight: game ? gameFact(game) : 'No game tonight.',
+    next_game: game ? gameFact(game) : 'No game today or tomorrow.',
     not_available: 'Maximus has no NBA injury report or player data in chat.',
     as_of: stamp(asOf),
     rule: QUOTE_RULE,
