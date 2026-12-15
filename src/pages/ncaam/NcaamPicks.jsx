@@ -51,8 +51,12 @@ export default function NcaamPicks() {
             Picks are ranked by how likely they are to win, not by which book pays the most. The best estimate of
             how a game ends is the market’s own: every sportsbook’s spread and total, with the vig removed, and the
             middle of them is the consensus. When one book hangs a better number than that consensus, the ticket at
-            that number wins more often than not, and a pick is recommended when that chance clears a set bar. That
-            is why each pick names its book and its number. Moneylines are never recommended: a better price on the
+            that number wins more often than not. A spread is recommended when it is at least a point and a half
+            better than the consensus, a total when it is at least a point better, and the size of that gap sets
+            the level: two points or more is a Top Play. The number has to be fresh, within ten minutes of the
+            newest line on the board, and a number two or more points off needs a second book close to it, so a
+            line a book forgot to move is not mistaken for value. That is why each pick names its book and its
+            number. Moneylines are never recommended: a better price on the
             same team does not make it likelier to win. They are listed as the most likely winner, for the record.
           </p>
           <p className={h.prose}>

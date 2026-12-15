@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { spreadProbs, totalProbs, homeWinProb, fairMarginFromSpread, fairTotalFromLine, expectedValue } from './distribution.js';
 import { buildConsensus, priceOffers, bestOffer } from './market.js';
 import { buildRatings, projectGame } from './ratings.js';
-import { buildNcaamPicks, convictionFromProb, leanScore, NCAAM_DEFAULT_CONFIG } from './buildNcaamPicks.js';
+import { buildNcaamPicks, convictionFromProb, leanScore, tierForEdge, NCAAM_DEFAULT_CONFIG } from './buildNcaamPicks.js';
 import { ratingsSideOutcome, calibratedMargin, shrunkProbability, winChance } from './outcome.js';
 import { team, book, game, roundRobin } from './fixtures.js';
 
@@ -212,15 +212,75 @@ describe('buildNcaamPicks', () => {
   });
 
   it('ranks recommended picks by win chance, not by price', () => {
-    // Game 1: a full point better at -110. Game 2: half a point better at +100 (more value, less likely).
-    const g1 = game(1, duke, kansas, [...flat, book('slowbook', { spread: -7.5 })]);
-    const g2 = game(2, team('x', 'X'), team('y', 'Y'), [...flat, book('plus', { spread: -7, sp: [-110, 100] })]);
+    // Game 1: two points better, confirmed by a second book. Game 2: a point and a half better at +100.
+    const g1 = game(1, duke, kansas, [...flat, book('slowbook', { spread: -8.5 }), book('near', { spread: -8 })]);
+    const g2 = game(2, team('x', 'X'), team('y', 'Y'), [...flat, book('plus', { spread: -8, sp: [-110, 100] })]);
     const board = buildNcaamPicks({ games: [g2, g1], ratings, now: NOW });
     const ids = board.heroPicks.map((p) => p.id);
     expect(ids[0]).toBe('ncaam-1-runline-away');
     for (let i = 1; i < board.heroPicks.length; i += 1) {
       expect(board.heroPicks[i - 1].modelProb).toBeGreaterThanOrEqual(board.heroPicks[i].modelProb);
     }
+  });
+
+  it('needs a point and a half on a spread and a point on a total (v2.1.0)', () => {
+    expect(tierForEdge(1, 'runline')).toBeNull();
+    expect(tierForEdge(1.5, 'runline')).toBe('tier2');
+    expect(tierForEdge(2, 'runline')).toBe('tier1');
+    expect(tierForEdge(1, 'total')).toBe('tier3');
+    expect(tierForEdge(0.5, 'total')).toBeNull();
+    // One point better on the spread: likely enough by the win chance, but not a pick any more.
+    const thin = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, book('slowbook', { spread: -7.5 })])], ratings, now: NOW });
+    expect(thin.heroPicks).toHaveLength(0);
+    expect(thin.meta.heldByReason.thin_edge).toBe(1);
+    // One point better on the total is a tier 3 pick once it clears the win-chance floor (52.9% here, floor lowered to show it).
+    const cfg = { ...NCAAM_DEFAULT_CONFIG, probThresholds: { tier1: 0.555, tier2: 0.545, tier3: 0.525 } };
+    const totGame = game(1, duke, kansas, [...flat, book('slowbook', { total: 146.5 })]);
+    expect(buildNcaamPicks({ games: [totGame], ratings, now: NOW }).heroPicks).toHaveLength(0);
+    const tot = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: cfg });
+    expect(tot.heroPicks.map((p) => [p.id, p.tier])).toEqual([['ncaam-1-total-under', 'tier3']]);
+  });
+
+  it('tiers by points better than the market and tags the signal', () => {
+    const board = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, book('slowbook', { spread: -8 })])], ratings, now: NOW });
+    const p = board.heroPicks[0];
+    expect(p.tier).toBe('tier2');
+    expect(p.marketEdge).toBe(1.5);
+    expect(p.betScore.components.signal).toBe('ncaam_spread');
+    expect(p.betScore.components.edgePoints).toBe(1.5);
+    expect(p.rationale.bullets[0]).toMatch(/^1\.5 points better than the market/);
+  });
+
+  it('wants a second book near a number two points off the market', () => {
+    const alone = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, book('slowbook', { spread: -8.5 })])], ratings, now: NOW });
+    expect(alone.heroPicks).toHaveLength(0);
+    expect(alone.meta.heldByReason.unconfirmed_line).toBe(1);
+    const backed = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, book('slowbook', { spread: -8.5 }), book('near', { spread: -8 })])], ratings, now: NOW });
+    expect(backed.heroPicks[0].selection.label).toBe('Kansas +8.5');
+    expect(backed.heroPicks[0].tier).toBe('tier1');
+    expect(backed.heroPicks[0].betScore.components.confirmed).toBe(true);
+  });
+
+  it('holds a number more than ten minutes behind the freshest book', () => {
+    const old = book('slowbook', { spread: -8, at: '2026-11-30T19:48:00Z' });
+    const board = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, old])], ratings, now: NOW });
+    expect(board.heroPicks).toHaveLength(0);
+    expect(board.meta.heldByReason.stale_price).toBe(1);
+  });
+
+  it('keeps a signal on probation as a graded lean, on every game', () => {
+    const small = game(2, team('ncaa-1', 'Rider', { hasPage: false }), team('ncaa-2', 'Iona', { hasPage: false }), [...flat, book('slowbook', { spread: -8 })], { featured: false });
+    const board = buildNcaamPicks({ games: [small], ratings, now: NOW, signals: { ncaam_spread: { probation: true } } });
+    expect(board.heroPicks).toHaveLength(0);
+    expect(board.meta.heldByReason.signal_probation).toBe(1);
+    const shadow = board.fullSlatePicks.find((p) => p.market.type === 'runline');
+    expect(shadow.pickRole).toBe('tracking');
+    expect(shadow.lowSignalReason).toBe('signal_probation');
+    expect(shadow.betScore.components.signal).toBe('ncaam_spread');
+    expect(shadow.conviction.score).toBeLessThanOrEqual(49);
+    // The total signal is not on probation, so totals are still picks.
+    const tot = game(3, duke, kansas, [...flat, book('slowbook', { total: 147 })]);
+    expect(buildNcaamPicks({ games: [tot], ratings, now: NOW, signals: { ncaam_spread: { probation: true } } }).heroPicks).toHaveLength(1);
   });
 
   it('writes leans for featured games only, but looks for value everywhere', () => {

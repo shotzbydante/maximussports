@@ -59,7 +59,8 @@ const COVERAGE_MAX_PICKS = 15;
 // probability. No selection-logic change.
 // 3.0.0: picks are chosen and ranked by calibrated win chance (v2/outcome.js), not by price gaps or recent scoring.
 // 3.1.0: recommended totals come back from the v2.7 conviction layer (34-17 live), beside the rest spot.
-export const NBA_MODEL_VERSION = 'nba-picks-v3.1.0';
+// 3.2.0: win chances come from the calibration job's live records; a signal under break-even over its recent picks is held as a lean.
+export const NBA_MODEL_VERSION = 'nba-picks-v3.2.0';
 
 /**
  * Playoff-aware conservative tuning (2026-04-24).
@@ -469,6 +470,7 @@ function makePick(matchup, score, info, bs) {
  * Tiers are fixed win-chance bars (PROB_BARS), ranked by win chance.
  */
 const MAX_OUTCOME = Object.freeze({ tier1: 2, tier2: 4, tier3: 6 });
+const PROBATION_NOTE = 'A lean for now, not a pick: picks like this have won less than 52.4% lately, which is break-even, so they are tracked and graded until that record recovers.';
 const pickText = (r) => ({ bullets: r.bullets, sections: r.sections });
 const pctText = (p, d = 1) => `${(p * 100).toFixed(d)}%`;
 
@@ -516,7 +518,19 @@ function legacyRecommendedTotals(candidates, config) {
   return out;
 }
 
-function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map()) {
+/**
+ * The record behind a signal's win chance: the calibration job's season
+ * record once it has at least as many games as the one written into
+ * outcome.js, otherwise that constant.
+ */
+function liveRecord(signal, fallback) {
+  const r = signal?.record;
+  const n = (r?.won ?? 0) + (r?.lost ?? 0);
+  return n >= fallback.won + fallback.lost ? { won: r.won, lost: r.lost } : { ...fallback };
+}
+const withSignal = (p, signal) => ({ ...p, signal, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), signal } } });
+
+function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map(), signals = null) {
   const byGame = new Map();
   for (const p of candidates) {
     const k = String(p.gameId);
@@ -524,7 +538,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     byGame.get(k).push(p);
   }
   const picks = [];
-  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, model: 'outcome-v1.1', bars: null };
+  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, model: 'outcome-v1.2', bars: null };
   for (const [gameId, list] of byGame) {
     const info = gameInfo.get(gameId);
     const m = info?.matchup?.market || {};
@@ -535,6 +549,8 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
 
     // Spread
     let sp = list.find(p => p.market?.type === 'runline') || null;
+    const restSignal = signals?.nba_rest_spot || null;
+    // The rest spot's live record never replaces its 1,860-game backtest; it can only put the spot on probation.
     const so = spreadOutcome(rest);
     if (so && info && isNum(m.spread?.awayLine)) {
       if (!sp || sp.selection?.side !== 'away') {
@@ -547,10 +563,13 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
       meta.restSpots += 1;
       const line = m.spread.awayLine;
       const lineText = line > 0 ? `+${line}` : line < 0 ? `${line}` : 'at pick’em';
-      const restTier = tierForProb(so.prob);
+      const restHeld = restSignal?.probation === true;
+      if (restHeld) meta.onProbation += 1;
+      const restTier = restHeld ? null : tierForProb(so.prob);
       const restWhy = nbaReasoning(sp, { kind: 'spread', tier: restTier, prob: so.prob, record: so.record, rest, driver: 'rest' });
-      picks.push(finalizeOutcome({ ...sp, modelSource: 'rest_spot_v1' }, {
+      picks.push(finalizeOutcome(withSignal({ ...sp, modelSource: 'rest_spot_v1' }, 'nba_rest_spot'), {
         prob: so.prob, tier: restTier, record: so.record, driver: 'rest',
+        ...(restHeld ? { reason: 'signal_probation', note: PROBATION_NOTE } : {}),
         why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2008, road teams in that spot have covered ${outcomeRecord(so.record)}. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
         whyShort: `Rested road team, ${pctText(so.prob, 0)} to cover`,
         bullets: restWhy.bullets, sections: restWhy.sections,
@@ -569,22 +588,30 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     const tot = list.find(p => p.market?.type === 'total');
     const totTier = tot ? recommendedTotals.get(tot.id) : null;
     if (tot && totTier) {
-      const rec = NBA_OUTCOME_CAL.liveTotals[totTier];
+      const signalKey = `nba_total_${totTier}`;
+      const signal = signals?.[signalKey] || null;
+      const rec = liveRecord(signal, NBA_OUTCOME_CAL.liveTotals[totTier]);
       const prob = shrunkProbability(rec);
-      meta.liveTotals += 1;
+      // v3.2.0: a tier whose recent picks are under break-even is written and graded as a lean until it recovers.
+      const held = signal?.probation === true;
+      if (held) meta.onProbation += 1; else meta.liveTotals += 1;
       // The read behind the pick, not just its direction.
-      const totWhy = nbaReasoning(tot, { kind: 'total', tier: totTier, prob, record: rec, rest });
+      const totWhy = nbaReasoning(tot, { kind: 'total', tier: held ? null : totTier, prob, record: rec, rest });
+      const lastText = signal?.last ? `${signal.last.won}-${signal.last.lost} over their last ${signal.last.n}` : 'under break-even lately';
       picks.push({
-        ...finalizeOutcome(tot, {
-          prob, tier: totTier, record: { ...rec }, driver: 'live_totals',
+        ...finalizeOutcome(withSignal(tot, signalKey), {
+          prob, tier: held ? null : totTier, record: { ...rec }, driver: 'live_totals',
+          ...(held ? { reason: 'signal_probation', note: `${PROBATION_NOTE} Totals at this level have gone ${lastText}.` } : {}),
           why: totWhy.why,
-          whyShort: totWhy.whyShort,
+          whyShort: held ? 'Lean, on probation' : totWhy.whyShort,
           bullets: totWhy.bullets, sections: totWhy.sections,
         }),
-        _keepTier: true,
+        ...(held ? {} : { _keepTier: true }),
         outcome: {
           prob, record: { ...rec }, driver: 'live_totals', why: totWhy.why,
-          note: `${totTier === 'tier1' ? 'Top Play' : 'Recommended'} NBA totals have gone ${outcomeRecord(rec)} this season, graded live.`,
+          note: held
+            ? `${PROBATION_NOTE} Totals at this level have gone ${lastText}.`
+            : `${totTier === 'tier1' ? 'Top Play' : 'Recommended'} NBA totals have gone ${outcomeRecord(rec)} this season, graded live.`,
         },
       });
     } else if (tot) {
@@ -666,6 +693,12 @@ export function buildNbaPicksV2({
    * own moneyline. Omitted or partial: sides build as they did before v2.6.0.
    */
   teamRatings = {},
+  /**
+   * Live records by signal from the calibration job (api/_lib/pickSignals.js):
+   * { nba_total_tier1: { record, last, probation }, ... }. Null: the records
+   * written into outcome.js are used and nothing is on probation.
+   */
+  signals = null,
 } = {}) {
   const today = todayET();
   const meta = { totalCandidates: 0, qualifiedGames: 0, skippedGames: 0, picksPublished: 0, flags: [] };
@@ -1085,7 +1118,7 @@ export function buildNbaPicksV2({
   // v3.0.0: every call gets a calibrated win chance and is tiered on it.
   // `config.outcome.enabled === false` keeps the v2.7 conviction layer (tests only).
   const staged = config?.outcome?.enabled === false ? null
-    : outcomeStage(legacyClean, gameInfo, gameContext, legacyRecommendedTotals(legacyClean, config));
+    : outcomeStage(legacyClean, gameInfo, gameContext, legacyRecommendedTotals(legacyClean, config), signals);
   const clean = staged ? staged.picks : legacyClean;
   const assigned = staged ? staged.assigned : assignTiers(clean, config);
   if (staged) meta.outcome = staged.meta;

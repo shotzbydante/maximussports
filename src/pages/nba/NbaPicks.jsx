@@ -49,8 +49,15 @@ export default function NbaPicks() {
             would have known that morning. The closing spread and total were right about half the time either way,
             and neither season scoring margins nor recent scoring beat them. One spot did, in every era: the road
             team when the home team played the night before and the road team did not, 991-869 against the spread.
-            That is what a recommended pick is today, with its win chance shrunk toward 50% so a sample cannot claim
-            more than it has earned. Expect zero to two on most nights.
+            That is a recommended pick, with its win chance shrunk toward 50% so a sample cannot claim more than
+            it has earned.
+          </p>
+          <p className={h.prose}>
+            The flagship is the Top Play total. Over and under calls the engine ranks at its top level are graded
+            live every night, and they carry their own running record on the ticket. Every kind of pick is scored
+            separately each morning. When one wins less than 52.4% of its recent picks, which is break-even at
+            standard prices, it goes on probation: it is still posted and graded, but as a lean, until its record
+            recovers.
           </p>
           <p className={h.prose}>
             Everything else is a lean or a most-likely-winner call: saved and graded so the record is complete, but

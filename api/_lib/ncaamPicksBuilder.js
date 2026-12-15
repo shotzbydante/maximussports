@@ -21,6 +21,7 @@ import { getNcaamSlate, shiftDay } from './ncaamSlate.js';
 import { getNcaamRatings } from './ncaamResults.js';
 import { canPersist, getLockedPicks, lockPicks, saveLineSnapshots } from './ncaamPicksStore.js';
 import { todayET } from './dateWindows.js';
+import { getSignals } from './pickSignals.js';
 
 const KV_LATEST = `ncaam:picks:latest:${NCAAM_MODEL_VERSION}`;
 const KV_LASTKNOWN = `ncaam:picks:lastknown:${NCAAM_MODEL_VERSION}`;
@@ -77,15 +78,17 @@ async function persist(board, locked, now) {
 export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
   try {
     const today = todayET(now);
-    const [slate, next, rated] = await Promise.all([
+    const [slate, next, rated, signals] = await Promise.all([
       getNcaamSlate({ date: today }),
       getNcaamSlate({ date: shiftDay(today, 1) }).catch(() => ({ games: [] })),
       getNcaamRatings({ now }),
+      // Live records by signal from the calibration job; null (no probation) when there is none.
+      getSignals(),
     ]);
     const games = [...slate.games, ...next.games.filter((g) => g.status === 'upcoming')];
     if (games.length === 0) throw new Error('no games from the scoreboard');
 
-    const board = buildNcaamPicks({ games, ratings: rated.ratings, now });
+    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals });
     const byId = new Map(games.map((g) => [String(g.gameId), g]));
     for (const g of board.byGame) g.books = slimBooks(byId.get(String(g.gameId))?.market?.books);
     board.oddsAsOf = slate.oddsAsOf ? new Date(slate.oddsAsOf).toISOString() : null;

@@ -75,6 +75,9 @@
     "api/cron/ncaam/settle-yesterday.js": {
       "maxDuration": 60
     },
+    "api/cron/picks/calibrate.js": {
+      "maxDuration": 60
+    },
     "api/cron/nfl/review-games.js": {
       "maxDuration": 60
     },
@@ -235,6 +238,7 @@
     {"path": "/api/cron/ncaam/build-picks",                        "schedule": "3-59/10 * * * *"},
     {"path": "/api/cron/ncaam/settle-yesterday",                   "schedule": "30 10 * * *"},
     {"path": "/api/cron/ncaam/build-scorecard",                    "schedule": "45 10 * * *"},
+    {"path": "/api/cron/picks/calibrate",                          "schedule": "15 11 * * *"},
     {"path": "/api/cron/instagram/refresh-token",                          "schedule": "17 11 * * 1"},
     {"path": "/api/cron/social/run",                                       "schedule": "*/10 * * * *"}
   ]
