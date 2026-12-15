@@ -17,6 +17,7 @@
  * @param {'light'|'dark'} [props.tone]  light: on a white card; dark: on the navy field
  * @param {object}  [props.detail]   extra properties for the click event
  * @param {string}  [props.sport]    the section the row sits in ('nfl', 'ncaam'): picks the mascot and tags the event
+ * @param {string}  [props.league]   'ncaam' or 'nba' to send the question as that sport, on a page that carries more than one
  */
 
 import { Link } from 'react-router-dom';
@@ -27,7 +28,7 @@ import c from './AskChips.module.css';
 
 const askHref = (question) => `/ask?q=${encodeURIComponent(question)}`;
 
-export default function AskChips({ items = [], source, label = 'Ask Maximus', tone = 'light', detail = {}, sport = 'nfl' }) {
+export default function AskChips({ items = [], source, label = 'Ask Maximus', tone = 'light', detail = {}, sport = 'nfl', league = null }) {
   const { enabled, openAsk } = useAsk();
   const list = items.filter(Boolean);
   if (list.length === 0) return null;
@@ -38,7 +39,7 @@ export default function AskChips({ items = [], source, label = 'Ask Maximus', to
     if (!enabled) return;                       // follow the link to the chat page
     if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let a new tab be a new tab
     e.preventDefault();
-    openAsk({ question, source });
+    openAsk({ question, source, league });
   };
 
   return (
