@@ -15,6 +15,7 @@ import NcaamGameCard from '../../components/ncaam/NcaamGameCard';
 import NcaamPickCard from '../../components/ncaam/NcaamPickCard';
 import { NcaamLogo } from '../../components/ncaam/NcaamTeamTag';
 import AskChips from '../../components/ask/AskChips';
+import GameReport from '../../components/game/GameReport';
 import { fetchNcaamAllGames, fetchNcaamPicks } from '../../api/ncaam';
 import { byConviction, isRecommended } from '../../features/ncaam/picks/pickHelpers';
 import { fmtLine, fmtOdds, rankedName, stampShort } from '../../components/ncaam/ncaamFormat';
@@ -51,7 +52,7 @@ function Ratings({ detail }) {
           <h2 className={s.sectionTitle}>Maximus ratings</h2>
           <p className={s.sectionSub}>
             Points better than an average Division I team on a neutral floor, from this season’s scores, adjusted
-            for opponents{r.teams ? ` (${r.teams} teams rated)` : ''}. No injuries or lineups in it.
+            for opponents{r.teams ? ` (${r.teams} teams rated)` : ''}. Injuries and lineups are not in it; the report is above.
           </p>
         </div>
       </div>
@@ -253,6 +254,16 @@ export default function NcaamGameMatchup() {
             {calls.map((p) => <NcaamPickCard key={p.id} pick={p} detail={detail} game={game} asOf={asOf} surface="ncaam_game_page" />)}
           </div>
         </section>
+      )}
+
+      {status !== 'final' && (
+        <GameReport
+          sport="ncaam"
+          surface="ncaam_game_page"
+          gameId={game?.gameId || detail?.gameId}
+          away={{ slug: away.slug, name: away.name, logo: <NcaamLogo src={away.logo} size={22} /> }}
+          home={{ slug: home.slug, name: home.name, logo: <NcaamLogo src={home.logo} size={22} /> }}
+        />
       )}
 
       {detail && <Ratings detail={detail} />}

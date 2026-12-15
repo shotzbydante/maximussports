@@ -19,6 +19,7 @@ import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET_NAME, bestPerGame, isMaximusPick, hasEvidence, nbaPickSummary, pickedTeam, rankMarket, score } from './nbaPickHelpers';
 import { trackFilterChange } from '../../../analytics/sportEvents';
 import SlipButton from '../../slip/SlipButton';
+import InjuryNote from '../../game/InjuryNote';
 import SlipIntro from '../../slip/SlipIntro';
 import h from '../../nfl/home/home.module.css';
 import ev from '../../picks/pickEvidence.module.css';
@@ -69,6 +70,7 @@ function Row({ pick, rank, showMarket }) {
         {hasEvidence(pick) && (
           <NbaEvidenceFold pick={pick} withStats className={ev.rowMore} />
         )}
+        <InjuryNote row sport="nba" away={m.awayTeam} home={m.homeTeam} surface="nba_every_game" />
       </div>
       <div className={h.evSlip}><SlipButton pick={pick} sport="nba" surface="nba_every_game" lean={!picked} /></div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>

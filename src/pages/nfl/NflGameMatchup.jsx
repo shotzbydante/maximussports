@@ -12,6 +12,7 @@ import SEOHead from '../../components/seo/SEOHead';
 import NflGameCard from '../../components/nfl/NflGameCard';
 import NflLogo from '../../components/nfl/NflLogo';
 import { MatchupTalent } from '../../components/nfl/NflTalent';
+import GameReport from '../../components/game/GameReport';
 import { getNflTeamBySlug } from '../../sports/nfl/teams';
 import { fetchNflGames } from '../../api/nfl';
 import s from '../../components/nfl/nfl.module.css';
@@ -83,6 +84,13 @@ export default function NflGameMatchup() {
           : game ? <div className={s.gridGames}><NflGameCard game={game} showMatchupLink={false} /></div>
             : <div className={s.empty}>This game is not on this week&rsquo;s board. The roster comparison below still applies.</div>}
       </section>
+
+      <GameReport
+        sport="nfl"
+        surface="nfl_game_page"
+        away={{ slug: away.slug, name: away.nickname, logo: <NflLogo slug={away.slug} size={22} /> }}
+        home={{ slug: home.slug, name: home.nickname, logo: <NflLogo slug={home.slug} size={22} /> }}
+      />
 
       <MatchupTalent away={away.slug} home={home.slug} />
 

@@ -40,7 +40,7 @@ describe('nba reasoning', () => {
     expect(text).toMatch(new RegExp(`Win chance ${(prob * 100).toFixed(1)}%`));
     expect(text).toMatch(/The Celtics played last night and the Knicks did not\./);
     expect(text).toMatch(/Price -110, the consensus of 4 books/);
-    expect(text).toMatch(/no injury report/);
+    expect(text).toMatch(/does not adjust for injuries/);
     expect(r.why).toMatch(/Our projection is 231\.2 points against a total of 224\.5, and both teams’ recent games have run over it\./);
     expect(r.whyShort).toBe('Projection 231.2, total 224.5');
   });

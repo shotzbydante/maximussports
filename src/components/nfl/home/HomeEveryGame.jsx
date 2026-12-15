@@ -24,6 +24,7 @@ import { trackFilterChange } from '../../../analytics/sportEvents';
 import { NflEvidenceFold } from './NflEvidence';
 import ev from '../../picks/pickEvidence.module.css';
 import SlipButton from '../../slip/SlipButton';
+import InjuryNote from '../../game/InjuryNote';
 import SlipIntro from '../../slip/SlipIntro';
 import h from './home.module.css';
 
@@ -85,6 +86,7 @@ function Row({ pick, rank, showMarket }) {
       <div className={h.evWhy}>
         {why && <p className={ev.rowWhy}><TeamText text={why} abbrev size={14} /></p>}
         <NflEvidenceFold pick={pick} withStats label="All the numbers behind it" className={ev.rowMore} />
+        <InjuryNote row sport="nfl" away={m.awayTeam} home={m.homeTeam} surface="nfl_every_game" />
       </div>
 
       <div className={h.evSlip}><SlipButton pick={pick} sport="nfl" surface="nfl_every_game" lean={!recommended} /></div>
