@@ -100,12 +100,12 @@ export function page(a, fieldKind, body) {
 
 const signed = (u) => `${u > 0 ? '+' : ''}${u.toFixed(1)}`;
 
-function gameRow(r, i, logos, compact) {
+function gameRow(r, i, logos, compact, dimMisses = true) {
   const h = compact ? 108 : 118;
   const right = r.market === 'total'
     ? `<span class="num" style="font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a99ae;text-align:right;line-height:1.25">Total<br><b class="m" style="font-size:30px;letter-spacing:-.01em;color:#0b1b33">${r.total ?? ''}</b></span>`
     : `<span class="num" style="font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a99ae;text-align:right;line-height:1.25">Final<br><b class="m" style="font-size:28px;letter-spacing:-.01em;color:#0b1b33">${r.awayScore ?? ''}-${r.homeScore ?? ''}</b></span>`;
-  return `<div class="row" style="gap:12px;height:${h}px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}${r.won ? '' : 'opacity:.45'}">
+  return `<div class="row" style="gap:12px;height:${h}px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}${r.won || !dimMisses ? '' : 'opacity:.45'}">
   ${badge(r.away, 50, logos)}<span style="font-size:16px;color:#a3b0c2;font-weight:800">@</span>${badge(r.home, 50, logos)}
   <div style="flex:1;margin-left:10px;min-width:0"><div class="m" style="font-size:29px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pick)}</div>
     <div style="font-size:18px;color:#7a8aa1;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.away.name)} ${r.awayScore ?? ''}, ${esc(r.home.name)} ${r.homeScore ?? ''}</div></div>
@@ -233,6 +233,30 @@ function listSlide(deck, a, cfg, rows, idx, pages, extra) {
   ${foot(a, extra || `${signed(deck.totalUnits)} units · one unit per pick`)}`);
 }
 
+/**
+ * Slide 2, always (content plan, Dec 14 2026): the misses, before any
+ * highlight. Shown at full strength, not dimmed. A clean sweep says so.
+ */
+function missesSlide(deck, a, cfg) {
+  const missed = deck.rows.filter((r) => !r.won);
+  const losses = missed.filter((r) => !r.push).length;
+  const pushes = missed.length - losses;
+  // Seven rows at most: the title and the note above take the room of the eighth.
+  const shown = missed.slice(0, ROWS - 1);
+  const more = missed.length - shown.length;
+  const title = losses ? `${losses} miss${losses > 1 ? 'es' : ''}${pushes ? `, ${pushes} push${pushes > 1 ? 'es' : ''}` : ''}.` : pushes ? `No misses. ${pushes} push${pushes > 1 ? 'es' : ''}.` : 'No misses.';
+  return page(a, cfg.field, `${header('The misses')}
+  <div class="m" style="font-size:84px;line-height:1;letter-spacing:-.035em;margin-top:44px">${esc(title)}</div>
+  <div style="font-size:30px;line-height:1.4;color:var(--muted);margin-top:22px;max-width:900px">${missed.length
+    ? 'Before the highlights, the ones that did not cash. They count in every record we post, at one unit a pick.'
+    : 'Every pick in these markets cashed. The full record, every market and every miss, is on the site.'}</div>
+  ${shown.length ? `<div class="card" style="margin-top:36px;padding:6px 28px">${shown.map((r, i) => gameRow(r, i, a.logos, shown.length > 5, false)).join('')}</div>` : `
+  <div class="card row" style="margin-top:44px;padding:40px 44px;gap:30px">${check(84)}
+    <div><div class="m num" style="font-size:72px;line-height:1;letter-spacing:-.03em">${esc(deck.hero.record)}</div>
+    <div class="lab" style="margin-top:10px">${esc(deck.hero.label)}</div></div></div>`}
+  ${foot(a, more > 0 ? `+${more} more on the record page` : 'Swipe for every result', more <= 0)}`);
+}
+
 function spotlightSlide(deck, a, cfg, r) {
   const num = (v) => (Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : String(Math.abs(v)));
   const line = (r.pick.match(/[+-]?\d+(\.\d+)?$|PK$/) || [''])[0];
@@ -312,7 +336,7 @@ export function slidesFor(deck, rawAssets, cfg) {
   const pal = palette(style.theme, style.ink);
   // A pale theme takes the navy wordmark; "none" drops the mascot from the cover and the last slide.
   const assets = { ...rawAssets, palette: pal, logo: pal.light && rawAssets.logoNavy ? rawAssets.logoNavy : rawAssets.logo, mascot: style.mascot === 'none' ? null : rawAssets.mascot, flat: style.mascot === '2d' };
-  const out = [{ name: 'cover', html: coverSlide(deck, assets, cfg) }];
+  const out = [{ name: 'cover', html: coverSlide(deck, assets, cfg) }, { name: 'misses', html: missesSlide(deck, assets, cfg) }];
   const pages = Math.min(deck.variant === 'night' ? 1 : 2, Math.ceil(deck.rows.length / ROWS));
   for (let i = 0; i < pages; i++) {
     const rows = deck.rows.slice(i * ROWS, (i + 1) * ROWS);

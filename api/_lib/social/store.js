@@ -16,12 +16,13 @@ import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
-import { AUTO_SPANS, AUTO_WINDOW, FORMATS, ROTATE, nextGround, normalizeDays, palette, proofFile, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
+import { AUTO_SPANS, AUTO_WINDOW, FORMATS, normalizeWeekdays, ROTATE, nextGround, normalizeDays, palette, proofFile, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
 import { slidesFor } from './formatSlides.js';
 import { CALL_TIERS, buildTeaseCaption, buildTeaseDeck, buildTeaseXText, chooseTease, gradeSlate, loadTonight, slateCouldBeFinal, teaseProof } from './formats.js';
-import { EXPLAINERS, buildExplainerCaption, buildExplainerDeck, buildExplainerThread, nextExplainer } from './explainers.js';
+import { EXPLAINERS, buildExplainerCaption, buildExplainerDeck, buildExplainerThread, explainerKey, nextExplainer } from './explainers.js';
 import { loadBrandAssets, loadLogos, renderHtmlSlides } from './htmlRenderer.js';
+import { buildBeatCloseCaption, buildBeatCloseDeck, buildBeatCloseXText, loadClosePicks } from './beatClose.js';
 
 export const BUCKET = 'social-assets';
 export const SECTION = 'called-it';
@@ -36,9 +37,10 @@ export class SocialError extends Error {
 // ── Settings ───────────────────────────────────────────────────────────────
 
 const DEFAULT_DAILY = {
-  nba: { enabled: false, hour: 10, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d' },
-  ncaam: { enabled: false, hour: 11, minute: 30, days: 'auto', theme: 'rotate', mascot: '3d' },
-  nfl: { enabled: false, hour: 9, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d' },
+  // weekdays: null = every day; [1, 4] = Mondays and Thursdays (see CADENCES).
+  nba: { enabled: false, hour: 10, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
+  ncaam: { enabled: false, hour: 11, minute: 30, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
+  nfl: { enabled: false, hour: 9, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
 };
 
 /**
@@ -50,11 +52,13 @@ const DEFAULT_FORMATS = {
   tease: { nba: { enabled: false, hour: 14, minute: 0 }, ncaam: { enabled: false, hour: 14, minute: 30 }, nfl: { enabled: false, hour: 9, minute: 30 } },
   night: { nba: { enabled: false }, ncaam: { enabled: false }, nfl: { enabled: false } },
   explainer: { enabled: false, weekday: 3, hour: 11, minute: 0 },
+  // Beat the Close: weekly, the 7 slates ending the day before.
+  beat_close: { enabled: false, weekday: 2, hour: 10, minute: 0 },
 };
 
 function mergeFormats(saved) {
   const perSport = (kind) => Object.fromEntries(Object.entries(DEFAULT_FORMATS[kind]).map(([k, d]) => [k, { ...d, ...(saved?.[kind]?.[k] ?? {}) }]));
-  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) } };
+  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) }, beat_close: { ...DEFAULT_FORMATS.beat_close, ...(saved?.beat_close ?? {}) } };
 }
 
 export async function readSettings(db) {
@@ -109,6 +113,7 @@ export async function saveSettings(db, input) {
       ink: look.ink,
       hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : daily[k].hour,
       minute: Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : daily[k].minute,
+      weekdays: normalizeWeekdays('weekdays' in v ? v.weekdays : daily[k].weekdays),
     };
   }
   const patch = { daily, updated_at: new Date().toISOString() };
@@ -125,10 +130,11 @@ export async function saveSettings(db, input) {
       const n = input.formats.night?.[k];
       if (n) f.night[k] = { enabled: Boolean(n.enabled) };
     }
-    const e = input.formats.explainer;
-    if (e) {
+    for (const key of ['explainer', 'beat_close']) {
+      const e = input.formats[key];
+      if (!e) continue;
       const weekday = Number(e.weekday);
-      f.explainer = { ...f.explainer, enabled: Boolean(e.enabled), weekday: Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 ? weekday : f.explainer.weekday, ...clock(e, f.explainer) };
+      f[key] = { ...f[key], enabled: Boolean(e.enabled), weekday: Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 ? weekday : f[key].weekday, ...clock(e, f[key]) };
     }
     patch.formats = f;
   }
@@ -355,11 +361,11 @@ const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('
 async function drawSlides(db, deck, fetcher) {
   const cfg = SPORTS[deck.sport];
   const style = normalizeStyle(deck.style);
-  const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.variant === 'night' ? 'night' : 'called-it';
+  const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.kind === 'beat_close' ? 'beat-close' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
-    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' ? null : cfg.leagueLogo ?? null, proofFiles(deck, palette(style.theme, style.ink).light)),
-    loadLogos([...(deck.rows ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
+    loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' || deck.kind === 'beat_close' ? null : cfg.leagueLogo ?? null, proofFiles(deck, palette(style.theme, style.ink).light)),
+    loadLogos([...[...(deck.rows ?? []), ...(deck.best ?? []), ...(deck.short ?? [])].flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.spotlights ?? []).flatMap((r) => [r.away?.logo, r.home?.logo]), ...(deck.teamSheet ?? []).map((t) => t.logo), deck.away?.logo, deck.home?.logo], fetcher),
   ]);
   const rendered = await renderHtmlSlides(slidesFor(deck, { ...assets, logos }, cfg));
   const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
@@ -653,12 +659,13 @@ export async function rebuildPost(db, id, opts = {}) {
   if (post.kind === 'tease') return createTeasePost(db, common);
   if (post.kind === 'night') return createNightPost(db, { ...common, force: true });
   if (post.kind === 'explainer') return createExplainerPost(db, { ...common, topic: post.deck?.topic });
+  if (post.kind === 'beat_close') return createBeatClosePost(db, common);
   return createCalledItPost(db, { ...common, days: opts.days ?? post.deck?.days ?? 1 });
 }
 
 // ── The other formats ──────────────────────────────────────────────────────
 
-const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer' };
+const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer', beat_close: 'Beat the Close' };
 
 /** Checks the text, draws the slides and stores one post of any format. */
 async function storePost(db, { kind, sport, slateDate, title, deck, caption, xText, origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log }) {
@@ -752,6 +759,7 @@ export async function createNightPost(db, { sport, slateDate, style = null, send
 
 /** One explainer: an Instagram carousel and an X thread on how the picks work. */
 export async function createExplainerPost(db, { topic, slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  topic = explainerKey(topic);
   if (!EXPLAINERS[topic]) throw new SocialError('bad_topic', 'Pick a topic.');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(slateDate)) ? slateDate : now.toISOString().slice(0, 10);
   const deck = buildExplainerDeck({ topic, slateDate: date, style: await gridLook(db, style, 'nba', date, FORMATS.explainer.shift, scheduledFor ?? now), now });
@@ -761,5 +769,38 @@ export async function createExplainerPost(db, { topic, slateDate, style = null, 
 /** The topic for the next automatic explainer: the one after the latest made. */
 export async function upcomingExplainer(db) {
   const { data } = await db.from('social_posts').select('deck').eq('kind', 'explainer').order('created_at', { ascending: false }).limit(1);
-  return nextExplainer(data?.[0]?.deck?.topic ?? null);
+  return nextExplainer(explainerKey(data?.[0]?.deck?.topic ?? null));
+}
+
+/**
+ * Beat the Close (weekly): recommended spreads and totals over the 7 slates
+ * ending on slateDate, locked line vs closing line, across every sport.
+ * Returns { post } or { skip } when the week does not clear the bar.
+ */
+export async function createBeatClosePost(db, { slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
+  const title = `${FOLDER.beat_close} · ${slateDate}`;
+  const picks = await loadClosePicks(db, slateDate);
+  // Grade the bar first without team names, so a skipped week makes no outside calls.
+  const first = buildBeatCloseDeck({ slateDate, picks, now });
+  if (first.skip) {
+    log('beat_close_skip', { slateDate, reason: first.skip, picks: picks.length });
+    if (origin === 'daily') {
+      await db.from('social_posts').insert([{
+        platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: 'cron_daily',
+        kind: 'beat_close', sport: null, slate_date: slateDate, origin: 'daily', lifecycle_status: 'skipped',
+        error_message: first.skip === 'did_not_beat_close' ? 'More recommended picks closed on a worse number than a better one this week, so there is no post.' : 'Too few recommended spreads and totals had a closing line this week, so there is no post.',
+      }]);
+    }
+    return { skip: first.skip };
+  }
+  // Team names and logos only for the picks the slides show.
+  const shown = [...first.best, ...first.short];
+  const teamsBySport = {};
+  await Promise.all([...new Set(shown.map((r) => r.sport))].map(async (sp) => {
+    teamsBySport[sp] = await loadTeams(sp, picks.filter((p) => p.sport === sp && shown.some((r) => r.id === p.id)).map((p) => p.game_id), fetcher);
+  }));
+  const look = await gridLook(db, style, first.sport, slateDate, FORMATS.beat_close.shift, scheduledFor ?? now);
+  const deck = buildBeatCloseDeck({ slateDate, picks, teamsBySport, style: look, now });
+  return storePost(db, { kind: 'beat_close', sport: null, slateDate, title, deck, caption: buildBeatCloseCaption(deck), xText: buildBeatCloseXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }

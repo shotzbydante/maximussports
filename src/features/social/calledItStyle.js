@@ -68,6 +68,36 @@ export const WINDOW_DAYS = [1, 3, 7];
 export const AUTO_WINDOW = 'auto';
 export const AUTO_SPANS = [1, 2, 3];
 
+/**
+ * How often a sport's recap goes to the feed (content plan, Dec 14 2026):
+ * receipts are proof, not reach, so the default is twice a week, and the
+ * window stretches back to the previous posting day. null = every day.
+ */
+export const CADENCES = {
+  daily: { label: 'Every day', weekdays: null },
+  mon_thu: { label: 'Mon + Thu', weekdays: [1, 4] },
+  weekly: { label: 'Mondays', weekdays: [1] },
+};
+export const CADENCE_KEYS = Object.keys(CADENCES);
+/** A saved weekday list, cleaned: null (every day) or 1 to 6 distinct days, Sunday 0. */
+export function normalizeWeekdays(w) {
+  if (!Array.isArray(w)) return null;
+  const days = [...new Set(w.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  return days.length && days.length < 7 ? days : null;
+}
+export const cadenceOf = (weekdays) => CADENCE_KEYS.find((k) => JSON.stringify(CADENCES[k].weekdays) === JSON.stringify(normalizeWeekdays(weekdays))) ?? 'custom';
+/**
+ * Slates a recap posted on `weekday` covers: back to the previous posting
+ * day (Mon after Thu = 4, Thu after Mon = 3, weekly = 7). Every day = 1. Pure.
+ */
+export function cadenceSpan(weekdays, weekday) {
+  const days = normalizeWeekdays(weekdays);
+  if (!days) return 1;
+  const before = days.filter((d) => d < weekday);
+  const prev = before.length ? before[before.length - 1] : days[days.length - 1] - 7;
+  return Math.min(7, Math.max(1, weekday - prev));
+}
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export const isTheme = (v) => typeof v === 'string' && (THEME_KEYS.includes(v) || HEX.test(v));
@@ -104,7 +134,7 @@ export function normalizeStyle(s = {}) {
   };
 }
 
-export const normalizeDays = (d) => ([1, 2, 3, 7].includes(Number(d)) ? Number(d) : 1);
+export const normalizeDays = (d) => (Number.isInteger(Number(d)) && Number(d) >= 1 && Number(d) <= 7 ? Number(d) : 1);
 /** A daily setting's window: 'auto' or a fixed span. */
 export const normalizeWindow = (d) => (d === AUTO_WINDOW ? AUTO_WINDOW : normalizeDays(d));
 
@@ -299,13 +329,14 @@ export const FORMATS = {
   tease: { label: 'Tonight\'s top play', shift: 1 },
   night: { label: 'Final tonight', shift: 3 },
   explainer: { label: 'Explainers', shift: 2 },
+  beat_close: { label: 'Beat the Close', shift: 1 },
 };
 export const FORMAT_KEYS = Object.keys(FORMATS);
 export const formatOf = (kind) => (FORMATS[kind] ? kind : 'called_it');
 
 /** The (up to four) slides X carries, by name: the cover first, then the ones that prove the most. */
 export function pickXSlides(names) {
-  const wanted = ['cover', 'calls', 'why', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'p1', 'p2', 'p3', 'cta'];
+  const wanted = ['cover', 'misses', 'beat', 'short', 'calls', 'why', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'p1', 'p2', 'p3', 'cta'];
   return wanted.filter((n) => names.includes(n)).slice(0, 4);
 }
 

@@ -94,7 +94,11 @@ describe('text', () => {
 
   it('writes a caption with the responsible line and no hype', () => {
     const c = buildCaption(deck);
-    expect(c).toMatch(/CALLED IT/);
+    // Content plan (Dec 14 2026): the record is the first line, the misses are named, five tags at most, one question.
+    expect(c.split('\n')[0]).toMatch(/^\S+ \d+-\d+ on (recommended NBA|NBA)/);
+    expect(c).toMatch(/slide 2/);
+    expect(c.trim().split('\n').at(-1).split(' ').filter((t) => t.startsWith('#')).length).toBeLessThanOrEqual(5);
+    expect((c.match(/\? 👇/g) || []).length).toBe(1);
     expect(c).toMatch(/21\+/);
     expect(c).toMatch(/Grizzlies at Trail Blazers, Under 224: final 102-88/);
     expect(c.length).toBeLessThan(2200);
@@ -114,10 +118,11 @@ describe('text', () => {
     const slides = slidesFor(deck, a, SPORTS.nba);
     const names = slides.map((s) => s.name);
     expect(names[0]).toBe('cover');
+    expect(names[1]).toBe('misses');
     expect(names).toContain('list1');
     expect(names).toContain('spotlight1');
     expect(names.at(-1)).toBe('cta');
-    expect(pickXSlides(names)).toEqual(['cover', 'list1', 'spotlight1', 'spotlight2'].filter((x) => names.includes(x)).slice(0, 4));
+    expect(pickXSlides(names)).toEqual(['cover', 'misses', 'list1', 'spotlight1', 'spotlight2'].filter((x) => names.includes(x)).slice(0, 4));
     expect(slides.every((s) => !/<script/i.test(s.html))).toBe(true);
   });
 
@@ -137,7 +142,7 @@ describe('7-day recaps and looks', () => {
     expect(deck.days).toBe(7);
     expect(deck.day).toBe('Dec 2–8');
     expect(deck.fromDate).toBe('2026-12-02');
-    expect(buildCaption(deck)).toMatch(/A week of NBA receipts, Dec 2–8/);
+    expect(buildCaption(deck).split('\n')[0]).toMatch(/NBA .*Dec 2–8\.$/);
     const xt = buildXText(deck);
     expect(xt).toMatch(/last 7 days/);
     expect(xt).toMatch(/called_it_nba_20261208_7d/);

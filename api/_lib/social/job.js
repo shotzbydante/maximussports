@@ -9,9 +9,10 @@
  * It only sends what is already "scheduled". Turning a sport on, or scheduling
  * a draft, is the owner's own action in the dashboard.
  */
+import { AUTO_WINDOW, cadenceSpan, normalizeWeekdays } from '../../../src/features/social/calledItStyle.js';
 import { SPORT_KEYS } from './calledIt.js';
 import { localDate, todayAt, zonedParts } from './clock.js';
-import { createCalledItPost, createExplainerPost, createNightPost, createTeasePost, keepXAlive, readSettings, sendClaimedPost, upcomingExplainer } from './store.js';
+import { createBeatClosePost, createCalledItPost, createExplainerPost, createNightPost, createTeasePost, keepXAlive, readSettings, sendClaimedPost, upcomingExplainer } from './store.js';
 
 /** A scheduled post this late is not sent: yesterday's missed post must not surprise anyone today. */
 export const MAX_LATE_MS = 6 * 3_600_000;
@@ -30,12 +31,21 @@ export function lineupNeeds({ now, settings, made }) {
   const prepAt = todayAt(now, PREP_HOUR, 0, tz);
   if (now < prepAt) return [];
   const slate = localDate(now, tz, -1);
-  return SPORT_KEYS.filter((sport) => !made.has(`${sport}|${slate}`)).map((sport) => {
+  const weekday = new Date(`${localDate(now, tz, 0)}T12:00:00Z`).getUTCDay();
+  // A sport on a twice-weekly (or weekly) cadence has no recap at all on its off days.
+  const onToday = (sport) => {
+    const w = normalizeWeekdays(settings.daily?.[sport]?.weekdays);
+    return !w || w.includes(weekday);
+  };
+  return SPORT_KEYS.filter((sport) => onToday(sport) && !made.has(`${sport}|${slate}`)).map((sport) => {
     const d = settings.daily?.[sport] ?? {};
     const slot = todayAt(now, d.hour ?? 10, d.minute ?? 0, tz);
     // Turned on, but the slot is close or gone: make a draft instead of a surprise late post.
     const schedule = Boolean(d.enabled) && slot.getTime() - now.getTime() > 5 * 60_000;
-    return { sport, slateDate: slate, schedule, slot };
+    // 'auto' on a cadence covers every slate since the previous posting day (Mon: Thu-Sun, Thu: Mon-Wed).
+    const w = normalizeWeekdays(d.weekdays);
+    const days = w && (d.days ?? AUTO_WINDOW) === AUTO_WINDOW ? cadenceSpan(w, weekday) : d.days ?? 1;
+    return { sport, slateDate: slate, schedule, slot, days };
   });
 }
 
@@ -81,6 +91,14 @@ export function formatNeeds({ now, settings, made }) {
     const slot = todayAt(now, e.hour ?? 11, e.minute ?? 0, tz);
     if (weekday === (e.weekday ?? 3) && inSlot(slot)) out.push({ kind: 'explainer', sport: null, slateDate: today, at: later(slot) });
   }
+  // Beat the Close: once a week, the 7 slates ending yesterday.
+  const b = f.beat_close;
+  const yesterday = localDate(now, tz, -1);
+  if (b?.enabled && !made.has(`beat_close||${yesterday}`)) {
+    const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+    const slot = todayAt(now, b.hour ?? 10, b.minute ?? 0, tz);
+    if (weekday === (b.weekday ?? 2) && inSlot(slot)) out.push({ kind: 'beat_close', sport: null, slateDate: yesterday, at: later(slot) });
+  }
   return out;
 }
 
@@ -120,7 +138,7 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
     try {
       const r = await createCalledItPost(db, {
         sport: need.sport, slateDate: need.slateDate, origin: 'daily',
-        days: settings.daily?.[need.sport]?.days ?? 1,
+        days: need.days,
         style: { theme: settings.daily?.[need.sport]?.theme, mascot: settings.daily?.[need.sport]?.mascot, ink: settings.daily?.[need.sport]?.ink },
         status: need.schedule ? 'scheduled' : 'draft', scheduledFor: need.schedule ? need.slot : null,
         xEnabled: Boolean(settings.x_daily_enabled && settings.x_refresh_sealed), log,
@@ -140,10 +158,10 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
     }
   }
   // 3. The other formats, only for automations the owner has turned on.
-  const anyOn = SPORT_KEYS.some((k) => settings.formats?.tease?.[k]?.enabled || settings.formats?.night?.[k]?.enabled) || settings.formats?.explainer?.enabled;
+  const anyOn = SPORT_KEYS.some((k) => settings.formats?.tease?.[k]?.enabled || settings.formats?.night?.[k]?.enabled) || settings.formats?.explainer?.enabled || settings.formats?.beat_close?.enabled;
   if (anyOn) {
     const today = localDate(now, tz, 0);
-    const { data: frows } = await db.from('social_posts').select('kind, sport, slate_date').in('kind', ['tease', 'night', 'explainer']).eq('origin', 'daily').in('slate_date', [...new Set([today, nightSlate(now, tz)])]);
+    const { data: frows } = await db.from('social_posts').select('kind, sport, slate_date').in('kind', ['tease', 'night', 'explainer', 'beat_close']).eq('origin', 'daily').in('slate_date', [...new Set([today, nightSlate(now, tz), localDate(now, tz, -1)])]);
     const fmade = new Set((frows ?? []).map((r) => `${r.kind}|${r.sport ?? ''}|${r.slate_date}`));
     const xEnabled = Boolean(settings.x_daily_enabled && settings.x_refresh_sealed);
     for (const need of formatNeeds({ now, settings, made: fmade })) {
@@ -152,7 +170,8 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
       try {
         const r = need.kind === 'tease' ? await createTeasePost(db, common)
           : need.kind === 'night' ? await createNightPost(db, common)
-            : await createExplainerPost(db, { ...common, topic: await upcomingExplainer(db) });
+            : need.kind === 'beat_close' ? await createBeatClosePost(db, common)
+              : await createExplainerPost(db, { ...common, topic: await upcomingExplainer(db) });
         if (r.post) report.lined.push(`${need.kind}:${need.sport ?? 'all'}:${r.post.lifecycle_status}`);
         // "games_not_final" is the normal answer all evening; it is not worth a line every 10 minutes.
         else if (r.skip !== 'games_not_final') report.skipped.push(`${need.kind}:${need.sport ?? 'all'}:${r.skip}`);

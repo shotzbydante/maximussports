@@ -4,7 +4,10 @@
  *   tease      "Tonight's top play is locked": the highest-rated recommended
  *              pick, spelled out (side, number, conviction), with our call on
  *              the game's other market beside it (a lean is labelled a lean),
- *              the win chance behind it, and where to find the best price.
+ *              our win chance beside what the price implies, and the time and
+ *              price it locked at. Since Dec 2026 the engines pick the most
+ *              likely outcome, not a price gap between books, so the tease
+ *              never says the price "beats fair value".
  *   night      the same-night result. Picks are graded here from ESPN's final
  *              scores (the settle cron runs hours later), then go through the
  *              same bar as the morning recap: only winning markets are shown.
@@ -56,7 +59,7 @@ export function gameCall(market, picks, away, home, teasedId) {
   return {
     market, marketName, call: callLabel(p, away, home), tier: p.tier, ...CONVICTION[p.tier],
     winChance: win > 0 ? win : null,
-    edgePts: win > 0 && need > 0 ? Math.round((win - need) * 1000) / 10 : null,
+    implied: need > 0 ? need : null,
     teased: p.id === teasedId,
   };
 }
@@ -108,6 +111,14 @@ export function teaseProof(weekPicks, market, cfg) {
 }
 
 const clockIn = (iso, timeZone, zone) => `${new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(iso))} ${zone}`;
+
+/** "4:31 PM PT", with the weekday when it locked on an earlier day than the game ("Sat 4:31 PM PT"). */
+function lockedClock(lockedIso, tipIso) {
+  const day = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const t = clockIn(lockedIso, 'America/Los_Angeles', 'PT');
+  if (!tipIso || day(lockedIso) === day(tipIso)) return t;
+  return `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(new Date(lockedIso))} ${t}`;
+}
 
 function booksIn(pick) {
   const m = /consensus of (\d+) books/i.exec([...(pick.top_signals ?? []), pick.rationale?.why ?? ''].join(' '));
@@ -167,7 +178,7 @@ export function buildTeaseDeck({ sport, slateDate, pick, gamePicks = null, teams
     tipAt: pick.start_time,
     tipEt: clockIn(pick.start_time, 'America/New_York', 'ET'),
     lockedAt: pick.locked_at ?? pick.created_at ?? now.toISOString(),
-    lockedPt: clockIn(pick.locked_at ?? pick.created_at ?? now.toISOString(), 'America/Los_Angeles', 'PT'),
+    lockedPt: lockedClock(pick.locked_at ?? pick.created_at ?? now.toISOString(), pick.start_time),
     winChance: win,
     breakEven: need,
     edgePts: Math.round((win - need) * 1000) / 10,
@@ -182,53 +193,58 @@ export function buildTeaseDeck({ sport, slateDate, pick, gamePicks = null, teams
 
 const proofLine = (p) => `${p.record} on ${p.label}, ${p.span} (${unitsText(p.units)})`;
 
-/** Instagram caption: the hook in the first line, short paragraphs, tags last. */
+const MAX_TAGS = 5;
+
+/**
+ * Instagram caption (content plan, Dec 14 2026): the call is the first line,
+ * then our win chance beside what the price implies, then the time and price
+ * it locked at. One CTA (follow: a preview is a growth post), one question,
+ * five tags at most.
+ */
 export function buildTeaseCaption(deck) {
   const cfg = SPORTS[deck.sport];
   const lines = [];
-  lines.push(`🔒 LOCKED IN. ${cfg.emoji} ${deck.when}'s ${deck.topPlay ? 'Top Play' : 'top recommended play'} in ${inline(cfg)}.`);
-  lines.push(`${deck.away.name} at ${deck.home.name}, ${deck.tipEt}.\n🎯 Our call: ${deck.call} · ${deck.conviction.label} (${deck.conviction.word.toLowerCase()})`);
+  lines.push(`🎯 ${deck.call}: ${deck.when.toLowerCase()}'s ${deck.topPlay ? 'Top Play' : 'top recommended play'} in ${inline(cfg)}.`);
+  lines.push(`${cfg.emoji} ${deck.away.name} at ${deck.home.name}, ${deck.tipEt}. ${deck.conviction.label}: ${deck.conviction.word.toLowerCase()}.`);
   const reads = deck.calls.map((c) => c.call
     ? `${c.teased ? '🎯' : '📐'} ${c.marketName}: ${c.call} · ${c.label}${c.winChance ? `, ${pct(c.winChance)} win chance` : ''}`
-    : `➖ ${c.marketName}: no call, the price does not clear our bar`);
-  lines.push(['Our read on the game:', ...reads].join('\n'));
-  const why = [`📈 Win chance ${pct(deck.winChance)} at our number`, `⚖️ The price needs ${pct(deck.breakEven)} to break even`];
-  if (deck.fairPrice != null && deck.price != null) why.push(`💵 Fair price ${american(deck.fairPrice)}. We got ${american(deck.price)}`);
-  if (deck.books) why.push(`📚 Measured against ${deck.books} books with the vig removed`);
-  lines.push([`Why the ${deck.call} made the cut:`, ...why].join('\n'));
+    : `➖ ${c.marketName}: no call today`);
+  lines.push(['Our read on both markets:', ...reads].join('\n'));
+  lines.push([`📈 Our win chance: ${pct(deck.winChance)}`, `⚖️ What ${deck.price != null ? american(deck.price) : 'the price'} implies: ${pct(deck.breakEven)}`].join('\n'));
+  lines.push(`🔒 Locked at ${deck.lockedPt}${deck.price != null ? ` at ${american(deck.price)}` : ''}. Graded in public after the ${cfg.end}, win or lose.`);
   if (deck.proof) lines.push(`🧾 ${proofLine(deck.proof)}.`);
-  lines.push(`🔢 Conviction: Top Play is our highest, then Recommended, then Lean. A lean is a small edge, not a strong call.`);
-  lines.push(`✅ Locked at ${deck.lockedPt}, graded in public after the ${cfg.end}, win or lose.\n👉 The best price and the book are on the board. Link in bio 🔗`);
+  lines.push('➕ Follow for the next call. Lean, recommended or Top Play, every one is labelled and graded.');
+  lines.push('Who you got? 👇');
   const body = ensureResponsibleLine(lines.join('\n\n'));
   const teamTags = [deck.away.name, deck.home.name].filter(Boolean).map(tagOf);
-  return `${body}\n\n${[...cfg.tags, ...teamTags, '#MaximusSports'].join(' ')}`;
+  return `${body}\n\n${[...cfg.tags.slice(0, 2), ...teamTags, '#MaximusSports'].slice(0, MAX_TAGS).join(' ')}`;
 }
 
-/** The X post: under 250 characters as X counts them, with a tagged link to the board. */
+/** The X post: the call first, under 250 characters as X counts them, with a tagged link to the board. */
 export function buildTeaseXText(deck) {
   const cfg = SPORTS[deck.sport];
   const link = `${deck.link}?utm_source=x&utm_medium=social&utm_campaign=tease_${deck.sport}_${deck.slateDate.replace(/-/g, '')}`;
-  const head = `🔒 ${deck.when}'s ${deck.topPlay ? `${inline(cfg)} Top Play` : `top ${inline(cfg)} play`} is locked.`;
-  const game = `${cfg.emoji} ${deck.away.name} at ${deck.home.name}`;
-  const main = `🎯 ${deck.call} · ${deck.conviction.label} · ${pct(deck.winChance)} win chance`;
+  const main = `🎯 ${deck.call} · ${deck.when}'s ${deck.topPlay ? `${inline(cfg)} Top Play` : `top ${inline(cfg)} play`}`;
+  const game = `${cfg.emoji} ${deck.away.name} at ${deck.home.name}, ${deck.tipEt}`;
+  const odds = `📈 ${pct(deck.winChance)} win chance · the price implies ${pct(deck.breakEven)}`;
   const other = deck.calls.find((c) => !c.teased);
-  const second = other?.call ? `📐 ${other.marketName}: ${other.call} · ${other.label}${other.winChance ? ` · ${pct(other.winChance)}` : ''}` : null;
-  const edge = `⚖️ The price needs ${pct(deck.breakEven)}.`;
-  const cta = `Best price and book on the board 👇\n${link}`;
+  const second = other?.call ? `📐 ${other.marketName}: ${other.call} · ${other.label}` : null;
+  const locked = `🔒 Locked ${deck.lockedPt}${deck.price != null ? ` at ${american(deck.price)}` : ''}`;
+  const cta = `The board 👇\n${link}`;
   const tags = cfg.tags.slice(0, 2).join(' ');
   const options = [
-    [head, game, main, second, edge, cta, X_RESPONSIBLE, tags],
-    [head, game, main, second, edge, cta, X_RESPONSIBLE],
-    [head, game, main, second, cta, X_RESPONSIBLE],
-    [head, game, main, cta, X_RESPONSIBLE],
-    [head, game, main, cta],
-    [head, main, link],
+    [main, game, odds, second, locked, cta, X_RESPONSIBLE, tags],
+    [main, game, odds, second, locked, cta, X_RESPONSIBLE],
+    [main, game, odds, locked, cta, X_RESPONSIBLE],
+    [main, game, odds, cta, X_RESPONSIBLE],
+    [main, game, cta, X_RESPONSIBLE],
+    [main, link],
   ];
   for (const o of options) {
     const text = o.filter(Boolean).join('\n');
     if (xLength(text) <= X_TEXT_TARGET) return text;
   }
-  return `${head} ${deck.call} ${link}`;
+  return `${main} ${link}`;
 }
 
 // ── Same-night grading ─────────────────────────────────────────────────────

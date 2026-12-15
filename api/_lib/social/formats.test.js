@@ -73,6 +73,19 @@ describe('tease deck and texts', () => {
   it('has the help line in the Instagram caption', () => {
     expect(buildTeaseCaption(deck)).toMatch(/1-800-GAMBLER/);
   });
+  it('follows the content plan: call first, win chance vs the price, locked time and price, no "fair value"', () => {
+    const c = buildTeaseCaption(deck);
+    expect(c.split('\n')[0]).toMatch(/^🎯 Over 218\.5: /);
+    expect(c).toMatch(/Our win chance: \d+\.\d%/);
+    expect(c).toMatch(/implies: \d+\.\d%/);
+    expect(c).toMatch(/Locked at .* PT at -108/);
+    expect(c).not.toMatch(/fair (value|price)|edge|We got/i);
+    expect((c.match(/\? 👇/g) || []).length).toBe(1);
+    expect(c.trim().split('\n').at(-1).split(' ').filter((t) => t.startsWith('#')).length).toBeLessThanOrEqual(5);
+    const x = buildTeaseXText(deck);
+    expect(x.split('\n')[0]).toMatch(/^🎯 Over 218\.5/);
+    expect(x).not.toMatch(/fair (value|price)/i);
+  });
 });
 
 describe('same-night grading', () => {
@@ -121,6 +134,11 @@ describe('explainers', () => {
     expect(findVoiceIssues(caption)).toEqual([]);
     expect(caption).toMatch(/1-800-GAMBLER/);
     expect(caption).not.toMatch(/AI picks/i);
+    // The engines pick the most likely outcome since Dec 2026: no explainer may say a pick needs to beat fair value.
+    expect(`${caption}\n${parts.join('\n')}`).not.toMatch(/beats? (the )?fair (value|price)/i);
+  });
+  it('maps the retired fair-price topic to how we pick', () => {
+    expect(buildExplainerDeck({ topic: 'fair_price', slateDate: '2026-12-10', now: NOW }).topic).toBe('how_we_pick');
   });
   it('rotates through every topic', () => {
     const seen = new Set();
@@ -147,6 +165,13 @@ describe('formatNeeds', () => {
     const late = new Date('2026-12-11T09:00:00Z'); // 1 AM Pacific
     expect(nightSlate(late, 'America/Los_Angeles')).toBe('2026-12-10');
     expect(formatNeeds({ now: late, settings: on, made: new Set() })).toEqual([expect.objectContaining({ kind: 'night', sport: 'nba', slateDate: '2026-12-10' })]);
+  });
+  it('makes Beat the Close once a week, for the 7 slates ending yesterday', () => {
+    const tue10 = new Date('2026-12-15T18:05:00Z'); // Tue 10:05 AM PT
+    const b = { time_zone: 'America/Los_Angeles', formats: { beat_close: { enabled: true, weekday: 2, hour: 10, minute: 0 } } };
+    expect(formatNeeds({ now: tue10, settings: b, made: new Set() })).toEqual([expect.objectContaining({ kind: 'beat_close', slateDate: '2026-12-14' })]);
+    expect(formatNeeds({ now: tue10, settings: b, made: new Set(['beat_close||2026-12-14']) })).toEqual([]);
+    expect(formatNeeds({ now: new Date('2026-12-16T18:05:00Z'), settings: b, made: new Set() })).toEqual([]);
   });
   it('makes the explainer on its weekday only', () => {
     const thu11 = new Date('2026-12-10T19:00:00Z');

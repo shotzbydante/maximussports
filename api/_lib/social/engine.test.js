@@ -24,6 +24,22 @@ describe('clock', () => {
   });
 });
 
+describe('lineupNeeds on a cadence', () => {
+  const twice = { time_zone: 'America/Los_Angeles', daily: { nba: { enabled: true, hour: 5, minute: 0, days: 'auto', weekdays: [1, 4] }, ncaam: { enabled: true, hour: 6, minute: 0, days: 'auto', weekdays: [1, 4] }, nfl: { enabled: false, hour: 9, minute: 0, days: 'auto' } } };
+  it('draws nothing for a twice-weekly sport on its off days', () => {
+    const tue = new Date('2026-12-15T11:00:00Z'); // Tue 3 AM PT
+    expect(lineupNeeds({ now: tue, settings: twice, made: new Set() }).map((n) => n.sport)).toEqual(['nfl']);
+  });
+  it('covers every slate since the previous posting day', () => {
+    const mon = new Date('2026-12-14T11:00:00Z'); // Mon 3 AM PT: Thu-Sun
+    const thu = new Date('2026-12-17T11:00:00Z'); // Thu 3 AM PT: Mon-Wed
+    expect(lineupNeeds({ now: mon, settings: twice, made: new Set() }).find((n) => n.sport === 'nba')).toMatchObject({ slateDate: '2026-12-13', days: 4 });
+    expect(lineupNeeds({ now: thu, settings: twice, made: new Set() }).find((n) => n.sport === 'ncaam')).toMatchObject({ slateDate: '2026-12-16', days: 3 });
+    // An every-day sport keeps its own window.
+    expect(lineupNeeds({ now: mon, settings: twice, made: new Set() }).find((n) => n.sport === 'nfl').days).toBe('auto');
+  });
+});
+
 describe('lineupNeeds', () => {
   const settings = { time_zone: 'America/Los_Angeles', daily: { nba: { enabled: true, hour: 10, minute: 0 }, ncaam: { enabled: false, hour: 11, minute: 30 }, nfl: { enabled: true, hour: 9, minute: 0 } } };
 

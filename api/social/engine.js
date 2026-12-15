@@ -30,7 +30,7 @@ import { requireAdminOrCron } from '../_lib/requireAuth.js';
 import { internalBaseUrl } from '../_lib/siteUrl.js';
 import { parseLocalDateTime } from '../_lib/social/clock.js';
 import {
-  SocialError, connectionReport, createCalledItPost, createExplainerPost, createNightPost, createTeasePost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
+  SocialError, connectionReport, createCalledItPost, createBeatClosePost, createExplainerPost, createNightPost, createTeasePost, deletePost, disconnectX, listPosts, publicSettings, publishNow, publishToX,
   readSettings, rebuildPost, restylePost, saveSettings, setPostDestinations, setPostStatus, setPostX, startXConnect, testX, updatePostText,
 } from '../_lib/social/store.js';
 import { SITE, SPORTS } from '../_lib/social/calledIt.js';
@@ -77,6 +77,7 @@ export default async function handler(req, res) {
         const r = b.kind === 'tease' ? await createTeasePost(db, common)
           : b.kind === 'night' ? await createNightPost(db, { ...common, force: true })
             : b.kind === 'explainer' ? await createExplainerPost(db, { ...common, topic: b.topic })
+              : b.kind === 'beat_close' ? await createBeatClosePost(db, common)
               : await createCalledItPost(db, { ...common, days: b.days });
         return res.status(200).json({ ok: true, ...r });
       }
