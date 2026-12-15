@@ -227,6 +227,7 @@ function pickFact(p) {
     day: tipDay(m.startTime),
     tipoff: kickoffET(m.startTime),
     status: hero ? 'recommended' : LEAN,
+    tier: hero ? ({ tier1: 'tier 1', tier2: 'tier 2', tier3: 'tier 3' }[p.tier] || null) : null,
     conviction: `${score(p)} of 100`,
     expected_value: hero && typeof p.ev === 'number' ? fmtPct(lock?.evAtLock ?? p.ev) : null,
     fair_price: hero && p.fair?.priceAmerican != null ? fmtOdds(p.fair.priceAmerican) : null,

@@ -23,6 +23,7 @@ import { nbaPickSummary, nbaLiveStatus } from '../../../src/features/nba/picks/p
 import { NBA_MODEL_VERSION } from '../../../src/features/nba/picks/v2/buildNbaPicksV2.js';
 import { NBA_TEAMS } from '../../../src/sports/nba/teams.js';
 import { getJson } from '../../_globalCache.js';
+import { tipDay } from './ncaam.js';
 import { yesterdayET, daysAgoFromYesterdayET } from '../dateWindows.js';
 import { fmtOdds, fmtLine, kickoffET, MARKET_LABEL } from './cards.js';
 
@@ -31,6 +32,9 @@ const BOARD_BUILD_WAIT_MS = 12_000;
 const SEASON_START = '2026-10-01';
 const QUOTE_RULE = 'Quote numbers exactly as written here. Do not calculate, round or estimate new ones.';
 const LEAN = 'lean (lower conviction; tracked and graded)';
+/** The engine's tier as the picks page names it; null for tracked rows. */
+export const TIER_NAME = Object.freeze({ tier1: 'tier 1 (Top Play)', tier2: 'tier 2 (Strong)', tier3: 'tier 3 (Watch)' });
+const tierOf = (p) => TIER_NAME[p?.tier] || null;
 const ms = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? t : null; };
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const stamp = (asOfMs) => (asOfMs ? `${new Date(asOfMs).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).replace(',', '')} ET` : null);
@@ -207,7 +211,9 @@ function pickFact(p) {
     price: fmtOdds(p.market?.priceAmerican) || null,
     price_from: p.priceSource || 'consensus of the books',
     game: matchup(m.awayTeam, m.homeTeam),
+    day: tipDay(m.startTime),
     tipoff: kickoffET(m.startTime),
+    tier: tierOf(p),
     status: hero ? 'recommended' : winner ? 'most likely winner (tracked, not a recommended bet)' : LEAN,
     win_chance: (hero || winner) ? pct(p.modelProb) : null,
     conviction: p.conviction?.score != null ? `${p.conviction.score} of 100` : null,
