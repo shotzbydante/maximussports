@@ -44,7 +44,7 @@ function Arrow() {
 
 /**
  * @param {object} props
- * @param {'nfl_insights'|'max_heat'|'ask'|'doomsday'} props.page  the page it sits on
+ * @param {'nfl_insights'|'max_heat'|'ask'|'doomsday'|'box_office'} props.page  the page it sits on
  * @param {string} props.next  where sign-up returns to
  */
 export default function PlatformTour({ page, next }) {

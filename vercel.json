@@ -112,6 +112,16 @@
       "permanent": false
     },
     {
+      "source": "/ig/lisharp",
+      "destination": "/boxofficespecial/li-sharp-al-gaib?utm_source=instagram&utm_medium=social&utm_campaign=lisharp_dec16&utm_content=carousel",
+      "permanent": false
+    },
+    {
+      "source": "/ig/boxoffice",
+      "destination": "/boxofficespecial?utm_source=instagram&utm_medium=social&utm_campaign=box_office&utm_content=bio",
+      "permanent": false
+    },
+    {
       "source": "/ig/doom",
       "destination": "/doom?utm_source=instagram&utm_medium=social&utm_campaign=doomsday_locks_dec15&utm_content=carousel",
       "permanent": false
