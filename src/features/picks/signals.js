@@ -29,8 +29,10 @@ export const SIGNALS = Object.freeze({
   // 30, not 50: tier 2 is the signal closest to the line, so it is watched on a shorter leash.
   nba_total_tier2: { sport: 'nba', label: 'NBA recommended totals', window: 30 },
   nba_rest_spot: { sport: 'nba', label: 'NBA rested road team', window: 50 },
-  ncaam_spread: { sport: 'ncaam', label: 'College spreads, 1.5+ points better than the market', window: 50 },
-  ncaam_total: { sport: 'ncaam', label: 'College totals, 1+ point better than the market', window: 50 },
+  // 100, not 50: college posts dozens of picks a night, so 50 is one slate and one cold night
+  // (Dec 15 2026 totals went 8-16) would sideline a signal that is winning over weeks.
+  ncaam_spread: { sport: 'ncaam', label: 'College spreads, 1.5+ points better than the market', window: 100 },
+  ncaam_total: { sport: 'ncaam', label: 'College totals, 1+ point better than the market', window: 100 },
   nfl_wind_under: { sport: 'nfl', label: 'NFL unders in 10+ mph wind', window: 50 },
   nfl_spread_gap: { sport: 'nfl', label: 'NFL spreads 5+ points off our projection', window: 50 },
   nfl_total_gap: { sport: 'nfl', label: 'NFL totals 4+ points off our projection', window: 50 },
