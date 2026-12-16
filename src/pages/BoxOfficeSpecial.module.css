@@ -1,5 +1,6 @@
-/* Doomsday page: the look of the "It's Doomsday for the sportsbooks"
-   carousel. An emerald field, gold for the franchise type, white pick cards. */
+/* Box Office Special: one page, a theme per edition (src/features/boxOffice/editions.js).
+   The base rules are Vol. 1's Doomsday look (emerald field, gold type, white
+   pick cards); each .theme_<name> block below reskins it for its film. */
 
 .page {
   --field: #03251b;
@@ -184,3 +185,73 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
   .inner { max-width: 960px; }
   .mascot { width: 230px; }
 }
+
+/* ── Series parts (every edition) ─────────────────────────────────────── */
+.series_tag {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid rgba(245, 200, 75, 0.55); background: rgba(0, 0, 0, 0.25); color: var(--gold-soft);
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.series_tag b { color: #fff; }
+.reel { font-size: 0.9375rem; letter-spacing: 0; }
+.pickTitle { margin: 8px 0 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 0.8125rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--emerald-deep); }
+.gag { margin: 8px 0 0; font-size: 0.875rem; font-style: italic; font-weight: 600; line-height: 1.4; color: var(--ink-2); }
+.signoff { margin: 14px 0 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 1.125rem; color: var(--gold-soft); }
+.series { margin-top: 24px; }
+.seriesList { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.seriesCard {
+  display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border-radius: 18px; text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.22); color: #fff;
+}
+.seriesCard:hover { border-color: var(--gold); }
+.seriesCard:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.seriesCard img { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
+.seriesCard b { display: block; font-size: 1.0625rem; }
+.seriesCard small { display: block; margin-top: 2px; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.72); }
+.seriesCard_doom { background: linear-gradient(135deg, rgba(6, 70, 50, 0.9), rgba(3, 37, 27, 0.9)); }
+.seriesCard_dune { background: linear-gradient(135deg, rgba(122, 62, 18, 0.9), rgba(40, 18, 5, 0.9)); }
+
+/* ── Theme: Dune (Vol. 2, Li-Sharp al-Gaib) ───────────────────────────── */
+.theme_dune {
+  --field: #1a0b03;
+  --field-2: #4a2209;
+  --emerald: #ff8a1f;
+  --emerald-deep: #b9520b;
+  --gold: #ffb347;
+  --gold-soft: #ffe2bd;
+  --ink: #1f1206;
+  --ink-2: #5b4632;
+  --ink-3: #8a7158;
+  --hair: #efe2d0;
+  color: #fff4e3;
+  background:
+    radial-gradient(70% 40% at 85% 0%, rgba(255, 138, 31, 0.28), transparent 70%),
+    radial-gradient(60% 35% at 0% 100%, rgba(79, 180, 255, 0.10), transparent 70%),
+    linear-gradient(180deg, var(--field-2), #2a1306 45%, var(--field) 100%);
+}
+.theme_dune .kicker { color: #ffc067; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 0.24em; }
+.theme_dune .h1Top { text-transform: uppercase; letter-spacing: -0.02em; background: linear-gradient(180deg, #fff1cf 0%, #ffc067 45%, #ff8a1f 70%, #c2540a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(40, 14, 2, 0.9)); }
+.theme_dune .h1Gold { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: clamp(0.9375rem, 3.6vw, 1.375rem); letter-spacing: 0.18em; text-transform: uppercase; background: none; color: #ffe2bd; -webkit-text-fill-color: #ffe2bd; }
+.theme_dune .sub, .theme_dune .legend, .theme_dune .ruleList p { color: #efd5b0; }
+.theme_dune .mascot { width: 230px; filter: drop-shadow(0 0 26px rgba(79, 180, 255, 0.35)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.55)); }
+.theme_dune .tallyItem, .theme_dune .series_tag { border-color: rgba(255, 138, 31, 0.6); background: rgba(255, 138, 31, 0.1); }
+.theme_dune .num { background: linear-gradient(135deg, #ff9d3d, var(--emerald-deep)); }
+.theme_dune .role_top { background: linear-gradient(135deg, #ffd08a, #ff8a1f); color: #3a1600; }
+.theme_dune .role_rec, .theme_dune .win { background: rgba(255, 138, 31, 0.14); }
+.theme_dune .rules { border-color: rgba(255, 138, 31, 0.45); background: rgba(26, 11, 3, 0.7); }
+.theme_dune .ruleNum { background: #ff8a1f; color: #2a0f00; }
+.theme_dune .more { border-color: rgba(255, 138, 31, 0.35); background: rgba(74, 34, 9, 0.6); }
+.theme_dune .email { background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #ffd08a, #ff8a1f, #4fb4ff) border-box; }
+.theme_dune .submit { background: linear-gradient(135deg, #ff9d3d, var(--emerald-deep)); }
+.theme_dune .foot { color: #d4b48a; }
+.theme_dune .live i { animation-name: pulseSpice; }
+@keyframes pulseSpice { 0% { box-shadow: 0 0 0 0 rgba(255, 138, 31, 0.55); } 100% { box-shadow: 0 0 0 9px rgba(255, 138, 31, 0); } }
+@media (min-width: 1100px) { .theme_dune .mascot { width: 300px; } }
+@media (max-width: 760px) {
+  .theme_dune .hero { flex-direction: column; align-items: stretch; gap: 4px; }
+  .theme_dune .mascot { width: min(250px, 64vw); margin: -6px auto -10px; }
+  .theme_dune .heroText { text-align: center; }
+  .theme_dune .sub { margin-left: auto; margin-right: auto; }
+  .theme_dune .tally { justify-content: center; }
+}
+@media (max-width: 520px) { .theme_dune .h1Top { font-size: clamp(2.5rem, 12vw, 3.5rem); } }

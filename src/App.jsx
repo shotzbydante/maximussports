@@ -29,7 +29,8 @@ const Privacy     = lazy(() => import('./pages/Privacy'));
 const Record      = lazy(() => import('./pages/Record'));
 const Slip        = lazy(() => import('./pages/Slip'));
 const MaxHeat     = lazy(() => import('./pages/MaxHeat'));
-const Doomsday    = lazy(() => import('./pages/Doomsday'));
+const BoxOfficeSpecial = lazy(() => import('./pages/BoxOfficeSpecial'));
+const DoomsdayEdition  = lazy(() => import('./pages/BoxOfficeSpecial').then((m) => ({ default: m.DoomsdayEdition })));
 const Terms       = lazy(() => import('./pages/Terms'));
 const Contact     = lazy(() => import('./pages/Contact'));
 const Dashboard   = lazy(() => import('./pages/Dashboard'));
@@ -200,7 +201,9 @@ export default function App() {
                   <Route path="record" element={<Record />} />
                   <Route path="slip" element={<Slip />} />
                   <Route path="max-heat" element={<MaxHeat />} />
-                  <Route path="doom" element={<Doomsday />} />
+                  <Route path="doom" element={<DoomsdayEdition />} />
+                  <Route path="boxofficespecial" element={<BoxOfficeSpecial />} />
+                  <Route path="boxofficespecial/:slug" element={<BoxOfficeSpecial />} />
                   <Route path="ask" element={<NflAsk />} />
                   <Route path="privacy" element={<Privacy />} />
                   <Route path="terms" element={<Terms />} />

@@ -52,6 +52,7 @@ export default async function handler(req, res) {
     live('/nfl/games', '0.9', 'hourly'),
     live('/record', '0.85'),
     live('/max-heat', '0.85'),
+    live('/boxofficespecial', '0.7'),
     page('/ask-maximus', '0.85'),
     page('/nfl/ask', '0.8'),
     live('/nfl/teams', '0.85'),
