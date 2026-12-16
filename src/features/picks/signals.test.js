@@ -58,6 +58,18 @@ describe('buildSignalScorecard', () => {
     expect(fine.signals.nba_total_tier2.probation).toBe(false);
   });
 
+  it('judges college signals on their last 100, so one cold night cannot sideline them', () => {
+    const college = (n, extra = {}) => many(n, { sport: 'ncaam', market_type: 'total', bet_score_components: { signal: 'ncaam_total' }, ...extra });
+    expect(SIGNALS.ncaam_total.window).toBe(100);
+    expect(SIGNALS.ncaam_spread.window).toBe(100);
+    // 23-27 over 50: under break-even, but the window is not full.
+    const night = buildSignalScorecard([...college(23), ...college(27, { status: 'lost', units: -1 })]);
+    expect(night.signals.ncaam_total.probation).toBe(false);
+    const cold = buildSignalScorecard([...college(50), ...college(50, { status: 'lost', units: -1 })]);
+    expect(cold.signals.ncaam_total.last.n).toBe(100);
+    expect(cold.signals.ncaam_total.probation).toBe(true);
+  });
+
   it('judges on the newest picks, and counts the ones made as leans while on probation', () => {
     const old = many(30, { status: 'lost', units: -1, slate_date: '2026-11-25', start_time: '2026-11-25T00:00:00Z' });
     const recent = many(30, { tier: 'tracking', bet_score_components: { signal: 'nba_total_tier2' }, slate_date: '2026-12-12', start_time: '2026-12-12T00:00:00Z' });

@@ -100,7 +100,7 @@ export const HOLD_REASONS = Object.freeze({
   juice: 'The number is better than the market, but the price is steeper than the engine takes. Tracked, not recommended.',
   thin_edge: 'The number is better than the market, but by less than the engine takes: a point and a half on a spread, a point on a total. Tracked, not recommended.',
   unconfirmed_line: 'This number is two points or more off the market and no second book is near it, so it is more likely an old line than a gift. Tracked, not recommended.',
-  signal_probation: 'Picks like this have won less than 52.4% of their last 50, which is break-even. They are tracked, not recommended, until that record recovers.',
+  signal_probation: 'Picks like this have won less than 52.4% of their last 100, which is break-even. They are tracked, not recommended, until that record recovers.',
   winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
 });
