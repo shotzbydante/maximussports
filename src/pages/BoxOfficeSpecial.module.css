@@ -255,3 +255,25 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
   .theme_dune .tally { justify-content: center; }
 }
 @media (max-width: 520px) { .theme_dune .h1Top { font-size: clamp(2.5rem, 12vw, 3.5rem); } }
+
+/* ── Locked top pick ──────────────────────────────────────────────────── */
+.locked { position: relative; padding-bottom: 16px; border: 3px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, var(--gold), var(--emerald)) border-box; }
+.lockMatch { margin: 0 0 6px; font-size: 0.9375rem; font-weight: 800; color: var(--ink); }
+.lockBlur { display: flex; align-items: center; gap: 8px; filter: blur(3px); }
+.lockBlur i, .lockWhy i { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #cfd8d4, #e7ecea); }
+.lockBarWide { width: 128px; height: 22px !important; }
+.lockBarShort { width: 64px; }
+.lockWhy { display: flex; flex-direction: column; gap: 7px; margin: 12px 0 0 2px; filter: blur(3px); }
+.lockWhy i:nth-child(1) { width: 92%; }
+.lockWhy i:nth-child(2) { width: 78%; }
+.lockWhy i:nth-child(3) { width: 60%; }
+.lockBox { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); text-align: center; }
+.lockBox .form { text-align: left; }
+.lockIcon { margin: 0; font-size: 1.5rem; line-height: 1; }
+.lockTitle { margin: 6px 0 0; font-family: var(--font-display, Manrope, sans-serif); font-weight: 800; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); }
+.lockText { margin: 6px auto 14px; max-width: 42ch; font-size: 0.9375rem; line-height: 1.45; color: var(--ink-2); }
+.lockBox .emailFoot { text-align: center; }
+.unlockedNote { padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.94); color: var(--ink-2); font-size: 0.875rem; line-height: 1.45; }
+.unlockedNote b { color: var(--emerald-deep); }
+.theme_dune .locked { background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #ffd08a, #ff8a1f, #4fb4ff) border-box; }
