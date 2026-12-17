@@ -158,11 +158,13 @@ export function followPromptText({ campaign = '' } = {}) {
 // on followed teams, and every pick priced at the reader's sportsbook next to
 // the best number (YourBookLine). The Ask question cap is not a selling point:
 // free readers rarely reach 10 a day (Dec 2026), so it is left out.
+// Since Dec 2026 the pitch says the picks are free and Pro is the platform
+// tuned to you, so it never reads as paying for picks.
 const PRO_LEADS = {
   // The reader follows teams: lead with following more of them.
-  teams: ['Pro follows every team you care about.', 'No limit on the teams you follow, and an email the moment Maximus locks a pick, with the price and the sportsbook.'],
+  teams: ['Pro follows every team you care about.', 'No limit on the teams you follow, and an email the moment Maximus locks a pick, with the price and the sportsbook. The picks themselves stay free.'],
   // The email carries picks: lead with getting them sooner.
-  picks: ['Pro members get each pick the moment it locks.', 'An email with the price and the sportsbook before the line moves, and no limit on the teams you follow.'],
+  picks: ['The picks are free. Pro watches for you.', 'Each pick by email the moment it locks, with the price and the sportsbook, before the line moves. And no limit on the teams you follow.'],
 };
 const PRO_ALSO = `Pro also prices every pick at your sportsbook, next to the best number across the books. ${PRO_PRICE_TEXT}.`;
 
