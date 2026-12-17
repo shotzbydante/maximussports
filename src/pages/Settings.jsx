@@ -1661,18 +1661,24 @@ function PlanBadge({ tier }) {
 }
 
 /* ─── Plan comparison table ──────────────────────────────────────────────── */
+/*
+ * Free is the whole platform, picks included; Pro is the same platform tuned
+ * to you and watching for you. Rows name only what each plan does today
+ * (src/lib/entitlements.js and api/_lib/entitlements.js): the old Odds
+ * Insights, Pick'em, ATS, depth, beta and merch rows gated nothing, so they
+ * are gone.
+ */
 const COMPARISON_ROWS = [
-  { label: 'NFL pick alerts',       free: '—',          pro: 'Email the moment a pick locks' },
-  { label: 'Verified account',      free: '—',          pro: 'Verified badge' },
-  { label: 'Pinned teams',          free: 'Up to 3',    pro: 'Unlimited' },
-  { label: 'Team Digest teams',     free: 'Up to 3',    pro: 'Unlimited' },
-  { label: 'Odds Insights',         free: 'Limited',    pro: 'Full access' },
-  { label: "Pick'em picks",         free: 'Limited',    pro: 'Unlimited' },
-  { label: 'Premium email intel',   free: 'Standard',   pro: 'Premium' },
-  { label: 'ATS / spread context',  free: '—',          pro: 'Advanced' },
-  { label: 'Intelligence depth',    free: 'Standard',   pro: 'Full depth' },
-  { label: 'Advanced beta access',  free: '—',          pro: 'Early access' },
-  { label: 'Future free merch',     free: '—',          pro: 'Included' },
+  { label: 'Picks on every game',         free: 'Free, with the reasons', pro: 'Included' },
+  { label: 'Game and team intel',         free: 'Every game and team',    pro: 'Included' },
+  { label: 'Fair price and win chance',   free: 'Every side',             pro: 'Included' },
+  { label: 'Public record of every call', free: 'Included',               pro: 'Included' },
+  { label: 'Ask Maximus',                 free: '10 a day',               pro: '150 a day' },
+  { label: 'Teams you follow',            free: 'Up to 3',                pro: 'Unlimited' },
+  { label: 'Daily Brief and team digests',free: 'Up to 3 teams',          pro: 'Every team you follow' },
+  { label: 'NFL pick alerts',             free: '—',                      pro: 'Email the moment a pick locks' },
+  { label: 'Your book’s price',          free: '—',                      pro: 'On NFL and college picks' },
+  { label: 'Verified account',            free: '—',                      pro: 'Verified badge' },
 ];
 
 function PlanComparisonTable({ currentTier }) {
@@ -1840,8 +1846,8 @@ function BillingSection({
         <>
           <div className={styles.billingUpgradeCta}>
             <div className={styles.billingUpgradeText}>
-              <span className={styles.billingUpgradeTitle}>Unlock the full Maximus experience</span>
-              <span className={styles.billingUpgradeSubline}>An email the moment an NFL pick locks, before the line moves. Plus unlimited teams and a verified badge.</span>
+              <span className={styles.billingUpgradeTitle}>The picks are free. Pro watches for you.</span>
+              <span className={styles.billingUpgradeSubline}>An email the moment an NFL pick locks, before the line moves. Every pick priced at your sportsbook, every team you follow, and 150 Ask Maximus questions a day.</span>
               <span className={styles.billingUpgradePrice}>{PRO_PRICE_LABEL}</span>
             </div>
             <button
@@ -1896,7 +1902,7 @@ function UpgradePrompt({ message, onUpgrade, onClose, upgradeLoading }) {
           </div>
           <div className={styles.upgradePromptRow}>
             <span className={styles.badgePro}>PRO</span>
-            <span className={styles.upgradePromptLimit}>Unlimited teams · Verified badge · Beta access · {PRO_PRICE_LABEL}</span>
+            <span className={styles.upgradePromptLimit}>Unlimited teams · Pick alerts · Your sportsbook’s price · {PRO_PRICE_LABEL}</span>
           </div>
         </div>
         <div className={styles.modalActions}>

@@ -61,7 +61,7 @@ export default function WelcomeProCard({ userId, sport, source = 'settings' }) {
           </span>
         )}
       </div>
-      <p className={s.line}>Get each pick the minute it locks, priced at your sportsbook.</p>
+      <p className={s.line}>The picks stay free. Pro watches for you: each NFL pick emailed the minute it locks, priced at your sportsbook, and every team you follow.</p>
       <div className={s.row}>
         <span className={s.price}>{PRO_PRICE_TEXT} · cancel any time</span>
         <button type="button" className={s.btn} onClick={go} disabled={busy} aria-busy={busy || undefined}>

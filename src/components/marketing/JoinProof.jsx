@@ -27,10 +27,14 @@ import s from './JoinProof.module.css';
 const RECORD_HREF = { nfl: '/record', nba: '/nba/insights#record', ncaam: '/ncaam/insights#record' };
 const MAX_HITS = 2;
 
-/** What a free account opens, by sport. The NFL one has the Thursday and Sunday email. */
+/**
+ * What a free account opens, by sport. Free is the whole platform, picks
+ * included, so the list leads with that rather than with the picks alone.
+ * The NFL one has the Thursday and Sunday email.
+ */
 const FREE = {
-  nfl: ['Every game’s call, with the reasons', 'Picks by email Thursday and Sunday', '10 Ask Maximus questions a day'],
-  default: ['Every game’s call, with the reasons', 'The full card for 3 teams you follow', '10 Ask Maximus questions a day'],
+  nfl: ['Every game’s call, with the reasons', 'Team intel, fair prices, the record', 'Picks by email Thursday and Sunday', '10 Ask Maximus questions a day'],
+  default: ['Every game’s call, with the reasons', 'Team intel, fair prices, the record', 'A Daily Brief on 3 teams you follow', '10 Ask Maximus questions a day'],
 };
 /**
  * What Pro adds, by sport. Only what Pro does today for that fan: pick
@@ -119,10 +123,12 @@ function Plans({ sport, placement }) {
     <div className={s.plans} ref={ref}>
       <div className={`${s.plan} ${s.planFree}`}>
         <p className={s.planHead}><b>Free account</b><span>$0, no card</span></p>
+        <p className={s.planSub}>The whole platform, picks included.</p>
         <ul className={s.list}>{free.map((t) => <li key={t}>{t}</li>)}</ul>
       </div>
       <div className={`${s.plan} ${s.planPro}`}>
         <p className={s.planHead}><b>Pro</b><span>{PRO_PRICE_TEXT}</span></p>
+        <p className={s.planSub}>Tuned to you, and watching for you.</p>
         <ul className={s.list}>{(PRO[sport] || PRO.nfl).map((t) => <li key={t}>{t}</li>)}</ul>
       </div>
       <p className={s.plansFoot}>Start free. Upgrade any time, cancel any time.</p>

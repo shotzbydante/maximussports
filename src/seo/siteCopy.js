@@ -17,37 +17,63 @@ export const PRO_PRICE = '$7.99';
 
 export const SITE = {
   name: 'Maximus Sports',
-  title: 'NFL Picks, Predictions and Betting Insights | Maximus Sports',
+  title: 'Sports Intelligence and Free NFL Picks | Maximus Sports',
   description:
-    'Free NFL picks against the spread, over/under and moneyline for every game, locked at a real sportsbook price and graded in public. Ask Maximus, the AI betting assistant, about any game. Built for sports betting and prediction markets.',
-  tagline: 'Sports intelligence for prediction markets and betting',
+    'Sports intelligence, tracking and analytics for sports betting and prediction markets. Game and team intel, a fair price on every side, a public record of every call, and Ask Maximus, the AI assistant. The NFL picks are free.',
+  tagline: 'Know the game. Read the market. Track every call.',
 };
+
+/**
+ * The three things Maximus is, in the order a visitor meets them. The picks
+ * sit inside these, free; they are not the product on their own. Each line
+ * names only what is live today, for free accounts as well as Pro.
+ */
+export const PILLARS = [
+  {
+    key: 'intelligence',
+    title: 'Intelligence',
+    line: 'Know the game.',
+    body: 'A page for every game and every team: matchups down to the position group, injuries, kickoff weather, playoff and title odds, and the news behind them.',
+  },
+  {
+    key: 'markets',
+    title: 'Markets',
+    line: 'Read the market.',
+    body: 'A fair price and win probability on every side, next to the major sportsbooks’ lines, so you can tell a good number from a bad one on any book or prediction market.',
+  },
+  {
+    key: 'tracking',
+    title: 'Tracking',
+    line: 'Track every call.',
+    body: 'Every call is locked at a real price, measured against the closing line and graded in public, win or lose. Save any pick to your slip, and follow your teams in a daily email.',
+  },
+];
 
 /** The core value props, most important first. */
 export const VALUE_PROPS = [
   {
-    title: 'A call on every NFL game',
-    body: 'Every game on the schedule gets a side against the spread, an over or under on the total, and a moneyline read, ranked from strongest to weakest with one line on why.',
-  },
-  {
-    title: 'Picks locked at a real price, graded in public',
-    body: 'A recommended pick is locked at one sportsbook’s line and price, with the time it was taken. Every result, win or lose, goes on the public record.',
-  },
-  {
-    title: 'Ask Maximus, an AI assistant for NFL betting questions',
-    body: 'Ask about any game, pick, price or injury in plain English and get a short answer from the same data the board uses.',
+    title: 'Game and team intelligence, free',
+    body: 'A page for every game and every team: matchups down to the position group, every starter rated, injuries, kickoff weather, playoff and title odds, and the headlines. NFL deepest, with the NBA, MLB and college basketball alongside.',
   },
   {
     title: 'A fair price and win probability for each side',
     body: 'Each game shows what the market says a side should cost and how often it should win, so you can check a sportsbook line or a prediction-market contract against it.',
   },
   {
-    title: 'Matchups down to the position group',
-    body: 'Every starter is rated. Starters roll up to position groups and the units that line up against each other, on a page for each game and each of the 32 teams.',
+    title: 'A public record of every call, measured against the close',
+    body: 'Calls are locked at one sportsbook’s line and price, with the time. Each is graded against the final score and the closing line, and every result, win or lose, stays on the public record.',
   },
   {
-    title: 'Picks by email, and alerts the moment one locks',
-    body: `Free accounts get the NFL picks email on Thursday and Sunday. Pro (${PRO_PRICE} a month) adds an email the moment a pick is locked, before the line moves.`,
+    title: 'Ask Maximus, an AI assistant for any game',
+    body: 'Ask about any game, pick, price or injury in plain English and get a short answer from the same data the app uses.',
+  },
+  {
+    title: 'Free picks on every NFL game',
+    body: 'Every game gets a side against the spread, an over or under on the total, and a moneyline read, ranked from strongest to weakest with one line on why. The picks are free.',
+  },
+  {
+    title: 'Your teams and your slip, by email',
+    body: `Follow up to 3 teams free for a Daily Brief on them, save picks from any sport to your slip, and get the NFL picks email on Thursday and Sunday. Pro (${PRO_PRICE} a month) watches for you: each NFL pick emailed the moment it locks, prices at your sportsbook, and every team you follow.`,
   },
 ];
 
@@ -78,11 +104,11 @@ export const ASK = {
 export const FAQ = [
   {
     q: 'What is Maximus Sports?',
-    a: 'Maximus Sports is a sports intelligence app for betting and prediction markets. It makes a call on every NFL game against the spread, on the over/under and on the moneyline, locks recommended picks at a real sportsbook price, and grades every result in public. It also covers the NBA, MLB and college basketball.',
+    a: 'Maximus Sports is a sports intelligence, tracking and analytics app for betting and prediction markets. It has a page for every game and team with matchups, injuries and odds, a fair price and win probability on every side, and a public record of every call it makes, graded against the final score and the closing line. Its NFL picks, against the spread, on the over/under and on the moneyline, are free. It covers the NFL, NBA, MLB and college basketball.',
   },
   {
     q: 'Are the NFL picks free?',
-    a: `Yes. The top picks each week are open to everyone, and a free account opens the call on every game plus the NFL picks email on Thursday and Sunday. Pro costs ${PRO_PRICE} a month and adds an email alert the moment a pick is locked, more Ask Maximus questions, and every sportsbook’s price side by side.`,
+    a: `Yes. The picks are free, and so is the rest of the app: game and team pages, fair prices, the public record and Ask Maximus. The top picks each week are open to everyone; a free account opens the call on every game, the NFL picks email on Thursday and Sunday, and a Daily Brief on up to 3 teams. Pro costs ${PRO_PRICE} a month and watches for you: an email the moment a pick is locked, every pick priced at your sportsbook, every team you follow, and more Ask Maximus questions.`,
   },
   {
     q: 'What is Ask Maximus?',
@@ -180,9 +206,11 @@ export function llmsTxt() {
     '',
     `> ${SITE.description}`,
     '',
-    `${SITE.name} (${ORIGIN}) is a web app. Category: NFL picks and predictions, sports betting insights, prediction-market research, AI sports betting assistant.`,
+    `${SITE.name} (${ORIGIN}) is a web app. Category: sports intelligence and analytics, free NFL picks and predictions, sports betting insights, prediction-market research, AI sports betting assistant.`,
     '',
     '## What it offers',
+    '',
+    ...PILLARS.map((p) => `- **${p.title}: ${p.line}** ${p.body}`),
     '',
     ...VALUE_PROPS.map((v) => `- **${v.title}.** ${v.body}`),
     '',
@@ -208,7 +236,7 @@ export function llmsTxt() {
     '',
     '## Plans',
     '',
-    '- Free: the top picks with no account; a free account opens every call, the NFL picks email and ten Ask Maximus questions a day.',
+    '- Free: game and team intelligence, fair prices, the public record and the top picks with no account; a free account opens every call, the NFL picks email, a Daily Brief on up to 3 teams and ten Ask Maximus questions a day.',
     `- Pro, ${PRO_PRICE} a month: an email the moment a pick is locked, every pick priced at your sportsbook next to the best number, and no limit on followed teams.`,
     '',
     '## Questions and answers',

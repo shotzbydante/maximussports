@@ -1,8 +1,10 @@
 /**
  * GuestLanding — logged-out homepage for maximussports.ai
  *
- * Positioning: sports intelligence for prediction markets and betting.
- * The page shows the product instead of describing it: one real, graded
+ * Positioning (Dec 2026): a sports intelligence, tracking and analytics
+ * platform, with the picks free inside it, not a pay-for-picks service.
+ * The hero says that, the three pillars (siteCopy PILLARS) follow it, and
+ * then the page shows the product instead of describing it: one real, graded
  * NFL ticket above the fold, then this week's games live with the top
  * three picks open (live/LiveWeek.jsx), then the every-game board, a
  * position-group matchup and the weekly clock, filled with a dated
@@ -22,7 +24,7 @@ import { trackAccountCreateSkipped } from '../../lib/analytics/posthog';
 import { PickTicket, EveryGame, MatchupWindow, WeekClock } from './showcase/NflShowcase';
 import { WEEK, ALSO } from './showcase/week11';
 import LiveWeek from './live/LiveWeek';
-import { SITE, ASK, FAQ, PRO_PRICE, siteJsonLd } from '../../seo/siteCopy';
+import { SITE, PILLARS, ASK, FAQ, PRO_PRICE, siteJsonLd } from '../../seo/siteCopy';
 import { ASK_EXAMPLES_DATE } from '../../seo/askExamples';
 import { useAsk } from '../../components/ask/askState';
 import NflTeamStrip from '../../components/nfl/NflTeamStrip';
@@ -59,6 +61,7 @@ const ASK_SHOTS = [
 ];
 
 const NAV_LINKS = [
+  { href: '#platform-pillars', label: 'The platform' },
   { href: '#called-it', label: 'Track record' },
   { href: '#ask', label: 'Ask Maximus' },
   { href: '#this-week', label: 'Live games' },
@@ -294,17 +297,17 @@ export default function GuestLanding() {
             <div className={styles.heroCopy}>
               <p className={styles.eyebrow}>
                 <span className={styles.eyebrowDot} aria-hidden="true" />
-                {SITE.tagline}
+                Sports intelligence, tracking and analytics
               </p>
               <h1 className={styles.headline}>
-                NFL picks and predictions,
-                <span className={styles.headlineAccent}>graded in public.</span>
+                Know the game. Read the market.
+                <span className={styles.headlineAccent}>Track every call.</span>
               </h1>
               <p className={styles.lede}>
-                A call on every NFL game against the spread, the over/under and the moneyline.
-                Picks locked at a real sportsbook price. An AI assistant, Ask Maximus, that
-                answers your questions about any game. For <strong>sports betting and
-                prediction markets.</strong>
+                Game and team intel down to the position group, a fair price on every side, and
+                every call graded in public. Ask Maximus, the AI assistant, about any game.
+                For <strong>sports betting and prediction markets</strong>, and the NFL picks
+                are free.
               </p>
               <div className={styles.heroCtas}>
                 <Link
@@ -312,7 +315,7 @@ export default function GuestLanding() {
                   className={`${styles.btn} ${styles.btnPrimary}`}
                   onClick={() => trackCta('see_nfl_picks', 'hero')}
                 >
-                  See this week&rsquo;s NFL picks <Icon name="right" />
+                  See this week&rsquo;s free picks <Icon name="right" />
                 </Link>
                 <Link
                   to={ASK_ROUTE}
@@ -323,7 +326,7 @@ export default function GuestLanding() {
                 </Link>
               </div>
               <p className={styles.heroMeta}>
-                Free. No account needed to start
+                Free to use. No account needed to start
                 <span className={styles.metaDot} aria-hidden="true" />
                 NFL · NBA · MLB · NCAAM
               </p>
@@ -346,6 +349,30 @@ export default function GuestLanding() {
                 lose, is on{' '}
                 <Link to="/record" onClick={() => trackCta('public_record', 'hero')}>the public record</Link>.
               </p>
+            </div>
+          </section>
+
+          {/* ── The platform: intelligence, markets, tracking ── */}
+          <section id="platform-pillars" className={styles.section} aria-labelledby="pillars-title">
+            <div className={styles.sectionHead}>
+              <div>
+                <p className={styles.kicker}>More than picks</p>
+                <h2 id="pillars-title" className={styles.h2}>Picks are free.<br />The platform is the point.</h2>
+              </div>
+              <p className={styles.sectionAside}>
+                A pick is one line. Maximus is everything around it: the intel behind the game,
+                the price the market should charge, and a record you can check. All of it is free
+                to use.
+              </p>
+            </div>
+            <div className={styles.grid3}>
+              {PILLARS.map((p) => (
+                <article key={p.key} className={`${styles.card} ${styles.cardPlain}`}>
+                  <p className={styles.kicker}>{p.title}</p>
+                  <h3 className={styles.cardTitle}>{p.line}</h3>
+                  <p className={styles.cardBody}>{p.body}</p>
+                </article>
+              ))}
             </div>
           </section>
 
@@ -601,10 +628,10 @@ export default function GuestLanding() {
                 decoding="async"
               />
               <p className={styles.kicker}>Maximus Sports</p>
-              <h2 className={styles.h2}>Get every NFL pick,<br />free.</h2>
+              <h2 className={styles.h2}>Start free.<br />The picks come with it.</h2>
               <p className={styles.panelBody}>
-                A free account opens the call on every game and sends the picks by email on
-                Thursday and Sunday.
+                A free account opens the call on every game, sends the NFL picks on Thursday and
+                Sunday, and follows up to 3 of your teams in a Daily Brief.
               </p>
               <Link
                 to={SIGNUP_ROUTE}
