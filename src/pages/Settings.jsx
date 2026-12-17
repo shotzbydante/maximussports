@@ -167,6 +167,7 @@ function withEmailDefaults(stored) {
   const merged = { ...DEFAULT_PREFS, ...(stored || {}) };
   if (typeof stored?.nfl_picks !== 'boolean') merged.nfl_picks = merged.global_briefing === true;
   if (typeof stored?.called_it !== 'boolean') merged.called_it = merged.global_briefing === true;
+  if (typeof stored?.my_record_weekly !== 'boolean') merged.my_record_weekly = merged.global_briefing === true;
   return merged;
 }
 

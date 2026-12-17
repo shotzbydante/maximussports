@@ -42,6 +42,10 @@ export const DEFAULT_EMAIL_PREFS = {
   // For an account with no stored choice this follows global_briefing.
   called_it:           true,
 
+  // My Record weekly: Sunday recap of the picks this person saved or opened.
+  // For an account with no stored choice this follows global_briefing.
+  my_record_weekly:    true,
+
   // MLB
   mlb_briefing:        true,
   mlb_team_digest:     false,
@@ -125,6 +129,10 @@ export function resolvePreferences(stored) {
   // Called-it alerts are newest: they follow the daily-brief choice.
   if (!migrated || typeof migrated.called_it !== 'boolean') {
     resolved.called_it = resolved.global_briefing === true;
+  }
+  // My Record weekly is newer again: it also follows the daily-brief choice.
+  if (!migrated || typeof migrated.my_record_weekly !== 'boolean') {
+    resolved.my_record_weekly = resolved.global_briefing === true;
   }
   return resolved;
 }

@@ -6,8 +6,8 @@ import { EMAIL_REGISTRY } from '../../../api/_lib/emailPipeline.js';
 const opt = (id) => EMAIL_OPTIONS.find((o) => o.id === id);
 
 describe('email options', () => {
-  it('offers six choices and one Pro alert, not one per server email type', () => {
-    expect(EMAIL_OPTIONS.map((o) => o.id)).toEqual(['daily', 'called_it', 'nfl', 'alerts', 'ncaam', 'mlb', 'teams']);
+  it('offers eight choices and one Pro alert, not one per server email type', () => {
+    expect(EMAIL_OPTIONS.map((o) => o.id)).toEqual(['daily', 'called_it', 'my_record', 'nfl', 'alerts', 'ncaam', 'mlb', 'teams']);
     expect(EMAIL_OPTIONS.filter((o) => o.pro).map((o) => o.id)).toEqual(['alerts']);
   });
 
@@ -15,8 +15,8 @@ describe('email options', () => {
     const owned = EMAIL_OPTIONS.flatMap((o) => o.keys).sort();
     const sendable = Object.values(EMAIL_REGISTRY).map((e) => e.prefKey).sort();
     // Pick alerts and the followed-team pick note are sent when a pick locks, and called-it alerts
-    // after grading, not by the scheduled pipeline.
-    const withAlerts = [...sendable, 'nfl_pick_alerts', 'nfl_team_picks', 'called_it'].sort();
+    // after grading, and My Record weekly by its own Sunday cron, not by the scheduled pipeline.
+    const withAlerts = [...sendable, 'nfl_pick_alerts', 'nfl_team_picks', 'called_it', 'my_record_weekly'].sort();
     expect(owned).toEqual(withAlerts);
     expect(Object.keys(SIGNUP_PREFS).sort()).toEqual(sendable);
     expect(Object.keys(DEFAULT_EMAIL_PREFS).sort()).toEqual(withAlerts);
