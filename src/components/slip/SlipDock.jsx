@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSlip } from '../../features/slip/useSlip';
-import { clearSlip } from '../../features/slip/slipStore';
 import { useOptionalAuth } from '../../context/AuthContext';
 import { getRouteAccess } from '../../hooks/useAuthGate';
 import { SPORT_LABEL, matchupText, parlayPrice, pickLine } from '../../features/slip/slipFormat';
@@ -26,7 +25,7 @@ const shortTime = (iso) => {
  * print or email it.
  */
 export default function SlipDock() {
-  const { items, remove, count } = useSlip();
+  const { items, remove, clear, count } = useSlip();
   const { user } = useOptionalAuth();
   const { pathname } = useLocation();
   // Open belongs to the page it was opened on, so moving to another page closes it.
@@ -112,7 +111,7 @@ export default function SlipDock() {
               <button
                 type="button"
                 className={s.clear}
-                onClick={() => { clearSlip(); track('slip_cleared', { surface: 'slip_dock', slip_size: count }); }}
+                onClick={() => clear({ surface: 'slip_dock' })}
               >
                 Clear slip
               </button>

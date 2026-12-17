@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSlip, toSlipRow } from '../features/slip/useSlip';
-import { clearSlip } from '../features/slip/slipStore';
 import { SPORT_LABEL, matchupText, priceText, startText, winChanceText, slipSummary } from '../features/slip/slipFormat';
 import { getSupabase } from '../lib/supabaseClient';
 import { getAuthHeaders } from '../lib/authHeaders';
@@ -62,7 +61,7 @@ function Item({ item, printing, onRemove }) {
 
 export default function Slip() {
   const { user } = useAuth();
-  const { items, remove } = useSlip();
+  const { items, remove, clear } = useSlip();
   const [printing, setPrinting] = useState(false);
   const [mail, setMail] = useState({ state: 'idle', message: '' });
 
@@ -144,7 +143,7 @@ export default function Slip() {
                 Create a free account to email it
               </Link>
             )}
-            <button type="button" className={s.quiet} onClick={() => clearSlip()}>Clear</button>
+            <button type="button" className={s.quiet} onClick={() => clear({ surface: 'slip_page' })}>Clear</button>
           </div>
           {mail.message && <p className={mail.state === 'error' ? s.mailError : s.mailOk} role="status">{mail.message}</p>}
 

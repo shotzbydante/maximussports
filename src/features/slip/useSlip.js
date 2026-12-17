@@ -3,7 +3,7 @@ import { useOptionalAuth } from '../../context/AuthContext';
 import { getSupabase } from '../../lib/supabaseClient';
 import { track } from '../../analytics/index.js';
 import { slipSnapshot } from './pickRef.js';
-import { addToSlip, removeFromSlip, getSlip, subscribeSlip, mergeSlips, setSlip } from './slipStore.js';
+import { addToSlip, removeFromSlip, clearSlip, getSlip, subscribeSlip, mergeSlips, setSlip } from './slipStore.js';
 
 export const toSlipRow = (item, userId) => ({
   user_id: userId,
@@ -13,7 +13,26 @@ export const toSlipRow = (item, userId) => ({
   slate_date: item.slate_date ?? null,
   snapshot: item,
   added_at: item.added_at,
+  // Saving a pick (again) puts it back on the slip.
+  cleared_at: null,
 });
+
+/**
+ * Take a signed-in person's saved picks off their slip on the server. The rows
+ * stay, marked cleared, because My record grades every pick they saved.
+ */
+export function clearServerSlip(userId, keys = null) {
+  const sb = getSupabase();
+  if (!sb || !userId || (keys && keys.length === 0)) return Promise.resolve();
+  const mark = () => sb.from('slip_items').update({ cleared_at: new Date().toISOString() })
+    .eq('user_id', userId).is('cleared_at', null);
+  if (!keys) return mark().then(() => {}, () => {});
+  // One update per sport keeps the filter simple.
+  const bySport = new Map();
+  for (const k of keys) bySport.set(k.sport, [...(bySport.get(k.sport) || []), k.pick_key]);
+  return Promise.all([...bySport].map(([sport, pickKeys]) => mark().eq('sport', sport).in('pick_key', pickKeys)))
+    .then(() => {}, () => {});
+}
 
 export const fromSlipRow = (row) => ({
   ...(row.snapshot || {}),
@@ -53,12 +72,20 @@ export function useSlip() {
     return removed;
   }, [userId]);
 
+  const clear = useCallback(({ surface } = {}) => {
+    const size = getSlip().length;
+    clearSlip({ silent: true });
+    // Without this the next page load would bring every pick back from the account.
+    if (userId) clearServerSlip(userId);
+    if (size) track('slip_cleared', { surface, slip_size: size });
+  }, [userId]);
+
   const has = useCallback(
     (sport, pickKey) => items.some((it) => it.sport === sport && it.pick_key === pickKey),
     [items],
   );
 
-  return { items, add, remove, has, count: items.length };
+  return { items, add, remove, clear, has, count: items.length };
 }
 
 /**
@@ -75,11 +102,14 @@ export function useSlipSync() {
     let cancelled = false;
     (async () => {
       try {
-        const { data, error } = await sb.from('slip_items').select('*').eq('user_id', userId).order('added_at');
+        // Only picks still on the slip; cleared ones stay on the server for My record.
+        const { data, error } = await sb.from('slip_items').select('*')
+          .eq('user_id', userId).is('cleared_at', null).order('added_at');
         if (error || cancelled) return;
         const local = getSlip();
-        const { merged, toServer } = mergeSlips(local, (data || []).map(fromSlipRow));
+        const { merged, toServer, settled } = mergeSlips(local, (data || []).map(fromSlipRow));
         if (merged.length !== local.length) setSlip(merged);
+        if (settled.length) await clearServerSlip(userId, settled);
         if (toServer.length) {
           await sb.from('slip_items').upsert(toServer.map((it) => toSlipRow(it, userId)), { onConflict: 'user_id,sport,pick_key' });
         }

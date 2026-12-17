@@ -19,7 +19,7 @@ vi.mock('../../lib/supabaseClient.js', () => ({ getSupabase: () => null }));
 import { track } from '../../analytics/index.js';
 import { pickRef, slipSnapshot, slateDateOf } from './pickRef.js';
 import { recordPickView, toRow, _reset, _queued, _flush } from './pickViews.js';
-import { addToSlip, removeFromSlip, getSlip, inSlip, mergeSlips, SLIP_MAX, _resetSlip } from './slipStore.js';
+import { addToSlip, removeFromSlip, getSlip, inSlip, mergeSlips, isSettled, SLIP_MAX, _resetSlip } from './slipStore.js';
 
 const nba = {
   id: '401910099-total-over', gameId: '401910099', tier: 'tier1',
@@ -146,5 +146,25 @@ describe('slip store', () => {
     const { merged, toServer } = mergeSlips(local, server);
     expect(merged.map((i) => i.pick_key)).toEqual(['a', 'b', 'c']);
     expect(toServer).toEqual([{ sport: 'nba', pick_key: 'a' }]);
+  });
+  it('leaves out picks whose games ended, and closes them on the account', () => {
+    const now = Date.parse('2026-12-17T06:00Z');
+    const old = { sport: 'nba', pick_key: 'old', start_time: '2026-12-14T00:00Z' };
+    const tonight = { sport: 'nfl', pick_key: 'new', start_time: '2026-12-17T01:20Z' };
+    const undated = { sport: 'nba', pick_key: 'nodate' };
+    expect(isSettled(old, now)).toBe(true);
+    expect(isSettled(tonight, now)).toBe(false);
+    expect(isSettled(undated, now)).toBe(false);
+    const { merged, toServer, settled } = mergeSlips([old, undated], [old, tonight], now);
+    expect(merged.map((i) => i.pick_key)).toEqual(['nodate', 'new']);
+    expect(toServer.map((i) => i.pick_key)).toEqual(['nodate']);
+    expect(settled.map((i) => i.pick_key)).toEqual(['old']);
+  });
+  it('drops ended games from the saved slip when it loads', () => {
+    const live = { sport: 'nfl', pick_key: 'live', start_time: new Date(Date.now() + 3600e3).toISOString() };
+    window.localStorage.setItem('mx_bet_slip_v1', JSON.stringify([{ sport: 'nba', pick_key: 'gone', start_time: '2026-01-01T00:00Z' }, live]));
+    _resetSlip();
+    expect(getSlip()).toEqual([live]);
+    expect(JSON.parse(window.localStorage.getItem('mx_bet_slip_v1'))).toEqual([live]);
   });
 });

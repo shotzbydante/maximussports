@@ -55,7 +55,7 @@ export default async function handler(req, res) {
   }
 
   const { data, error } = await sb.from('slip_items').select('sport, pick_key, snapshot, added_at')
-    .eq('user_id', user.id).order('added_at').limit(MAX_ITEMS);
+    .eq('user_id', user.id).is('cleared_at', null).order('added_at').limit(MAX_ITEMS);
   if (error) return res.status(503).json({ ok: false, error: 'The slip is unavailable right now.' });
   const items = (data || []).map(rowToItem);
   if (items.length === 0) return res.status(400).json({ ok: false, error: 'Your slip is empty.' });
