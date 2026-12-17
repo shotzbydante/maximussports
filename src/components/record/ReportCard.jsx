@@ -1,15 +1,13 @@
 /**
- * ReportCard: the model report card and signal scoreboard on /record.
+ * ReportCard: a model report card and signal scoreboard, as a public page
+ * would show it, with public signal names. Not on the site yet: the admin
+ * Picks engine page (/dashboard/engine) shows it as a draft so the admin can
+ * decide what to expose. `card` is buildReportCard()'s output.
  *
  * Every sport's recommended record since the engines' cut-off, the last 30
  * days, how often our number beat the close, and leans on their own line.
  * Below it, each signal's record and recent form, and whether it is benched.
- * Losses are shown like wins. Data: /api/picks/report-card.
- *
- * Events: report_card_viewed { sports } once it draws.
  */
-import { useEffect, useState } from 'react';
-import { track } from '../../analytics/index';
 import { recordText, unitsText } from '../../features/picks/reportCard';
 import s from './ReportCard.module.css';
 
@@ -42,23 +40,7 @@ function SportCard({ c, since }) {
   );
 }
 
-export default function ReportCard() {
-  const [card, setCard] = useState(undefined);
-
-  useEffect(() => {
-    let off = false;
-    fetch('/api/picks/report-card')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (off) return;
-        setCard(d);
-        if (d?.sports) track('report_card_viewed', { sports: Object.keys(d.sports).length, signals: d.signals?.length || 0 });
-      })
-      .catch(() => { if (!off) setCard(null); });
-    return () => { off = true; };
-  }, []);
-
-  if (card === undefined) return <p className={s.loading}>Loading the report card…</p>;
+export default function ReportCard({ card }) {
   if (!card?.sports) return null;
   const since = SINCE(card.since);
   const bySport = ['nfl', 'nba', 'ncaam'].map((k) => ({ k, list: (card.signals || []).filter((x) => x.sport === k) })).filter((g) => g.list.length);
