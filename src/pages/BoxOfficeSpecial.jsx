@@ -16,6 +16,18 @@
  * <p>_viewed {edition, campaign, picks}, <p>_dwell {seconds}, <p>_pick_click
  * {n, sport, target}, <p>_email_shown, <p>_board_opened, box_office_edition_click
  * {from, to}. Email sign-ups carry the edition's placement.
+ *
+ * The locked top pick (Dec 17 2026): on Dec 15-16 the two editions had 91
+ * visitors, 15 saw the email ask and none gave an email, because every pick
+ * was already free. So a guest who arrives without a guest pass sees pick #1
+ * locked: its number, role, tip time and teams, with the call, price and
+ * reasons hidden behind "Unlock the top play free" and the email box. That
+ * card is the page's one email ask (it replaces the email card under pick
+ * #1); every other pick stays open. Sign-ups from it carry placement
+ * <placement>_locked_pick (doomsday_locked_pick, box_office_locked_pick).
+ * Events: <p>_lock_viewed {edition, n, sport} when half the card is on
+ * screen, <p>_unlocked {edition, n, sport} when the email goes out and the
+ * pick opens in place.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -167,6 +179,96 @@ function EmailCard({ ed, here }) {
   );
 }
 
+/**
+ * Pick #1 for a guest with no guest pass: everything but the call. The email
+ * box sits in the card; once the email goes out the real card takes its
+ * place and the "you're in" note follows it.
+ */
+function LockedPick({ ed, pick, n, now, board, here }) {
+  const placement = `${ed.placement}_locked_pick`;
+  const [sentTo, setSentTo] = useState('');
+  const { email, setEmail, sending, error, submit: onSubmit } = useEmailSignup({
+    placement, sport: pick.sport, next: here,
+    onSent: (value) => {
+      grantGuestPass(value);
+      setSentTo(value);
+      track(`${ed.events}_unlocked`, { edition: ed.slug, n, sport: pick.sport });
+    },
+  });
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (sentTo || !ref.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        track(`${ed.events}_lock_viewed`, { edition: ed.slug, n, sport: pick.sport });
+        track(`${ed.events}_email_shown`, { edition: ed.slug, variant: 'locked_pick' });
+        io.disconnect();
+      }
+    }, { threshold: 0.5 });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [sentTo, ed, n, pick.sport]);
+
+  if (sentTo) {
+    return (
+      <>
+        <PickCard ed={ed} pick={pick} n={n} now={now} board={board} />
+        <li className={s.unlockedNote} role="status">
+          <b>Unlocked.</b> Every college and NBA board is open too.
+          <ConfirmEmailBar email={sentTo} next={here} placement={placement} />
+        </li>
+      </>
+    );
+  }
+
+  const state = stateOf(pick, now);
+  return (
+    <li className={`${s.pick} ${s.locked}`} ref={ref} id="get-the-picks" data-launcher-clear="">
+      <div className={s.pickTop}>
+        <span className={s.num}>{n}</span>
+        <span className={`${s.role} ${s[`role_${pick.role}`]}`}>{ROLE_LABEL[pick.role]}</span>
+        <span className={s.status}>
+          {state === 'upcoming' && <span className={s.when}>{tipText(pick.startTime)}{pick.network ? ` · ${pick.network}` : ''}</span>}
+          {state === 'live' && <span className={s.live}><i /><b>In play</b></span>}
+          {state === 'done' && <span className={s.when}>Final</span>}
+        </span>
+      </div>
+      <div className={s.pickMain}>
+        <span className={s.logos} aria-hidden="true">
+          <img src={pick.away.logo} alt="" width="44" height="44" loading="lazy" />
+          <img src={pick.home.logo} alt="" width="44" height="44" loading="lazy" />
+        </span>
+        <div className={s.pickText}>
+          <p className={s.lockMatch}>{pick.away.name} at {pick.home.name}</p>
+          <span className={s.lockBlur} aria-hidden="true"><i className={s.lockBarWide} /><i className={s.lockBarShort} /></span>
+        </div>
+      </div>
+      <div className={s.lockWhy} aria-hidden="true"><i /><i /><i /></div>
+
+      <div className={s.lockBox}>
+        <p className={s.lockIcon} aria-hidden="true">🔒</p>
+        <h3 className={s.lockTitle}>Unlock the top play free</h3>
+        <p className={s.lockText}>Your email opens the call, the price and the reasons right here, plus every college and NBA board.</p>
+        <form className={s.form} onSubmit={onSubmit} noValidate>
+          <label className={s.srOnly} htmlFor="box-office-lock-email">Email address</label>
+          <input
+            id="box-office-lock-email" className={s.input} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+            placeholder="you@example.com" value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'box-office-lock-error' : undefined}
+            data-email-capture={placement}
+          />
+          <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Unlocking…' : 'Unlock the pick'}</button>
+          {error && <p className={s.error} id="box-office-lock-error" role="alert">{error}</p>}
+        </form>
+        <JoinProof sport={pick.sport} placement={placement} part="proof" />
+        <p className={s.emailFoot}>Free. No password, no card. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
+      </div>
+    </li>
+  );
+}
+
 function OtherEditions({ ed }) {
   const others = EDITIONS.filter((e) => e.slug !== ed.slug);
   if (!others.length) return null;
@@ -203,7 +305,14 @@ export function BoxOfficeEdition({ ed, path }) {
   const guest = !authLoading && !user;
   const groups = ed.sports.map((sp) => ({ ...sp, picks: ed.picks.filter((p) => p.sport === sp.sport) })).filter((g) => g.picks.length);
   const numberOf = new Map(groups.flatMap((g) => g.picks).map((p, i) => [p.id, i + 1]));
-  const card = (sp) => (p) => <PickCard key={p.id} ed={ed} pick={p} n={numberOf.get(p.id)} now={now} board={sp.board} />;
+  // Lock pick #1 for a guest who arrived without a guest pass. Read once, so
+  // the pick stays open (not re-locked) after they unlock it.
+  const [arrivedWithPass] = useState(() => Boolean(readGuestPass()));
+  const lockTop = guest && !arrivedWithPass;
+  const topId = groups[0]?.picks[0]?.id;
+  const card = (sp) => (p) => (lockTop && p.id === topId
+    ? <LockedPick key={p.id} ed={ed} pick={p} n={numberOf.get(p.id)} now={now} board={sp.board} here={here} />
+    : <PickCard key={p.id} ed={ed} pick={p} n={numberOf.get(p.id)} now={now} board={sp.board} />);
 
   return (
     <div className={`${s.page} ${s[`theme_${ed.theme}`] || ''}`}>
@@ -244,7 +353,7 @@ export function BoxOfficeEdition({ ed, path }) {
               <ol className={s.list} start={numberOf.get(picks[0].id)}>
                 {picks.slice(0, i === 0 ? 1 : picks.length).map(card(sp))}
               </ol>
-              {i === 0 && guest && <EmailCard ed={ed} here={here} />}
+              {i === 0 && guest && !lockTop && <EmailCard ed={ed} here={here} />}
               {i === 0 && picks.length > 1 && (
                 <ol className={s.list} start={numberOf.get(picks[1].id)}>
                   {picks.slice(1).map(card(sp))}
