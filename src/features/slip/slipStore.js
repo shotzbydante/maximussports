@@ -12,11 +12,19 @@ import { refId } from './pickRef.js';
 
 const KEY = 'mx_bet_slip_v1';
 export const SLIP_MAX = 25;
+/** A pick leaves the slip this long after its game starts. My record keeps it. */
+export const SETTLED_AFTER_MS = 12 * 60 * 60 * 1000;
 
 const listeners = new Set();
 let cache = null;
 
 const valid = (it) => it && typeof it.sport === 'string' && typeof it.pick_key === 'string';
+
+/** True once the pick's game is long over, so it no longer belongs on a slip. */
+export function isSettled(it, now = Date.now()) {
+  const t = it?.start_time ? Date.parse(it.start_time) : NaN;
+  return Number.isFinite(t) && now - t > SETTLED_AFTER_MS;
+}
 
 function read() {
   if (cache) return cache;
@@ -24,7 +32,12 @@ function read() {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage.getItem(KEY) : null;
     const parsed = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) cache = parsed.filter(valid);
+    if (Array.isArray(parsed)) {
+      const kept = parsed.filter(valid);
+      cache = kept.filter((it) => !isSettled(it));
+      // Games that ended drop off; save that so every tab agrees.
+      if (cache.length !== kept.length) window.localStorage.setItem(KEY, JSON.stringify(cache));
+    }
   } catch { /* corrupt or blocked storage: start empty */ }
   return cache;
 }
@@ -100,14 +113,21 @@ export function clearSlip({ silent = false } = {}) {
 }
 
 /**
- * Union of the local slip and the server's, local order first.
- * @returns {{ merged: object[], toServer: object[] }} toServer = local-only items
+ * Union of the local slip and the server's open items, local order first.
+ * Picks whose games are over are left out of the slip.
+ * @param {object[]} local   this device's slip
+ * @param {object[]} server  the account's open (not cleared) slip items
+ * @returns {{ merged: object[], toServer: object[], settled: object[] }}
+ *   toServer = local-only items to save; settled = server items to close
  */
-export function mergeSlips(local, server) {
-  const have = new Set(local.map(refId));
+export function mergeSlips(local, server, now = Date.now()) {
+  const open = local.filter((it) => !isSettled(it, now));
+  const settled = server.filter((it) => isSettled(it, now));
+  const live = server.filter((it) => !isSettled(it, now));
+  const have = new Set(open.map(refId));
   const onServer = new Set(server.map(refId));
-  const merged = [...local, ...server.filter((it) => !have.has(refId(it)))].slice(0, SLIP_MAX);
-  return { merged, toServer: local.filter((it) => !onServer.has(refId(it))) };
+  const merged = [...open, ...live.filter((it) => !have.has(refId(it)))].slice(0, SLIP_MAX);
+  return { merged, toServer: open.filter((it) => !onServer.has(refId(it))), settled };
 }
 
 /** Replace the whole slip (used by the sync after a merge). */
