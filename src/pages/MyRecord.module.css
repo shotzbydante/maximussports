@@ -57,3 +57,5 @@
 .links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px !important; }
 .links a { font-weight: 700; color: var(--color-primary, #1668e3); }
 .links a.cta { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #0b1b33; color: #fff; text-decoration: none; }
+.matchup { white-space: nowrap; }
+.logo { display: inline-block; width: 16px; height: 16px; margin: 0 3px 0 0; vertical-align: -3px; object-fit: contain; }

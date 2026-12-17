@@ -41,14 +41,15 @@ export function getSubject(record) {
 
 function rowHtml(it, slip) {
   const price = slip ? fmtPrice(it.price) : null;
-  const teams = it.away && it.home ? `${it.away} at ${it.home}` : '';
+  const logo = (src) => (src ? `<img src="${esc(src)}" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:3px;border:0;">` : '');
+  const teams = it.away && it.home ? `${logo(it.awayLogo)}${esc(it.away)} at ${logo(it.homeLogo)}${esc(it.home)}` : '';
   const score = it.score ? ` · Final ${it.score.away}-${it.score.home}` : '';
   const side = slip && it.units != null ? `<span style="font-weight:800;color:${it.units > 0 ? DARK.up : it.units < 0 ? DARK.down : DARK.text2};">${esc(unitsText(it.units))}</span>` : '';
   return `
     <tr><td style="padding:9px 0;border-top:1px solid ${DARK.line};font-family:${DFONT};" valign="top">
       ${chip(it.status, it.status === 'won' ? 'Won' : it.status === 'lost' ? 'Lost' : 'Push')}
       <span style="font-size:15px;font-weight:800;color:${DARK.text};font-family:${DFONT};">&nbsp;${esc(it.label || '')}</span>${price ? `<span style="font-size:13px;color:${DARK.text3};">&nbsp;${esc(price)}</span>` : ''}
-      <br/><span style="font-size:12px;line-height:18px;color:${DARK.text3};font-family:${DFONT};">${esc(SPORT_LABEL[it.sport] || it.sport)}${teams ? ` · ${esc(teams)}` : ''}${esc(score)}</span>
+      <br/><span style="font-size:12px;line-height:18px;color:${DARK.text3};font-family:${DFONT};">${esc(SPORT_LABEL[it.sport] || it.sport)}${teams ? ` · ${teams}` : ''}${esc(score)}</span>
     </td><td style="padding:9px 0;border-top:1px solid ${DARK.line};font-size:14px;font-family:${DFONT};" align="right" valign="top">${side}</td></tr>`;
 }
 

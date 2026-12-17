@@ -76,3 +76,13 @@ describe('my record weekly email', async () => {
     expect(hasWeek({ ...record, slip: { ...record.slip, tally: { won: 0, lost: 0, push: 0, pending: 2 } } })).toBe(false);
   });
 });
+
+describe('team logos', async () => {
+  const { logoFor } = await import('./myRecord.js');
+  it('uses the saved logo, the sport’s logo for a slug, or ESPN’s college logo by id', () => {
+    expect(logoFor('nba', 'bos', 'https://x/y.png')).toBe('https://x/y.png');
+    expect(logoFor('nfl', 'steelers')).toMatch(/teamlogos\/nfl\/500\/pit\.png$/);
+    expect(logoFor('ncaam', 'ncaa-2348')).toBe('https://a.espncdn.com/i/teamlogos/ncaa/500/2348.png');
+    expect(logoFor('nba', null)).toBeNull();
+  });
+});

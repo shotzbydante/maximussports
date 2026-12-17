@@ -15,6 +15,7 @@
  * Free and Pro see the same record.
  */
 import { gradeAtLine, lineFromLabel } from './calledIt.js';
+import { resolveTeamLogo } from '../../src/utils/teamLogo.js';
 
 const DAY = 86_400_000;
 export const WINDOW_DAYS = 30;
@@ -58,6 +59,18 @@ export function beatClose(pickKey, label, line, close) {
   return null;
 }
 
+/**
+ * A team's logo: the one saved with the pick when there is one, else the
+ * sport's own ESPN logo for the slug. College slugs that are ESPN ids
+ * ("ncaa-2348") map straight to ESPN's college logo.
+ */
+export function logoFor(sport, slug, saved = null) {
+  if (saved) return saved;
+  const id = /^ncaa-(\d+)$/i.exec(String(slug ?? ''))?.[1];
+  if (id) return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+  return slug ? resolveTeamLogo({ sport, slug }) : null;
+}
+
 /** "troy-trojans" -> "Troy Trojans"; an id-only slug ("ncaa-2348") -> null. */
 export function slugName(slug) {
   const bare = String(slug ?? '').replace(/^[a-z]+:/, '');
@@ -86,9 +99,17 @@ export function indexGraded(pickRows = [], resultRows = []) {
     const named = m.awayTeam && m.homeTeam;
     const have = teamsByGame.get(g);
     if (named && (!have || have.fromSlug)) {
-      teamsByGame.set(g, { away: m.awayTeam.shortName || m.awayTeam.abbrev || m.awayTeam.name || null, home: m.homeTeam.shortName || m.homeTeam.abbrev || m.homeTeam.name || null });
+      teamsByGame.set(g, {
+        away: m.awayTeam.shortName || m.awayTeam.abbrev || m.awayTeam.name || null,
+        home: m.homeTeam.shortName || m.homeTeam.abbrev || m.homeTeam.name || null,
+        awayLogo: logoFor(row.sport, m.awayTeam.slug || row.away_team_slug, m.awayTeam.logo),
+        homeLogo: logoFor(row.sport, m.homeTeam.slug || row.home_team_slug, m.homeTeam.logo),
+      });
     } else if (!have && row.away_team_slug && row.home_team_slug) {
-      teamsByGame.set(g, { away: slugName(row.away_team_slug), home: slugName(row.home_team_slug), fromSlug: true });
+      teamsByGame.set(g, {
+        away: slugName(row.away_team_slug), home: slugName(row.home_team_slug), fromSlug: true,
+        awayLogo: logoFor(row.sport, row.away_team_slug), homeLogo: logoFor(row.sport, row.home_team_slug),
+      });
     }
     const res = results.get(row.id);
     if (!res || !SETTLED.has(res.status)) continue;
@@ -141,6 +162,8 @@ export function buildMyRecord({ slip = [], views = [], idx, now = Date.now(), si
       sport: row.sport, pick_key: row.pick_key, label: call.label, line: num(call.line), price: num(s.price), book: s.book ?? null,
       recommended: s.recommended === true, startTime: s.start_time ?? null, addedAt: row.added_at,
       away: s.away?.short || s.away?.name || teams.away || null, home: s.home?.short || s.home?.name || teams.home || null,
+      awayLogo: logoFor(row.sport, s.away?.slug, s.away?.logo) || teams.awayLogo || null,
+      homeLogo: logoFor(row.sport, s.home?.slug, s.home?.logo) || teams.homeLogo || null,
       status: g.status, score: g.score ? { away: g.score.away, home: g.score.home } : null, settledAt: g.settledAt,
       units: unitsFor(g.status, s.price), close, beatClose: beatClose(row.pick_key, call.label, call.line, close),
     };
@@ -157,7 +180,7 @@ export function buildMyRecord({ slip = [], views = [], idx, now = Date.now(), si
   const lookedItems = [...firstView.values()].map((v) => {
     const g = gradeCall({ sport: v.sport, pick_key: v.pick_key, game_id: v.game_id, label: v.selection_label, line: null }, idx);
     const teams = idx.teamsByGame.get(`${v.sport}:${v.game_id}`) || {};
-    return { sport: v.sport, pick_key: v.pick_key, label: v.selection_label, viewedAt: v.first_viewed_at, away: teams.away || null, home: teams.home || null, status: g.status, score: g.score ? { away: g.score.away, home: g.score.home } : null, settledAt: g.settledAt };
+    return { sport: v.sport, pick_key: v.pick_key, label: v.selection_label, viewedAt: v.first_viewed_at, away: teams.away || null, home: teams.home || null, awayLogo: teams.awayLogo || null, homeLogo: teams.homeLogo || null, status: g.status, score: g.score ? { away: g.score.away, home: g.score.home } : null, settledAt: g.settledAt };
   });
 
   const settledSlip = slipItems.filter((i) => SETTLED.has(i.status));

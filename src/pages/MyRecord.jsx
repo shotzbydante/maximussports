@@ -34,9 +34,20 @@ function unitsLabel(u) {
 
 const graded = (t = {}) => (t.won || 0) + (t.lost || 0) + (t.push || 0);
 
-function matchup(it) {
-  if (it.away && it.home) return `${it.away} at ${it.home}`;
-  return null;
+function Logo({ src }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return null;
+  return <img className={s.logo} src={src} alt="" aria-hidden="true" width={16} height={16} loading="lazy" decoding="async" onError={() => setBroken(true)} />;
+}
+
+/** "[logo] SAS at [logo] CLE": every team name with its logo. */
+function Matchup({ it }) {
+  if (!it.away || !it.home) return null;
+  return (
+    <span className={s.matchup}>
+      <Logo src={it.awayLogo} />{it.away} at <Logo src={it.homeLogo} />{it.home}
+    </span>
+  );
 }
 
 function scoreLine(it) {
@@ -46,13 +57,17 @@ function scoreLine(it) {
 
 function Row({ it, slip }) {
   const price = slip ? fmtPrice(it.price) : null;
-  const facts = [matchup(it), scoreLine(it)].filter(Boolean).join(' · ');
+  const score = scoreLine(it);
   return (
     <li className={s.row}>
       <span className={`${s.status} ${s[it.status] || ''}`}>{STATUS[it.status] || it.status}</span>
       <span className={s.rowMain}>
         <b className={s.label}>{it.label}{price && <span className={s.price}> {price}</span>}</b>
-        <small className={s.facts}><span className={s.sport}>{SPORT_LABEL[it.sport] || it.sport}</span>{facts && ` · ${facts}`}</small>
+        <small className={s.facts}>
+          <span className={s.sport}>{SPORT_LABEL[it.sport] || it.sport}</span>
+          {it.away && it.home && <> · <Matchup it={it} /></>}
+          {score && <> · <span className={s.matchup}>{score}</span></>}
+        </small>
       </span>
       {slip && (
         <span className={s.rowSide}>
