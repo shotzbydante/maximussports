@@ -26,6 +26,8 @@ const MAX_PAGES = 20;
 const memo = createCache(10 * 60 * 1000);
 
 const COLUMNS = 'id, sport, slate_date, game_id, tier, market_type, selection_side, model_version, bet_score_components, start_time, locked_at, created_at, clv_points, driver:payload->outcome->>driver, pick_results!inner(status, units)';
+/** Extra columns for the admin picks-engine page: the line, price, book and teams. */
+const DETAIL_COLUMNS = `${COLUMNS.replace(', pick_results!inner(status, units)', '')}, line_value, price_american, book, closing_line, model_prob, away_team_slug, home_team_slug, pick_results!inner(status, units)`;
 
 function flatten(p) {
   const r = Array.isArray(p.pick_results) ? p.pick_results[0] : p.pick_results;
@@ -35,16 +37,21 @@ function flatten(p) {
     status: r?.status ?? 'pending',
     units: r?.units == null ? null : Number(r.units),
     clv_points: p.clv_points == null ? null : Number(p.clv_points),
+    ...('line_value' in p ? {
+      line_value: p.line_value == null ? null : Number(p.line_value),
+      closing_line: p.closing_line == null ? null : Number(p.closing_line),
+      model_prob: p.model_prob == null ? null : Number(p.model_prob),
+    } : {}),
   };
 }
 
 /** Every graded NFL, NBA and college pick since the cut-off. */
-export async function loadGradedPicks(db, { since = SIGNALS_SINCE } = {}) {
+export async function loadGradedPicks(db, { since = SIGNALS_SINCE, detail = false } = {}) {
   const rows = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const { data, error } = await db
       .from('picks')
-      .select(COLUMNS)
+      .select(detail ? DETAIL_COLUMNS : COLUMNS)
       .in('sport', ['nfl', 'nba', 'ncaam'])
       .gte('slate_date', since)
       .in('pick_results.status', ['won', 'lost', 'push'])

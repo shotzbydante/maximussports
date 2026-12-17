@@ -135,3 +135,11 @@ export function getEspnLogoUrl(slug) {
 export function hasEspnLogo(slug) {
   return slug != null && SLUG_TO_ESPN_ID[slug] != null;
 }
+
+let ID_TO_SLUG = null;
+/** The canonical slug for an ESPN team id ('150' -> 'duke-blue-devils'), or null. */
+export function slugForEspnId(id) {
+  if (id == null) return null;
+  if (!ID_TO_SLUG) ID_TO_SLUG = new Map(Object.entries(SLUG_TO_ESPN_ID).map(([slug, espn]) => [String(espn), slug]));
+  return ID_TO_SLUG.get(String(id)) || null;
+}

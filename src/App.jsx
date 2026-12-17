@@ -36,6 +36,7 @@ const Terms       = lazy(() => import('./pages/Terms'));
 const Contact     = lazy(() => import('./pages/Contact'));
 const Dashboard   = lazy(() => import('./pages/Dashboard'));
 const SocialQueue = lazy(() => import('./pages/SocialQueue'));
+const PicksEngine = lazy(() => import('./pages/PicksEngine'));
 
 const MlbHome       = lazy(() => import('./pages/mlb/MlbHome'));
 const MlbGames      = lazy(() => import('./pages/mlb/MlbGames'));
@@ -199,6 +200,7 @@ export default function App() {
                   <Route path="settings" element={<Settings />} />
                   <Route path="dashboard" element={<Dashboard />} />
                   <Route path="dashboard/social" element={<SocialQueue />} />
+                  <Route path="dashboard/engine" element={<PicksEngine />} />
                   <Route path="record" element={<Record />} />
                   <Route path="slip" element={<Slip />} />
                   <Route path="my-record" element={<MyRecord />} />
