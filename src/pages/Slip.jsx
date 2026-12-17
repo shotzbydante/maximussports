@@ -120,6 +120,7 @@ export default function Slip() {
         <img className={s.brand} src="/brand/logo-navy.png" alt="Maximus Sports" height={28} />
         <h1 className={s.title}>My bet slip</h1>
         <p className={s.sub}>{slipSummary(items)} <span className={s.date}>{today}</span></p>
+        {user && <p className={s.sub}><Link to="/my-record" onClick={() => track('my_record_clicked', { cta: 'slip_header' })}>See how your saved picks did in My record</Link></p>}
       </header>
 
       {items.length === 0 ? (

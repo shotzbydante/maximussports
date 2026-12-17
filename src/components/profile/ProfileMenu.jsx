@@ -7,6 +7,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import styles from './ProfileMenu.module.css';
 
+function RecordIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </svg>
+  );
+}
+
 export default function ProfileMenu({ open, onClose, position = 'bottom-right' }) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -55,6 +63,15 @@ export default function ProfileMenu({ open, onClose, position = 'bottom-right' }
       >
         <ProfileIcon />
         <span>View Profile</span>
+      </button>
+      <button
+        type="button"
+        className={styles.menuItem}
+        role="menuitem"
+        onClick={() => { onClose(); navigate('/my-record'); }}
+      >
+        <RecordIcon />
+        <span>My record</span>
       </button>
       <button
         type="button"

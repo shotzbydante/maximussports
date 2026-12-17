@@ -28,6 +28,7 @@ const Settings    = lazy(() => import('./pages/Settings'));
 const Privacy     = lazy(() => import('./pages/Privacy'));
 const Record      = lazy(() => import('./pages/Record'));
 const Slip        = lazy(() => import('./pages/Slip'));
+const MyRecord    = lazy(() => import('./pages/MyRecord'));
 const MaxHeat     = lazy(() => import('./pages/MaxHeat'));
 const BoxOfficeSpecial = lazy(() => import('./pages/BoxOfficeSpecial'));
 const DoomsdayEdition  = lazy(() => import('./pages/BoxOfficeSpecial').then((m) => ({ default: m.DoomsdayEdition })));
@@ -200,6 +201,7 @@ export default function App() {
                   <Route path="dashboard/social" element={<SocialQueue />} />
                   <Route path="record" element={<Record />} />
                   <Route path="slip" element={<Slip />} />
+                  <Route path="my-record" element={<MyRecord />} />
                   <Route path="max-heat" element={<MaxHeat />} />
                   <Route path="doom" element={<DoomsdayEdition />} />
                   <Route path="boxofficespecial" element={<BoxOfficeSpecial />} />

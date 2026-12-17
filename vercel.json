@@ -42,6 +42,9 @@
     "api/cron/email/called-it.js": {
       "maxDuration": 120
     },
+    "api/cron/email/my-record.js": {
+      "maxDuration": 300
+    },
     "api/venues/aerial.js": {
       "maxDuration": 30
     },
@@ -227,6 +230,7 @@
     {"path": "/api/email/run-daily?type=global_briefing",   "schedule": "0 13 * * *"},
     {"path": "/api/cron/email/journey",                    "schedule": "12,42 * * * *"},
     {"path": "/api/cron/email/called-it",                  "schedule": "0 17 * * *"},
+    {"path": "/api/cron/email/my-record",                  "schedule": "0 16 * * 0"},
     {"path": "/api/email/run-daily?type=nfl_picks&slot=thu", "schedule": "0 22 * * 4"},
     {"path": "/api/email/run-daily?type=nfl_picks&slot=sun", "schedule": "0 14 * * 0"},
     {"path": "/api/email/run-daily?type=mlb_briefing",      "schedule": "30 16 * * *"},

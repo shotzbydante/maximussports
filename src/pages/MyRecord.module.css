@@ -1,0 +1,61 @@
+.page {
+  --ink: var(--color-text, #0b1b33);
+  --ink-2: var(--color-text-secondary, #3b4d68);
+  --ink-3: var(--color-text-muted, #5d6f8a);
+  --hair: rgba(11, 27, 51, 0.1);
+  --up: #0f7a4f;
+  --down: #b42318;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px var(--space-sm, 10px) 96px;
+  color: var(--ink);
+}
+.head { margin-bottom: 14px; }
+.kicker { margin: 0 0 2px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-primary, #1668e3); }
+.title { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+.sub { margin: 4px 0 0; color: var(--ink-3); font-size: 0.9375rem; line-height: 1.45; }
+
+.board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 10px; }
+@media (max-width: 560px) { .board { grid-template-columns: repeat(2, 1fr); } }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 12px 10px; border: 1px solid var(--hair); border-radius: 14px; background: var(--color-bg-elevated, #fff); min-width: 0; }
+.tileLabel { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.tileValue { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tileNote { font-size: 0.75rem; color: var(--ink-3); line-height: 1.3; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+.bySport { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bySport b { color: var(--ink); }
+
+.section { margin: 18px 0 0; }
+.h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1.0625rem; font-weight: 800; }
+.h2 span { font-size: 0.8125rem; font-weight: 700; color: var(--ink-3); }
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--hair); border-radius: 14px; background: var(--color-bg-elevated, #fff); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.row + .row { border-top: 1px solid var(--hair); }
+.status { flex: none; min-width: 58px; padding: 3px 0; border-radius: 999px; text-align: center; font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: rgba(11, 27, 51, 0.06); color: var(--ink-3); }
+.won { background: #dcfce7; color: #15803d; }
+.lost { background: #fee4e2; color: var(--down); }
+.push { background: #eef2f7; color: var(--ink-2); }
+.rowMain { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.label { font-size: 0.9375rem; font-weight: 800; }
+.price { font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.facts { font-size: 0.75rem; line-height: 1.4; color: var(--ink-3); }
+.sport { font-weight: 800; color: var(--ink-2); }
+.rowSide { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+.close { font-size: 0.6875rem; font-weight: 700; color: var(--up); }
+.more { margin-top: 8px; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 0.875rem; font-weight: 700; color: var(--color-primary, #1668e3); cursor: pointer; }
+.none { margin: 0; font-size: 0.875rem; color: var(--ink-3); }
+.error { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--down); }
+.fine { margin: 20px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); }
+.fine a { color: var(--color-primary, #1668e3); font-weight: 700; }
+
+.empty { padding: 18px 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--color-bg-elevated, #fff); font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); }
+.empty p { margin: 0; }
+.emptyTitle { font-size: 1.0625rem; font-weight: 800; color: var(--ink); margin-bottom: 4px !important; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px !important; }
+.links a { font-weight: 700; color: var(--color-primary, #1668e3); }
+.links a.cta { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 10px; background: #0b1b33; color: #fff; text-decoration: none; }
+.matchup { white-space: nowrap; }
+.logo { display: inline-block; width: 16px; height: 16px; margin: 0 3px 0 0; vertical-align: -3px; object-fit: contain; }

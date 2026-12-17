@@ -30,6 +30,13 @@ export const EMAIL_OPTIONS = [
     description: 'A short note when a pick you looked at went on to win, in any sport, with how the rest of the picks you viewed did.',
   },
   {
+    id: 'my_record',
+    keys: ['my_record_weekly'],
+    label: 'My Record weekly',
+    when: 'Sunday morning, when you have graded picks',
+    description: 'Your week on Maximus: how the picks you saved and opened did, units at your prices, and how your numbers did against the close.',
+  },
+  {
     id: 'nfl',
     // nfl_team_picks: a short note when a recommended pick lands on a followed team's game.
     keys: ['nfl_picks', 'nfl_team_picks'],
