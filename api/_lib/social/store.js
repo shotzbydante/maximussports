@@ -16,6 +16,7 @@ import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
 import { ALL_KEY, SPORTS, SPORT_KEYS, buildAllDeck, cfgFor, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { buildPreviewCaption, buildPreviewDeck, buildPreviewXText, choosePreviewGame } from './preview.js';
 import { MIN_BOARD, boardProof, buildBoardCaption, buildBoardDeck, buildBoardXText, chooseBoard, loadBoardPicks } from './board.js';
 import { AUTO_SPANS, AUTO_WINDOW, FORMATS, normalizeWeekdays, ROTATE, nextGround, normalizeDays, palette, proofFile, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
@@ -59,11 +60,13 @@ const DEFAULT_FORMATS = {
   beat_close: { enabled: false, weekday: 2, hour: 10, minute: 0 },
   // The Top 5: the daily ranked board, every sport, late morning.
   board: { enabled: false, hour: 10, minute: 0 },
+  // Game preview: on a day with a marquee NFL game it takes the Top 5's slot (same time).
+  preview: { enabled: false },
 };
 
 function mergeFormats(saved) {
   const perSport = (kind) => Object.fromEntries(Object.entries(DEFAULT_FORMATS[kind]).map(([k, d]) => [k, { ...d, ...(saved?.[kind]?.[k] ?? {}) }]));
-  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) }, beat_close: { ...DEFAULT_FORMATS.beat_close, ...(saved?.beat_close ?? {}) }, board: { ...DEFAULT_FORMATS.board, ...(saved?.board ?? {}) } };
+  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) }, beat_close: { ...DEFAULT_FORMATS.beat_close, ...(saved?.beat_close ?? {}) }, board: { ...DEFAULT_FORMATS.board, ...(saved?.board ?? {}) }, preview: { enabled: Boolean(saved?.preview?.enabled) } };
 }
 
 export async function readSettings(db) {
@@ -142,6 +145,7 @@ export async function saveSettings(db, input) {
       f[key] = { ...f[key], enabled: Boolean(e.enabled), weekday: Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 ? weekday : f[key].weekday, ...clock(e, f[key]) };
     }
     if (input.formats.board) f.board = { enabled: Boolean(input.formats.board.enabled), ...clock(input.formats.board, f.board) };
+    if (input.formats.preview) f.preview = { enabled: Boolean(input.formats.preview.enabled) };
     patch.formats = f;
   }
   if (typeof input?.xDailyEnabled === 'boolean') patch.x_daily_enabled = input.xDailyEnabled && Boolean(current.x_refresh_sealed);
@@ -367,7 +371,7 @@ const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('
 async function drawSlides(db, deck, fetcher) {
   const cfg = cfgFor(deck.sport);
   const style = normalizeStyle(deck.style);
-  const folder = deck.kind === 'board' ? 'board' : deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.kind === 'beat_close' ? 'beat-close' : deck.variant === 'night' ? 'night' : 'called-it';
+  const folder = deck.kind === 'preview' ? 'preview' : deck.kind === 'board' ? 'board' : deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.kind === 'beat_close' ? 'beat-close' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
     loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' || deck.kind === 'beat_close' ? null : cfg.leagueLogo ?? null, proofFiles(deck, palette(style.theme, style.ink).light)),
@@ -679,12 +683,13 @@ export async function rebuildPost(db, id, opts = {}) {
   if (post.kind === 'explainer') return createExplainerPost(db, { ...common, topic: post.deck?.topic });
   if (post.kind === 'beat_close') return createBeatClosePost(db, common);
   if (post.kind === 'board') return createBoardPost(db, { ...common, fallback: false });
+  if (post.kind === 'preview') return createPreviewPost(db, { ...common, gameId: post.deck?.gameId });
   return createCalledItPost(db, { ...common, days: opts.days ?? post.deck?.days ?? 1 });
 }
 
 // ── The other formats ──────────────────────────────────────────────────────
 
-const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer', beat_close: 'Beat the Close', board: 'Top 5' };
+const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer', beat_close: 'Beat the Close', board: 'Top 5', preview: 'Game preview' };
 
 /** Checks the text, draws the slides and stores one post of any format. */
 async function storePost(db, { kind, sport, slateDate, title, deck, caption, xText, origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log }) {
@@ -862,4 +867,52 @@ export async function createBoardPost(db, { slateDate, style = null, sendInstagr
   const look = await gridLook(db, style, chosen[0].sport, slateDate, FORMATS.board.shift, scheduledFor ?? now);
   const deck = buildBoardDeck({ date: slateDate, picks: chosen, teamsBySport, proof: boardProof(week), style: look, now });
   return storePost(db, { kind: 'board', sport: null, slateDate, title, deck, caption: buildBoardCaption(deck), xText: buildBoardXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
+}
+
+/**
+ * The NFL board's games. `fresh` builds the board the way the site does, so a
+ * post carries the numbers as they are now; the dashboard's picker only needs
+ * the last board that was built.
+ */
+async function loadNflGames({ fresh = true } = {}) {
+  const { getLatestNflPicksBoard, buildNflPicksBoard } = await import('../nflPicksBuilder.js');
+  if (!fresh) {
+    const latest = await getLatestNflPicksBoard().catch(() => null);
+    if (latest?.byGame?.length) return latest.byGame;
+  }
+  const { board } = await buildNflPicksBoard();
+  return board?.byGame ?? [];
+}
+
+/** This week's NFL games for the dashboard's picker: [{ gameId, label, startTime, marquee }]. */
+export async function listPreviewGames({ now = new Date(), loadGames = loadNflGames } = {}) {
+  const games = (await loadGames({ fresh: false })).filter((g) => Date.parse(g.startTime) > now.getTime());
+  return games.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)).map((g) => ({
+    gameId: String(g.gameId), startTime: g.startTime,
+    label: `${g.awayTeam.shortName} at ${g.homeTeam.shortName} · ${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(g.startTime))} PT`,
+  }));
+}
+
+/**
+ * "Game preview": one NFL game broken down from the board's own data. With a
+ * gameId it previews that game; without, the slate date's marquee game (the
+ * one alone in its window, the night game first). Returns { post } or { skip }.
+ */
+export async function createPreviewPost(db, { slateDate, gameId = null, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {}, now = new Date(), loadGames = loadNflGames }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
+  const at = scheduledFor ? new Date(scheduledFor) : now;
+  const game = choosePreviewGame(await loadGames(), slateDate, { gameId, now: at });
+  if (!game) {
+    log('preview_skip', { slateDate, reason: 'no_marquee_game' });
+    return { skip: 'no_marquee_game' };
+  }
+  const teams = await loadTeams('nfl', [game.gameId], fetcher).catch(() => new Map());
+  const look = await gridLook(db, style, 'nfl', slateDate, FORMATS.preview.shift, scheduledFor ?? now);
+  const deck = buildPreviewDeck({ game, espn: teams.get(String(game.gameId)) ?? null, date: slateDate, style: look, now });
+  if (deck.skip) {
+    log('preview_skip', { slateDate, reason: deck.skip });
+    return { skip: deck.skip };
+  }
+  const title = `${FOLDER.preview} · ${deck.name} · ${slateDate}`;
+  return storePost(db, { kind: 'preview', sport: 'nfl', slateDate, title, deck, caption: buildPreviewCaption(deck), xText: buildPreviewXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }

@@ -1,0 +1,711 @@
+[
+ {
+  "gameId": "401873126",
+  "week": 15,
+  "startTime": "2026-12-20T01:20Z",
+  "card": {
+   "phase": "locked",
+   "lockAt": "2026-12-18T17:00:00.000Z",
+   "lockLabel": "Fri 9 AM PT"
+  },
+  "awayTeam": {
+   "slug": "bears",
+   "name": "Chicago Bears",
+   "shortName": "CHI",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/chi.png",
+   "record": "11-2"
+  },
+  "homeTeam": {
+   "slug": "bills",
+   "name": "Buffalo Bills",
+   "shortName": "BUF",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/buf.png",
+   "record": "11-2"
+  },
+  "network": "CBS",
+  "projection": {
+   "margin": 3.7,
+   "fairSpreadHome": -3.7,
+   "total": 51.3,
+   "homePoints": 27.5,
+   "awayPoints": 23.8,
+   "homeWinProb": 0.606,
+   "parts": {
+    "ratings": 2.2,
+    "homeField": 1.8,
+    "quarterback": -0.3,
+    "rest": 0,
+    "environmentTotal": -0.8,
+    "quarterbackTotal": 0.5
+   }
+  },
+  "market": {
+   "spreadHome": -3,
+   "total": 56.5,
+   "moneyline": {
+    "home": -165,
+    "away": 140
+   },
+   "fairMargin": 3.25,
+   "fairTotal": 56.5,
+   "fairHomeWin": 0.606,
+   "books": 12
+  },
+  "quarterbacks": {
+   "home": {
+    "starter": "Josh Allen",
+    "changed": false
+   },
+   "away": {
+    "starter": "Caleb Williams",
+    "changed": false
+   }
+  },
+  "units": {
+   "home": {
+    "passOffense": {
+     "grade": 63,
+     "rank": 7
+    },
+    "rushOffense": {
+     "grade": 76,
+     "rank": 2
+    },
+    "passProtection": {
+     "grade": 65,
+     "rank": 5
+    },
+    "passDefense": {
+     "grade": 60,
+     "rank": 9
+    },
+    "rushDefense": {
+     "grade": 38,
+     "rank": 25
+    },
+    "passRush": {
+     "grade": 60,
+     "rank": 7
+    }
+   },
+   "away": {
+    "passOffense": {
+     "grade": 56,
+     "rank": 12
+    },
+    "rushOffense": {
+     "grade": 49,
+     "rank": 15
+    },
+    "passProtection": {
+     "grade": 59,
+     "rank": 12
+    },
+    "passDefense": {
+     "grade": 71,
+     "rank": 5
+    },
+    "rushDefense": {
+     "grade": 38,
+     "rank": 24
+    },
+    "passRush": {
+     "grade": 49,
+     "rank": 15
+    }
+   },
+   "mismatches": [
+    {
+     "offense": "rushOffense",
+     "defense": "rushDefense",
+     "offenseTeam": "BUF",
+     "defenseTeam": "CHI",
+     "offenseGrade": 76,
+     "defenseGrade": 38,
+     "gap": 38
+    }
+   ]
+  },
+  "talent": {
+   "matchups": [
+    {
+     "offenseTeam": "BUF",
+     "defenseTeam": "CHI",
+     "offense": "quarterback",
+     "defense": "pass defense",
+     "offenseGrade": 95.7,
+     "defenseGrade": 81.2,
+     "edge": 15.5,
+     "size": "big",
+     "favours": "BUF"
+    },
+    {
+     "offenseTeam": "BUF",
+     "defenseTeam": "CHI",
+     "offense": "receivers",
+     "defense": "coverage",
+     "offenseGrade": 84.1,
+     "defenseGrade": 78.4,
+     "edge": 5.6,
+     "size": "edge",
+     "favours": "BUF"
+    },
+    {
+     "offenseTeam": "CHI",
+     "defenseTeam": "BUF",
+     "offense": "quarterback",
+     "defense": "pass defense",
+     "offenseGrade": 87,
+     "defenseGrade": 83.1,
+     "edge": 4.9,
+     "size": "edge",
+     "favours": "CHI"
+    },
+    {
+     "offenseTeam": "CHI",
+     "defenseTeam": "BUF",
+     "offense": "run game",
+     "defense": "run defense",
+     "offenseGrade": 85.2,
+     "defenseGrade": 83.3,
+     "edge": 3.2,
+     "size": "edge",
+     "favours": "CHI"
+    },
+    {
+     "offenseTeam": "CHI",
+     "defenseTeam": "BUF",
+     "offense": "pass protection",
+     "defense": "pass rush",
+     "offenseGrade": 84.8,
+     "defenseGrade": 85.6,
+     "edge": 2.3,
+     "size": "even",
+     "favours": null
+    }
+   ],
+   "leansTo": "BUF",
+   "overall": {
+    "home": 85.5,
+    "away": 83.1
+   }
+  },
+  "ats": {
+   "home": {
+    "team": "BUF",
+    "games": 13,
+    "su": {
+     "w": 11,
+     "l": 2,
+     "t": 0
+    },
+    "ats": {
+     "w": 9,
+     "l": 3,
+     "p": 1
+    },
+    "suPct": 0.846,
+    "atsPct": 0.731,
+    "gap": -0.115,
+    "avgCover": 3.2,
+    "avgLine": -5.2,
+    "last5": "WWPLW"
+   },
+   "away": {
+    "team": "CHI",
+    "games": 13,
+    "su": {
+     "w": 11,
+     "l": 2,
+     "t": 0
+    },
+    "ats": {
+     "w": 8,
+     "l": 5,
+     "p": 0
+    },
+    "suPct": 0.846,
+    "atsPct": 0.615,
+    "gap": -0.231,
+    "avgCover": 3.3,
+    "avgLine": -3.8,
+    "last5": "LLWWL"
+   },
+   "flags": []
+  },
+  "situations": [],
+  "environment": {
+   "indoor": false,
+   "venue": "Highmark Stadium",
+   "city": "Orchard Park",
+   "country": null,
+   "neutral": false,
+   "roof": "outdoors",
+   "located": true,
+   "temp": 30.7,
+   "wind": 9.9,
+   "gust": 16.8,
+   "precip": 35,
+   "hoursOut": 26.5,
+   "source": "google",
+   "label": "Outdoors at Highmark Stadium: 10 mph wind, 31°F, 35% chance of rain or snow"
+  },
+  "coaches": {
+   "home": "Joe Brady",
+   "away": "Ben Johnson"
+  },
+  "injuries": {
+   "away": {
+    "out": 4,
+    "doubtful": 0,
+    "questionable": 1,
+    "ir": 5,
+    "other": 0,
+    "total": 10,
+    "quarterbacks": [],
+    "quarterbackStatuses": []
+   },
+   "home": {
+    "out": 1,
+    "doubtful": 0,
+    "questionable": 1,
+    "ir": 2,
+    "other": 0,
+    "total": 4,
+    "quarterbacks": [],
+    "quarterbackStatuses": []
+   },
+   "ok": true,
+   "stale": false,
+   "generatedAt": "2026-12-18T23:18:50.637Z"
+  },
+  "picks": {
+   "runline": {
+    "tier": "tracking",
+    "market": {
+     "type": "runline",
+     "line": -3,
+     "priceAmerican": -105
+    },
+    "selection": {
+     "side": "home",
+     "team": "BUF",
+     "label": "BUF -3",
+     "priceLabel": "-105 at FanDuel"
+    },
+    "modelProb": 0.5
+   },
+   "total": {
+    "tier": "tier1",
+    "market": {
+     "line": 56.5,
+     "type": "total",
+     "priceAmerican": -105
+    },
+    "selection": {
+     "side": "under",
+     "team": null,
+     "label": "Under 56.5",
+     "priceLabel": "-105 at DraftKings"
+    },
+    "modelProb": 0.563
+   }
+  }
+ },
+ {
+  "gameId": "401873135",
+  "week": 15,
+  "startTime": "2026-12-20T21:05Z",
+  "card": {
+   "phase": "locked",
+   "lockAt": "2026-12-18T17:00:00.000Z",
+   "lockLabel": "Fri 9 AM PT"
+  },
+  "awayTeam": {
+   "slug": "jets",
+   "name": "New York Jets",
+   "shortName": "NYJ",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/nyj.png",
+   "record": "4-9"
+  },
+  "homeTeam": {
+   "slug": "cardinals",
+   "name": "Arizona Cardinals",
+   "shortName": "ARI",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/ari.png",
+   "record": "4-9"
+  },
+  "network": "Fox"
+ },
+ {
+  "gameId": "401873137",
+  "week": 15,
+  "startTime": "2026-12-20T21:25Z",
+  "card": {
+   "phase": "locked",
+   "lockAt": "2026-12-18T17:00:00.000Z",
+   "lockLabel": "Fri 9 AM PT"
+  },
+  "awayTeam": {
+   "slug": "broncos",
+   "name": "Denver Broncos",
+   "shortName": "DEN",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/den.png",
+   "record": "10-3"
+  },
+  "homeTeam": {
+   "slug": "raiders",
+   "name": "Las Vegas Raiders",
+   "shortName": "LV",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/lv.png",
+   "record": "5-8"
+  },
+  "network": "CBS"
+ },
+ {
+  "gameId": "401873136",
+  "week": 15,
+  "startTime": "2026-12-20T21:25Z",
+  "card": {
+   "phase": "locked",
+   "lockAt": "2026-12-18T17:00:00.000Z",
+   "lockLabel": "Fri 9 AM PT"
+  },
+  "awayTeam": {
+   "slug": "cowboys",
+   "name": "Dallas Cowboys",
+   "shortName": "DAL",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/dal.png",
+   "record": "5-8"
+  },
+  "homeTeam": {
+   "slug": "rams",
+   "name": "Los Angeles Rams",
+   "shortName": "LAR",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/lar.png",
+   "record": "7-6"
+  },
+  "network": "CBS"
+ },
+ {
+  "gameId": "401873138",
+  "week": 15,
+  "startTime": "2026-12-21T01:20Z",
+  "card": {
+   "phase": "locked",
+   "lockAt": "2026-12-18T17:00:00.000Z",
+   "lockLabel": "Fri 9 AM PT"
+  },
+  "awayTeam": {
+   "slug": "lions",
+   "name": "Detroit Lions",
+   "shortName": "DET",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/det.png",
+   "record": "10-3"
+  },
+  "homeTeam": {
+   "slug": "vikings",
+   "name": "Minnesota Vikings",
+   "shortName": "MIN",
+   "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/min.png",
+   "record": "10-3"
+  },
+  "network": "NBC",
+  "projection": {
+   "margin": 1.4,
+   "fairSpreadHome": -1.4,
+   "total": 45.3,
+   "homePoints": 23.3,
+   "awayPoints": 21.9,
+   "homeWinProb": 0.663,
+   "parts": {
+    "ratings": -1.3,
+    "homeField": 1.8,
+    "quarterback": 0.9,
+    "rest": 0,
+    "environmentTotal": 1.7,
+    "quarterbackTotal": 1
+   }
+  },
+  "market": {
+   "spreadHome": -4.5,
+   "total": 45,
+   "moneyline": {
+    "home": -210,
+    "away": 176
+   },
+   "fairMargin": 5.27,
+   "fairTotal": 45,
+   "fairHomeWin": 0.663,
+   "books": 12
+  },
+  "quarterbacks": {
+   "home": {
+    "starter": "Kirk Cousins",
+    "changed": false
+   },
+   "away": {
+    "starter": "Jared Goff",
+    "changed": false
+   }
+  },
+  "units": {
+   "home": {
+    "passOffense": {
+     "grade": 42,
+     "rank": 23
+    },
+    "rushOffense": {
+     "grade": 32,
+     "rank": 29
+    },
+    "passProtection": {
+     "grade": 54,
+     "rank": 16
+    },
+    "passDefense": {
+     "grade": 71,
+     "rank": 4
+    },
+    "rushDefense": {
+     "grade": 56,
+     "rank": 11
+    },
+    "passRush": {
+     "grade": 96,
+     "rank": 1
+    }
+   },
+   "away": {
+    "passOffense": {
+     "grade": 72,
+     "rank": 2
+    },
+    "rushOffense": {
+     "grade": 57,
+     "rank": 13
+    },
+    "passProtection": {
+     "grade": 61,
+     "rank": 9
+    },
+    "passDefense": {
+     "grade": 49,
+     "rank": 17
+    },
+    "rushDefense": {
+     "grade": 47,
+     "rank": 18
+    },
+    "passRush": {
+     "grade": 53,
+     "rank": 14
+    }
+   },
+   "mismatches": [
+    {
+     "offense": "passProtection",
+     "defense": "passRush",
+     "offenseTeam": "DET",
+     "defenseTeam": "MIN",
+     "offenseGrade": 61,
+     "defenseGrade": 96,
+     "gap": -35
+    }
+   ]
+  },
+  "talent": {
+   "matchups": [
+    {
+     "offenseTeam": "DET",
+     "defenseTeam": "MIN",
+     "offense": "receivers",
+     "defense": "coverage",
+     "offenseGrade": 85.9,
+     "defenseGrade": 80.4,
+     "edge": 5.4,
+     "size": "edge",
+     "favours": "DET"
+    },
+    {
+     "offenseTeam": "MIN",
+     "defenseTeam": "DET",
+     "offense": "quarterback",
+     "defense": "pass defense",
+     "offenseGrade": 80,
+     "defenseGrade": 84.5,
+     "edge": -3.5,
+     "size": "edge",
+     "favours": "DET"
+    },
+    {
+     "offenseTeam": "DET",
+     "defenseTeam": "MIN",
+     "offense": "quarterback",
+     "defense": "pass defense",
+     "offenseGrade": 86.1,
+     "defenseGrade": 83.8,
+     "edge": 3.3,
+     "size": "edge",
+     "favours": "DET"
+    },
+    {
+     "offenseTeam": "MIN",
+     "defenseTeam": "DET",
+     "offense": "pass protection",
+     "defense": "pass rush",
+     "offenseGrade": 80.1,
+     "defenseGrade": 86.5,
+     "edge": -3.3,
+     "size": "edge",
+     "favours": "DET"
+    },
+    {
+     "offenseTeam": "MIN",
+     "defenseTeam": "DET",
+     "offense": "receivers",
+     "defense": "coverage",
+     "offenseGrade": 85,
+     "defenseGrade": 82.4,
+     "edge": 2.5,
+     "size": "even",
+     "favours": null
+    }
+   ],
+   "leansTo": "DET",
+   "overall": {
+    "home": 82.7,
+    "away": 85
+   }
+  },
+  "ats": {
+   "home": {
+    "team": "MIN",
+    "games": 13,
+    "su": {
+     "w": 10,
+     "l": 3,
+     "t": 0
+    },
+    "ats": {
+     "w": 7,
+     "l": 6,
+     "p": 0
+    },
+    "suPct": 0.769,
+    "atsPct": 0.538,
+    "gap": -0.231,
+    "avgCover": 2.4,
+    "avgLine": -1.7,
+    "last5": "WLWWL"
+   },
+   "away": {
+    "team": "DET",
+    "games": 13,
+    "su": {
+     "w": 10,
+     "l": 3,
+     "t": 0
+    },
+    "ats": {
+     "w": 6,
+     "l": 6,
+     "p": 1
+    },
+    "suPct": 0.769,
+    "atsPct": 0.5,
+    "gap": -0.269,
+    "avgCover": 2.1,
+    "avgLine": -4,
+    "last5": "WWLWL"
+   },
+   "flags": []
+  },
+  "situations": [
+   {
+    "key": "divisionRoadDog",
+    "team": "DET",
+    "weight": 0,
+    "label": "Division road underdog",
+    "note": "Road underdogs in division games are 733-640 against the spread since 2003 (53.4%), a lean too small to bet on its own."
+   }
+  ],
+  "environment": {
+   "indoor": true,
+   "venue": "U.S. Bank Stadium",
+   "city": "Minneapolis",
+   "country": null,
+   "neutral": false,
+   "roof": "dome",
+   "located": true,
+   "temp": null,
+   "wind": null,
+   "gust": null,
+   "precip": null,
+   "hoursOut": null,
+   "source": null,
+   "label": "Indoors at U.S. Bank Stadium"
+  },
+  "coaches": {
+   "home": "Kevin O'Connell",
+   "away": "Dan Campbell"
+  },
+  "injuries": {
+   "away": {
+    "out": 6,
+    "doubtful": 0,
+    "questionable": 2,
+    "ir": 3,
+    "other": 1,
+    "total": 12,
+    "quarterbacks": [],
+    "quarterbackStatuses": []
+   },
+   "home": {
+    "out": 0,
+    "doubtful": 0,
+    "questionable": 1,
+    "ir": 3,
+    "other": 0,
+    "total": 4,
+    "quarterbacks": [],
+    "quarterbackStatuses": []
+   },
+   "ok": true,
+   "stale": false,
+   "generatedAt": "2026-12-18T23:18:50.637Z"
+  },
+  "picks": {
+   "runline": {
+    "tier": "tracking",
+    "market": {
+     "type": "runline",
+     "line": 4.5,
+     "priceAmerican": -110
+    },
+    "selection": {
+     "side": "away",
+     "team": "DET",
+     "label": "DET +4.5",
+     "priceLabel": "-110 at BetRivers"
+    },
+    "modelProb": 0.5
+   },
+   "total": {
+    "tier": "tracking",
+    "market": {
+     "type": "total",
+     "line": 45,
+     "priceAmerican": -106
+    },
+    "selection": {
+     "side": "over",
+     "team": null,
+     "label": "Over 45",
+     "priceLabel": "-106 at Caesars"
+    },
+    "modelProb": 0.5
+   }
+  }
+ }
+]
