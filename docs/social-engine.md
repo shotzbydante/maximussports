@@ -69,6 +69,7 @@ The queue (`/dashboard/social`) has one tab per format. Each tab has its own Mak
 | Tonight's top play | The highest-rated recommended pick of the day, spelled out with its conviction (Top Play, Recommended), plus our call on the game's other market (a lean is labelled Lean, or "No call"). Win chance, break-even and fair price. The best price and book stay on the board. | 4 slides | The same 4 slides + text | `tease_<sport>_<date>` |
 | Final tonight | The same recap, the night the games end. Graded in the engine from ESPN finals because the settle crons run hours later. Same bar: winning markets only, nothing on a losing night. | 4 to 5 slides | Up to 4 slides + text | `night_<sport>_<date>` |
 | Explainers | How the picks are priced and graded (`api/_lib/social/explainers.js`). One topic a week, in rotation. | 5 to 6 slides | A thread, slides on the first post | `explainer_<topic>` |
+| The Top 5 | Today's recommended picks across every sport on one ranked board (see the last section). | 4 slides | Up to 4 slides + text | `board_<date>` |
 | Scorecard | Visitors, emails and sign-ups per format and per campaign, from PostHog | | | |
 
 - Result posts on X carry `21+ · Problem? 1-800-GAMBLER`. Instagram captions already carry the help line.
@@ -77,3 +78,18 @@ The queue (`/dashboard/social`) has one tab per format. Each tab has its own Mak
 - Migration: `docs/social-formats-migration.sql` (one new settings column and two unique indexes). The tabs and Make buttons work without it; saving an automation needs it.
 - Scorecard needs `POSTHOG_PERSONAL_API_KEY` in Vercel (a PostHog personal API key with the Query Read scope). Optional `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST`. Without the key it shows what was sent only.
 - A night result and the next morning's Called It cover the same slate. Run one or the other for a sport on Instagram, or keep the night result to X.
+
+## The daily slate after the Dec 18 content analysis
+
+Organic reach and follows came from forward-looking, multi-game, named posts (the MNF preview, the themed bundles). Daily receipts and the single-game Top Play did not: 58 to 181 organic views and no follows. So the feed is at most two posts a day:
+
+| When (PT) | Post | Tab |
+|---|---|---|
+| 6:00 AM, Mon + Thu | One merged receipts post, every league | Called It, "All sports (merged)" |
+| 10:00 AM, daily | **The Top 5**: today's board, ranked | The Top 5 |
+| 1:00 PM, Tue | Beat the Close | Beat the Close |
+
+- **The Top 5** (`kind: 'board'`, `api/_lib/social/board.js`): recommended picks (Top Play and tier 2) on games that start today and have not started (45 minutes clear of the posting time), one a game, ranked by tier and then by our win chance. No sport takes more than three places when two sports are playing. Four slides: cover (the No. 1 call, the rest of the list, last week's record when it is a winning one), the full board, why No. 1 leads, the closing slide. Fewer than 3 picks is not a board: the daily job then lines up the single top play in its place (`createBoardPost` with `fallback`), and with none nothing posts. An NBA pick's `slate_date` can be the day before its game, so the board reads both slates and goes by start time. Link tag `board_<date>`. Automation: `social_settings.formats.board { enabled, hour, minute }`.
+- **The merged recap** (`sport: 'all'`, `buildAllDeck` in `calledIt.js`): each league is graded by its own rules, the ones with a winning market share one deck, and a league with none is left out. The lead line is the single best record across them; the misses of every shown market are on slide 2. It waits while any league is still being graded. Setting: `social_settings.daily.all` (same fields as a sport). While it is on, the per-sport recaps are not drawn. Link tag `called_it_all_<date>`.
+- The single-game tease stays as a tab for hand-made posts and as the thin-day fallback; its daily automations are off.
+- Copy rules that did not change: a lock is a time and a price, never a promise; no "price beats the market" hook (the engines pick the most likely outcome); live leagues only (NFL, NBA, men's college hoops while MLB is out of season).

@@ -330,13 +330,14 @@ export const FORMATS = {
   night: { label: 'Final tonight', shift: 3 },
   explainer: { label: 'Explainers', shift: 2 },
   beat_close: { label: 'Beat the Close', shift: 1 },
+  board: { label: 'The Top 5', shift: 1 },
 };
 export const FORMAT_KEYS = Object.keys(FORMATS);
 export const formatOf = (kind) => (FORMATS[kind] ? kind : 'called_it');
 
 /** The (up to four) slides X carries, by name: the cover first, then the ones that prove the most. */
 export function pickXSlides(names) {
-  const wanted = ['cover', 'misses', 'beat', 'short', 'calls', 'why', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'p1', 'p2', 'p3', 'cta'];
+  const wanted = ['cover', 'board', 'top', 'misses', 'beat', 'short', 'calls', 'why', 'list1', 'spotlight1', 'teams', 'spotlight2', 'list2', 'p1', 'p2', 'p3', 'cta'];
   return wanted.filter((n) => names.includes(n)).slice(0, 4);
 }
 

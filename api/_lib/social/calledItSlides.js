@@ -108,7 +108,7 @@ function gameRow(r, i, logos, compact, dimMisses = true) {
   return `<div class="row" style="gap:12px;height:${h}px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}${r.won || !dimMisses ? '' : 'opacity:.45'}">
   ${badge(r.away, 50, logos)}<span style="font-size:16px;color:#a3b0c2;font-weight:800">@</span>${badge(r.home, 50, logos)}
   <div style="flex:1;margin-left:10px;min-width:0"><div class="m" style="font-size:29px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.pick)}</div>
-    <div style="font-size:18px;color:#7a8aa1;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.away.name)} ${r.awayScore ?? ''}, ${esc(r.home.name)} ${r.homeScore ?? ''}</div></div>
+    <div style="font-size:18px;color:#7a8aa1;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.sportLabel ? `<b style="color:#52637d">${esc(r.sportLabel)}</b> · ` : ''}${esc(r.away.name)} ${r.awayScore ?? ''}, ${esc(r.home.name)} ${r.homeScore ?? ''}</div></div>
   ${right}
   <span style="margin-left:10px">${r.won ? check(42) : r.push ? push(42) : cross(42)}</span></div>`;
 }
@@ -286,7 +286,7 @@ function spotlightSlide(deck, a, cfg, r) {
       <div class="m hc num" style="font-size:58px;line-height:1;letter-spacing:-.035em">${esc(n)}</div>
       <div class="lab" style="margin-top:12px;font-size:16px">${esc(t)}</div></div>`).join('')}
   </div>
-  ${foot(a, `${deck.sportLabel} · ${deck.day}`)}`);
+  ${foot(a, `${r.sportLabel ?? deck.sportLabel} · ${deck.day}`)}`);
 }
 
 /**
@@ -323,7 +323,7 @@ function ctaSlide(deck, a, cfg) {
   <div style="position:absolute;left:68px;right:68px;top:620px;text-align:center">
     <div class="kick hot">${deck.variant === 'night' ? 'Tomorrow\'s board is next' : 'Today\'s board is up'}</div>
     <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Next slate.<br><span class="ht">Same receipts.</span></div>
-    <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:28px">Every ${esc(deck.sportLabel)} pick posted before ${esc(cfg.start)},<br>graded in public, win or lose.</div>
+    <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:28px">Every ${deck.sport === 'all' ? '' : `${esc(deck.sportLabel)} `}pick posted before ${esc(cfg.start)},<br>graded in public, win or lose.</div>
     <div class="card m" style="display:inline-block;margin-top:40px;padding:24px 40px;font-size:34px">${esc(host)}</div>
     <div style="font-size:24px;color:var(--soft);margin-top:22px">Link in bio · 21+ · Please bet responsibly</div>
   </div>

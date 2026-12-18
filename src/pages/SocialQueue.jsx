@@ -36,15 +36,18 @@ const SKIP_TEXT = {
   unknown_topic: 'pick a topic',
   too_few_closed: 'too few recommended spreads and totals had a closing line that week',
   did_not_beat_close: 'more recommended picks closed on a worse number than a better one that week',
+  board_too_thin: 'fewer than 3 recommended picks are left on today\'s board that have not started',
 };
 const TABS = [
   { key: 'called_it', label: 'Called It', blurb: 'Morning recap of what we got right' },
-  { key: 'tease', label: 'Tonight\'s top play', blurb: 'Evening tease that sends people to the board' },
+  { key: 'board', label: 'The Top 5', blurb: 'Daily hero: today\'s board, ranked' },
+  { key: 'tease', label: 'Tonight\'s top play', blurb: 'One game: the fallback on a thin day' },
   { key: 'night', label: 'Final tonight', blurb: 'Results the same night' },
   { key: 'explainer', label: 'Explainers', blurb: 'How the picks work, weekly' },
   { key: 'beat_close', label: 'Beat the Close', blurb: 'Weekly: locked line vs closing line' },
   { key: 'scorecard', label: 'Scorecard', blurb: 'Which format brings people in' },
 ];
+const ALL_LABEL = 'All sports (merged)';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 async function api(method, body, query = '') {
@@ -85,7 +88,8 @@ function xSlides(slides) {
 
 function postTitle(post, sports) {
   const d = post.deck || {};
-  const sport = sports[post.sport] || post.sport?.toUpperCase() || 'Recap';
+  const sport = post.sport === 'all' ? 'All sports' : sports[post.sport] || post.sport?.toUpperCase() || 'Recap';
+  if (post.kind === 'board') return d.top ? `${d.name}: ${d.top.call} leads · ${d.day}` : `Top 5 · ${post.slate_date}`;
   if (post.kind === 'tease') return d.away ? `${sport} top play: ${d.away.name} at ${d.home.name} · ${d.day}` : `${sport} top play · ${post.slate_date}`;
   if (post.kind === 'night') return `${sport}: final tonight · ${d.day ?? post.slate_date}`;
   if (post.kind === 'explainer') return `Explainer: ${d.topicLabel ?? post.title}`;
@@ -570,6 +574,7 @@ export default function SocialQueue() {
                   <span className={styles.lbl}>Sport</span>
                   <select className={styles.input} value={make.sport} onChange={(e) => setMake({ ...make, sport: e.target.value })}>
                     {Object.entries(sports).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    <option value="all">{ALL_LABEL}</option>
                   </select>
                 </label>
                 <label className={styles.field}>
@@ -601,16 +606,50 @@ export default function SocialQueue() {
               Drawn from 3 AM Pacific for each sport, in the window and look set here. <b>How often</b>: receipts are proof, not reach, so the content plan runs them twice a week (<b>Mon + Thu</b>); on the off days nothing is drawn. On a twice-weekly or weekly cadence, <b>Auto</b> covers every slate since the previous posting day (Monday: Thu–Sun, Thursday: Mon–Wed). Every day, <b>Auto</b> recaps yesterday and stretches to 2 or 3 days when one night is too thin to celebrate. Every recap opens with its best record line and puts the misses on slide 2. <b>Rotate</b> moves each sport through the colours so no two sports match on a day and the grid stays mixed. Each recap gets its own headline, a line on the day before, and a slide on where the highlighted teams stand. A sport switched <b>on</b> posts by itself at its time. Switched <b>off</b>, its recap waits in the queue for you.
             </p>
             <div className={styles.dailyHead} aria-hidden="true"><span>Sport</span><span>Time (PT)</span><span>How often</span><span>Window</span><span>Background</span><span>Text colour</span><span>Mascot</span><span>Status</span></div>
+            {daily && <DailyRow label={ALL_LABEL} value={daily.all ?? {}} saved={settings.daily?.all} onChange={(v) => setDaily({ ...daily, all: v })} />}
+            <p className={styles.dim}>
+              <b>{ALL_LABEL}</b> is one receipts post for every league: each sport is graded by its own rules, the ones with a winning market share a deck, and the lead line is the single best record across them. While it is on, the per-sport recaps below are not drawn, so the feed gets one proof post a morning instead of two that split the same followers.
+            </p>
             {daily && Object.entries(sports).map(([k, label]) => (
               <DailyRow key={k} label={label} value={daily[k] ?? {}} saved={settings.daily?.[k]} onChange={(v) => setDaily({ ...daily, [k]: v })} />
             ))}
             {xCheck}
             <div className={styles.actions}>
               {(dirtyDaily || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
-              <button type="button" className={styles.primary} disabled={busy || !(dirtyDaily || dirtyX)} onClick={() => saveAuto(Object.entries(daily).filter(([, v]) => v.enabled).map(([k]) => sports[k]), 'recaps')}>Save daily settings</button>
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyDaily || dirtyX)} onClick={() => saveAuto(Object.entries(daily).filter(([k, v]) => v.enabled && (k === 'all' || !daily.all?.enabled)).map(([k]) => (k === 'all' ? ALL_LABEL : sports[k])), 'recaps')}>Save daily settings</button>
             </div>
           </section>
           {queue('Nothing waiting. The next recaps are drawn from 3 AM Pacific, or make one above.', 'Posted and skipped recaps. Posts made in Content Studio are listed there, under Instagram post history.')}
+        </>
+      )}
+
+      {tab === 'board' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make today&apos;s Top 5</h2>
+            <p className={styles.dim}>
+              The daily hero post: today&apos;s highest-rated recommended picks across every sport on one ranked board, the Top Play first. Four slides: the cover (the No. 1 call, the rest of the list and last week&apos;s record), the full board with conviction and win chance, why No. 1 leads, and the closing slide. Only recommended picks on games that have not started make it, one a game, and no sport takes more than three places when two sports are playing. It needs at least 3 picks; with fewer there is no board.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}><span /><span /></div>
+              <StyleFields name="make-board" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'board', slateDate: today(), ...makeLook }, 'Ranking today\'s board and drawing the slides…')}>Make draft</button>
+              <span className={styles.dim}>Built from the picks on the board right now. A game that starts within 45 minutes is left off.</span>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic daily Top 5</h2>
+            <p className={styles.dim}>Off until you turn it on. When on, the board is drawn about 10 minutes before this time, every day, from the picks that will not have started when it posts. On a day with only one or two recommended picks, the single top play (the &ldquo;Tonight&apos;s top play&rdquo; format) goes out in its place; with none, nothing posts and the reason is listed under History.</p>
+            <AutoRow label="Every day" timed value={formats.board ?? { hour: 10, minute: 0 }} saved={settings.formats?.board} onChange={(v) => setFormats({ ...formats, board: v })} onText={(v) => `On: posts itself at ${clock(v.hour, v.minute)} PT`} />
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('board') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('board') || dirtyX)} onClick={() => saveAuto(formats.board?.enabled ? ['the daily Top 5'] : [], 'posting')}>Save Top 5 settings</button>
+            </div>
+          </section>
+          {queue('No Top 5 waiting. Make one above once today\'s picks are on the board.', 'Posted boards, and days when the board was too thin.')}
         </>
       )}
 

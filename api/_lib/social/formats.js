@@ -126,7 +126,7 @@ function booksIn(pick) {
 }
 
 /** The team as the slides want it: ESPN's summary when it loaded, else what the pick carries. */
-function teaseTeam(pick, teams, side) {
+export function teaseTeam(pick, teams, side) {
   const fromEspn = teams?.get?.(String(pick.game_id))?.[side];
   if (fromEspn) return fromEspn;
   const t = pick.rationale?.teams?.[side];
