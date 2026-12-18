@@ -302,6 +302,127 @@ function closeCta(deck, a, cfg) {
   ${foot(a, 'Save this for next week')}`);
 }
 
+
+// ── The Top 5 (daily board) ────────────────────────────────────────────────
+
+/** Three small bars for a row's conviction, in the heat gradient. */
+const bars = (c, light, onCard = true) => `<span class="row" style="gap:5px;align-items:flex-end">${[0, 1, 2].map((i) => `<span style="display:inline-block;width:12px;height:${16 + i * 9}px;border-radius:3px;background:${i < c.bars ? 'linear-gradient(180deg,#ffc24a,#ff781f 55%,#ef3321)' : onCard ? '#e2e8f0' : light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.18)'}"></span>`).join('')}</span>`;
+
+/**
+ * The cover, readable at thumbnail size: the name of the board, the No. 1
+ * call as the biggest type, the record line, then the other calls as a
+ * short ranked list so the slide works alone in the feed.
+ */
+function boardCover(deck, a, cfg) {
+  const light = a.palette.light;
+  const t = deck.top;
+  const rule = light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.14)';
+  const p = deck.proof;
+  const rest = deck.rows.slice(1);
+  return page(a, cfg.field, `
+  <div style="position:absolute;inset:0;background:radial-gradient(70% 40% at 80% 30%, rgba(255,120,31,.20), transparent 70%)"></div>
+  <div style="position:relative">
+    <div class="row" style="gap:22px">${a.logo ? `<img src="${a.logo}" style="height:62px;display:block"><span style="width:2px;height:46px;background:currentColor;opacity:.25"></span>` : ''}
+      <span style="font-size:25px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--soft);white-space:nowrap">Today's board · ${esc(deck.day)}</span></div>
+    <div class="m" style="margin-top:40px;font-size:128px;line-height:.92;letter-spacing:-.045em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(deck.headline[0])} <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(deck.headline[1])}</span></div>
+    <div style="width:180px;height:8px;border-radius:9px;margin-top:24px;background:linear-gradient(90deg,#ff781f,#ef3321)"></div>
+  </div>
+  <div class="card" style="position:absolute;left:68px;right:68px;top:400px;padding:30px 36px 32px;border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e, 0 30px 64px -26px rgba(0,0,0,.6)">
+    <div class="row" style="justify-content:space-between">
+      <div class="row" style="gap:14px"><span class="m hc" style="font-size:40px;line-height:1;letter-spacing:-.02em">No. 1</span>${miniTag(t.sport)}<span class="lab">${esc(t.conviction.label)}</span></div>
+      ${bars(t.conviction, light)}
+    </div>
+    <div class="row" style="gap:22px;margin-top:22px">
+      <div class="row" style="flex-shrink:0">${badge(t.away, 104, a.logos)}<span style="margin-left:-18px">${badge(t.home, 104, a.logos)}</span></div>
+      <div style="min-width:0;flex:1">
+        <div class="m hc num" style="font-size:${fitCall(t.call, 96, 640)}px;line-height:1;letter-spacing:-.035em;white-space:nowrap">${esc(t.call)}</div>
+        <div style="font-size:25px;color:#6b7b93;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.away.name)} at ${esc(t.home.name)} · ${esc(t.tipEt)}</div>
+      </div>
+    </div>
+    ${t.winChance ? `<div class="row" style="gap:14px;margin-top:20px;padding-top:18px;border-top:1.5px solid #edf1f6"><span class="m num" style="font-size:34px;color:#0b1b33">${(t.winChance * 100).toFixed(1)}%</span><span style="font-size:24px;color:#6b7b93">our win chance · locked before the start</span></div>` : ''}
+  </div>
+  <div style="position:absolute;left:68px;right:68px;top:${t.winChance ? 790 : 720}px">
+    ${rest.map((r, i) => `<div class="row" style="gap:18px;height:${rest.length > 3 ? 76 : 86}px;${i ? `border-top:2px solid ${rule};` : ''}">
+      <span class="m num" style="font-size:38px;width:44px;color:var(--soft)">${r.rank}</span>
+      <span class="m" style="flex:1;min-width:0;font-size:${fitCall(r.call, 42, 560)}px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.call)}${r.market === 'total' && r.away.abbr && r.home.abbr ? ` <span style="font-size:24px;font-weight:700;letter-spacing:.02em;color:var(--soft)">${esc(r.away.abbr)} @ ${esc(r.home.abbr)}</span>` : ''}</span>
+      ${miniTag(r.sport)}</div>`).join('')}
+  </div>
+  ${p ? `<div class="row" style="position:absolute;left:68px;right:68px;top:1140px;gap:16px">
+    <span class="pill num" style="font-size:28px;color:var(--green);background:${light ? 'rgba(20,83,45,.08)' : 'rgba(74,222,128,.10)'};border:1.5px solid ${light ? 'rgba(20,83,45,.2)' : 'rgba(74,222,128,.3)'}">${esc(p.record)} on ${esc(p.label)} · ${esc(p.span)}</span></div>` : ''}
+  ${foot({ ...a, logo: null, league: null }, 'Swipe for the full board', true)}`);
+}
+
+function boardRow(r, i, n) {
+  const h = n > 4 ? 158 : n > 3 ? 190 : 230;
+  return `<div class="row" style="gap:20px;height:${h}px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}">
+    <div class="m ${i ? '' : 'hc'} num" style="font-size:64px;line-height:1;letter-spacing:-.04em;width:62px;${i ? 'color:#c3cddb' : ''}">${r.rank}</div>
+    <div class="row" style="flex-shrink:0">${badge(r.away, 68, r.logos)}<span style="margin-left:-12px">${badge(r.home, 68, r.logos)}</span></div>
+    <div style="flex:1;min-width:0">
+      <div class="m num" style="font-size:${fitCall(r.call, 44, 430)}px;line-height:1.05;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.call)}</div>
+      <div style="font-size:20px;color:#7a8aa1;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.away.name)} at ${esc(r.home.name)}</div>
+      <div class="row" style="gap:10px;margin-top:10px">${miniTag(r.sport)}<span style="font-size:19px;font-weight:700;color:#6b7b93">${esc(r.tipEt)}</span></div>
+    </div>
+    <div style="text-align:right;flex-shrink:0;min-width:150px">
+      <div class="row" style="justify-content:flex-end">${bars(r.conviction, false)}</div>
+      <div class="m" style="font-size:21px;margin-top:8px;color:#0b1b33">${esc(r.conviction.label)}</div>
+      ${r.winChance ? `<div class="num" style="font-size:19px;color:#6b7b93;margin-top:2px">${(r.winChance * 100).toFixed(1)}% win chance</div>` : ''}
+    </div></div>`;
+}
+
+function boardList(deck, a, cfg) {
+  const n = deck.rows.length;
+  return page(a, cfg.field, `${header('Ranked', deck.headline)}
+  <div class="m" style="font-size:66px;line-height:1.02;letter-spacing:-.025em;margin-top:40px">Today's board,<br><span class="gt">best first.</span></div>
+  <div class="card" style="margin-top:30px;padding:6px 30px">${deck.rows.map((r, i) => boardRow({ ...r, logos: a.logos }, i, n)).join('')}</div>
+  <div style="position:absolute;left:68px;right:68px;top:1172px;font-size:22px;color:var(--muted);line-height:1.4">Ranked by conviction, then by our win chance. Recommended picks only.</div>
+  ${foot(a, 'Swipe for why No. 1 is No. 1', true)}`);
+}
+
+function boardTop(deck, a, cfg) {
+  const t = deck.top;
+  const why = (t.reasons ?? []).slice(0, 3);
+  return page(a, cfg.field, `${header('No. 1', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Why it leads<br><span class="gt">the board.</span></div>
+  <div class="card" style="margin-top:28px;padding:32px 38px;border:4px solid ${a.palette.frame};box-shadow:0 0 0 8px ${a.palette.frame}2e">
+    <div class="row" style="gap:18px">
+      ${badge(t.away, 84, a.logos)}<span class="m" style="font-size:22px;color:#a3b0c2">@</span>${badge(t.home, 84, a.logos)}
+      <div style="min-width:0;margin-left:6px"><div class="m" style="font-size:30px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.away.name)} at ${esc(t.home.name)}</div>
+      <div style="font-size:22px;color:#6b7b93;margin-top:4px">${esc(t.tipEt)} · ${esc(t.sportLabel)}</div></div>
+    </div>
+    <div class="row" style="justify-content:space-between;align-items:center;gap:24px;margin-top:22px">
+      <div class="m hc num" style="font-size:${fitCall(t.call, 84, 560)}px;line-height:1;letter-spacing:-.03em;white-space:nowrap">${esc(t.call)}</div>
+      ${meter(t.conviction, 1.05)}
+    </div>
+  </div>
+  <div style="margin-top:20px;display:grid;gap:14px">
+    ${why.map((w) => `<div class="glass row" style="padding:20px 28px;gap:18px;align-items:flex-start"><span class="m hot" style="font-size:28px;line-height:1.3">→</span><span style="font-size:${w.length > 110 ? 23 : 26}px;line-height:1.38">${esc(w)}</span></div>`).join('')}
+    ${t.winChance || t.lockedPt ? `<div class="card row" style="padding:22px 34px;justify-content:space-between">
+      ${t.winChance ? `<div><div class="lab">Our win chance</div><div class="m hc num" style="font-size:54px;line-height:1.1">${(t.winChance * 100).toFixed(1)}%</div></div>` : ''}
+      ${t.lockedPt ? `<div style="text-align:right"><div class="lab">Locked</div><div class="m" style="font-size:40px;line-height:1.2">${esc(t.lockedPt)}</div></div>` : ''}</div>` : ''}
+  </div>
+  ${foot(a, t.winChance ? `It loses ${(100 - t.winChance * 100).toFixed(1)}% of the time. Graded either way.` : 'Graded in public either way', true)}`);
+}
+
+function boardCta(deck, a, cfg) {
+  const host = deck.link.replace(/^https?:\/\//, '');
+  const p = deck.proof;
+  return page(a, cfg.field, `
+  <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
+  ${endMark(a, p ? 70 : 90, p ? 320 : 460)}
+  <div style="position:absolute;left:68px;right:68px;top:${p ? 440 : 620}px;text-align:center">
+    <div class="kick hot">Every game, every market</div>
+    <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">The full<br><span class="ht">board.</span></div>
+    ${p ? `<div class="card" style="display:inline-block;margin-top:34px;padding:22px 38px;text-align:center">
+      <div class="lab">${esc(p.label)} · ${esc(p.span)}</div>
+      <div class="m hc" style="font-size:84px;line-height:1.05;letter-spacing:-.03em">${esc(p.record)}</div>
+      <div style="font-size:22px;color:#6b7b93">${p.units > 0 ? '+' : ''}${p.units.toFixed(1)} units · graded in public</div></div>` : ''}
+    <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:30px">Locked before the start.<br>Graded tomorrow, win or lose.</div>
+    <div class="card m" style="display:inline-block;margin-top:32px;padding:24px 40px;font-size:34px">${esc(host)}</div>
+    <div style="font-size:24px;color:var(--soft);margin-top:22px">Link in bio · 21+ · Please bet responsibly</div>
+  </div>
+  ${foot(a, 'Send this to your group chat')}`);
+}
+
 /** Every format's slides in order, each with a name. */
 export function slidesFor(deck, rawAssets, cfg) {
   if (deck.kind === 'tease') {
@@ -311,6 +432,15 @@ export function slidesFor(deck, rawAssets, cfg) {
       ...(deck.calls ? [{ name: 'calls', html: teaseCalls(deck, a, cfg) }] : []),
       { name: 'why', html: teaseWhy(deck, a, cfg) },
       { name: 'cta', html: teaseCta(deck, a, cfg) },
+    ];
+  }
+  if (deck.kind === 'board') {
+    const a = assetsFor(deck, rawAssets);
+    return [
+      { name: 'cover', html: boardCover(deck, a, cfg) },
+      { name: 'board', html: boardList(deck, a, cfg) },
+      { name: 'top', html: boardTop(deck, a, cfg) },
+      { name: 'cta', html: boardCta(deck, a, cfg) },
     ];
   }
   if (deck.kind === 'beat_close') {

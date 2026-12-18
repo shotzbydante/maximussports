@@ -15,7 +15,8 @@ import { getInstagramCredentials } from '../instagramAuth.js';
 import { InstagramError, instagramAccount, instagramLatestMedia, publishCarousel } from './instagram.js';
 import { XError, X_COST_WITH_LINK, X_TEXT_LIMIT, createXPost, createXReply, exchangeXCode, refreshXToken, uploadXImage, xAuthorizeUrl, xClient, xCredits, xLength, xMe } from './x.js';
 import { canSeal, open, seal, sealKeyState } from './seal.js';
-import { SPORTS, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { ALL_KEY, SPORTS, SPORT_KEYS, buildAllDeck, cfgFor, highlightedTeams, buildCaption, buildDeck, buildXText, loadPicks, loadTeams, textProblems } from './calledIt.js';
+import { MIN_BOARD, boardProof, buildBoardCaption, buildBoardDeck, buildBoardXText, chooseBoard, loadBoardPicks } from './board.js';
 import { AUTO_SPANS, AUTO_WINDOW, FORMATS, normalizeWeekdays, ROTATE, nextGround, normalizeDays, palette, proofFile, normalizeStyle, normalizeWindow, pickXSlides, resolveDailyStyle, splitThread } from '../../../src/features/social/calledItStyle.js';
 import { loadTeamSheet } from './teamSheet.js';
 import { slidesFor } from './formatSlides.js';
@@ -41,6 +42,8 @@ const DEFAULT_DAILY = {
   nba: { enabled: false, hour: 10, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
   ncaam: { enabled: false, hour: 11, minute: 30, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
   nfl: { enabled: false, hour: 9, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: null },
+  // The merged recap: one post for every league. While it is on, the per-sport recaps are not drawn.
+  all: { enabled: false, hour: 6, minute: 0, days: 'auto', theme: 'rotate', mascot: '3d', weekdays: [1, 4] },
 };
 
 /**
@@ -54,11 +57,13 @@ const DEFAULT_FORMATS = {
   explainer: { enabled: false, weekday: 3, hour: 11, minute: 0 },
   // Beat the Close: weekly, the 7 slates ending the day before.
   beat_close: { enabled: false, weekday: 2, hour: 10, minute: 0 },
+  // The Top 5: the daily ranked board, every sport, late morning.
+  board: { enabled: false, hour: 10, minute: 0 },
 };
 
 function mergeFormats(saved) {
   const perSport = (kind) => Object.fromEntries(Object.entries(DEFAULT_FORMATS[kind]).map(([k, d]) => [k, { ...d, ...(saved?.[kind]?.[k] ?? {}) }]));
-  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) }, beat_close: { ...DEFAULT_FORMATS.beat_close, ...(saved?.beat_close ?? {}) } };
+  return { tease: perSport('tease'), night: perSport('night'), explainer: { ...DEFAULT_FORMATS.explainer, ...(saved?.explainer ?? {}) }, beat_close: { ...DEFAULT_FORMATS.beat_close, ...(saved?.beat_close ?? {}) }, board: { ...DEFAULT_FORMATS.board, ...(saved?.board ?? {}) } };
 }
 
 export async function readSettings(db) {
@@ -97,7 +102,7 @@ export function publicSettings(s) {
 export async function saveSettings(db, input) {
   const current = await readSettings(db);
   const daily = { ...current.daily };
-  for (const k of Object.keys(SPORTS)) {
+  for (const k of Object.keys(DEFAULT_DAILY)) {
     const v = input?.daily?.[k];
     if (!v) continue;
     const hour = Number(v.hour);
@@ -136,6 +141,7 @@ export async function saveSettings(db, input) {
       const weekday = Number(e.weekday);
       f[key] = { ...f[key], enabled: Boolean(e.enabled), weekday: Number.isInteger(weekday) && weekday >= 0 && weekday <= 6 ? weekday : f[key].weekday, ...clock(e, f[key]) };
     }
+    if (input.formats.board) f.board = { enabled: Boolean(input.formats.board.enabled), ...clock(input.formats.board, f.board) };
     patch.formats = f;
   }
   if (typeof input?.xDailyEnabled === 'boolean') patch.x_daily_enabled = input.xDailyEnabled && Boolean(current.x_refresh_sealed);
@@ -359,9 +365,9 @@ const mascotFile = (cfg, style) => (style.mascot === '2d' ? cfg.mascot.replace('
 
 /** Draws a deck's slides and uploads them. Returns [{ name, path, url }]. */
 async function drawSlides(db, deck, fetcher) {
-  const cfg = SPORTS[deck.sport];
+  const cfg = cfgFor(deck.sport);
   const style = normalizeStyle(deck.style);
-  const folder = deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.kind === 'beat_close' ? 'beat-close' : deck.variant === 'night' ? 'night' : 'called-it';
+  const folder = deck.kind === 'board' ? 'board' : deck.kind === 'tease' ? 'tease' : deck.kind === 'explainer' ? 'explainer' : deck.kind === 'beat_close' ? 'beat-close' : deck.variant === 'night' ? 'night' : 'called-it';
   const [assets, logos] = await Promise.all([
     // An explainer belongs to no league, so it carries no league mark.
     loadBrandAssets(mascotFile(cfg, style), undefined, fetcher, deck.kind === 'explainer' || deck.kind === 'beat_close' ? null : cfg.leagueLogo ?? null, proofFiles(deck, palette(style.theme, style.ink).light)),
@@ -389,20 +395,26 @@ export const calledItTitle = (cfg, slateDate, days) => `Called It · ${cfg.label
  * lineup checks each slate once.
  */
 export async function createCalledItPost(db, { sport, slateDate, days = 1, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fetcher = fetch, log = () => {} }) {
-  const cfg = SPORTS[sport];
+  const cfg = cfgFor(sport);
   if (!cfg) throw new SocialError('bad_sport', `Unknown sport ${sport}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
   // 'auto' (daily): last night, stretching to 2 or 3 days back when one night is too thin to celebrate.
   const spans = normalizeWindow(days) === AUTO_WINDOW ? AUTO_SPANS : [normalizeDays(days)];
   // 'rotate' (daily) takes the opposite ground of the post before it (gridLook).
   const look = await gridLook(db, style, sport, slateDate, 0, scheduledFor ?? new Date());
+  // The merged recap (sport "all") grades every league by its own rules and draws one deck.
+  const all = sport === ALL_KEY;
+  const load = async (s) => (all ? Object.fromEntries(await Promise.all(SPORT_KEYS.map(async (k) => [k, await loadPicks(db, k, slateDate, s)]))) : loadPicks(db, sport, slateDate, s));
+  const build = (p, s, teams) => (all
+    ? buildAllDeck({ slateDate, picksBySport: p, teamsBySport: teams ?? {}, days: s, style: look })
+    : buildDeck({ sport, slateDate, picks: p, teams: teams ?? new Map(), days: s, style: look }));
   let span = spans[0];
-  let picks = [];
+  let picks = all ? {} : [];
   let deck = { skip: 'no_picks' };
   for (const s of spans) {
-    const p = await loadPicks(db, sport, slateDate, s);
+    const p = await load(s);
     // Grade first without team names: most days that settle it, with no outside calls.
-    const d = buildDeck({ sport, slateDate, picks: p, teams: new Map(), days: s, style: look });
+    const d = build(p, s, null);
     span = s;
     picks = p;
     deck = d;
@@ -412,7 +424,13 @@ export async function createCalledItPost(db, { sport, slateDate, days = 1, style
   const title = calledItTitle(cfg, slateDate, span);
   const base = { platform: 'instagram', content_type: 'carousel', title, content_studio_section: SECTION, template_type: SECTION, generated_by: 'social_engine', triggered_by: origin === 'daily' ? 'cron_daily' : 'dashboard', kind: 'called_it', sport, slate_date: slateDate, origin };
 
-  if (!deck.skip) deck = buildDeck({ sport, slateDate, picks, teams: await loadTeams(sport, picks.map((p) => p.game_id), fetcher), days: span, style: look });
+  if (!deck.skip) {
+    // Names and logos only for the leagues that made the deck.
+    const teams = all
+      ? Object.fromEntries(await Promise.all(deck.sports.map(async (k) => [k, await loadTeams(k, picks[k].map((p) => p.game_id), fetcher)])))
+      : await loadTeams(sport, picks.map((p) => p.game_id), fetcher);
+    deck = build(picks, span, teams);
+  }
   if (deck.skip) {
     log('called_it_skip', { sport, slateDate, days: span, reason: deck.skip });
     if (origin === 'daily' && deck.skip === 'no_winning_market') {
@@ -421,7 +439,7 @@ export async function createCalledItPost(db, { sport, slateDate, days = 1, style
     return { skip: deck.skip };
   }
   // Where the highlighted teams stand: best effort, never blocks the post.
-  deck.teamSheet = await loadTeamSheet(sport, cfg.espn, highlightedTeams(deck.rows), fetcher).catch(() => []);
+  deck.teamSheet = all ? [] : await loadTeamSheet(sport, cfg.espn, highlightedTeams(deck.rows), fetcher).catch(() => []);
 
   const caption = buildCaption(deck);
   const xText = buildXText(deck);
@@ -660,12 +678,13 @@ export async function rebuildPost(db, id, opts = {}) {
   if (post.kind === 'night') return createNightPost(db, { ...common, force: true });
   if (post.kind === 'explainer') return createExplainerPost(db, { ...common, topic: post.deck?.topic });
   if (post.kind === 'beat_close') return createBeatClosePost(db, common);
+  if (post.kind === 'board') return createBoardPost(db, { ...common, fallback: false });
   return createCalledItPost(db, { ...common, days: opts.days ?? post.deck?.days ?? 1 });
 }
 
 // ── The other formats ──────────────────────────────────────────────────────
 
-const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer', beat_close: 'Beat the Close' };
+const FOLDER = { tease: 'Top play', night: 'Final tonight', explainer: 'Explainer', beat_close: 'Beat the Close', board: 'Top 5' };
 
 /** Checks the text, draws the slides and stores one post of any format. */
 async function storePost(db, { kind, sport, slateDate, title, deck, caption, xText, origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log }) {
@@ -803,4 +822,44 @@ export async function createBeatClosePost(db, { slateDate, style = null, sendIns
   const look = await gridLook(db, style, first.sport, slateDate, FORMATS.beat_close.shift, scheduledFor ?? now);
   const deck = buildBeatCloseDeck({ slateDate, picks, teamsBySport, style: look, now });
   return storePost(db, { kind: 'beat_close', sport: null, slateDate, title, deck, caption: buildBeatCloseCaption(deck), xText: buildBeatCloseXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
+}
+
+/**
+ * The Top 5 (daily hero): today's highest-rated recommended picks across
+ * every sport, ranked, as of the time the post goes out. Returns { post } or
+ * { skip }. With fewer than MIN_BOARD picks there is no board; when
+ * `fallback` is on (the daily job) the single top play is posted in its
+ * place, so a thin day still gets its one forward-looking post.
+ */
+export async function createBoardPost(db, { slateDate, style = null, sendInstagram = true, origin = 'manual', status = 'draft', scheduledFor = null, xEnabled = false, fallback = false, fetcher = fetch, log = () => {}, now = new Date() }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(slateDate))) throw new SocialError('bad_date', 'Pick a date.');
+  const title = `${FOLDER.board} · ${slateDate}`;
+  const at = scheduledFor ? new Date(scheduledFor) : now;
+  const chosen = chooseBoard(await loadBoardPicks(db, slateDate), slateDate, at);
+  if (chosen.length < MIN_BOARD) {
+    const skip = chosen.length ? 'board_too_thin' : 'no_recommended_pick';
+    log('board_skip', { slateDate, reason: skip, picks: chosen.length });
+    if (origin === 'daily') {
+      await recordSkip(db, { kind: 'board', sport: null, slateDate, title, message: chosen.length
+        ? `Only ${chosen.length} recommended pick${chosen.length > 1 ? 's were' : ' was'} left on today's board (a Top 5 needs ${MIN_BOARD}), so the single top play was lined up in its place.`
+        : 'No recommended pick was on today\'s board that had not started, so there is no post.' });
+    }
+    if (fallback && chosen.length) {
+      const r = await createTeasePost(db, { sport: chosen[0].sport, slateDate: chosen[0].slate_date ?? slateDate, style, sendInstagram, origin, status, scheduledFor, xEnabled, fetcher, log, now: at }).catch(() => null);
+      if (r?.post) return r;
+    }
+    return { skip };
+  }
+  const sports = [...new Set(chosen.map((p) => p.sport))];
+  const teamsBySport = {};
+  const week = [];
+  const yesterday = new Date(`${slateDate}T12:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  await Promise.all([
+    ...sports.map(async (sp) => { teamsBySport[sp] = await loadTeams(sp, chosen.filter((p) => p.sport === sp).map((p) => p.game_id), fetcher); }),
+    ...SPORT_KEYS.map(async (sp) => { week.push(...await loadPicks(db, sp, yesterday.toISOString().slice(0, 10), 7).catch(() => [])); }),
+  ]);
+  const look = await gridLook(db, style, chosen[0].sport, slateDate, FORMATS.board.shift, scheduledFor ?? now);
+  const deck = buildBoardDeck({ date: slateDate, picks: chosen, teamsBySport, proof: boardProof(week), style: look, now });
+  return storePost(db, { kind: 'board', sport: null, slateDate, title, deck, caption: buildBoardCaption(deck), xText: buildBoardXText(deck), origin, status, scheduledFor, xEnabled, sendInstagram, fetcher, log });
 }

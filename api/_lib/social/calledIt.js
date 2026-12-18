@@ -39,6 +39,20 @@ export const SPORTS = {
 };
 export const SPORT_KEYS = Object.keys(SPORTS);
 
+/**
+ * The merged recap (content analysis, Dec 18 2026): one receipts post for
+ * every league, because two recaps on one morning split the same followers.
+ * Not a sport: it has no picks of its own, only the words and looks the
+ * merged deck is drawn with.
+ */
+export const ALL_KEY = 'all';
+export const ALL_SPORTS = {
+  key: ALL_KEY, label: 'All sports', field: 'court', mascot: 'basketball-3d.webp', tiers: [],
+  path: '/record', start: 'the start', end: 'final score', emoji: '🧾', tags: ['#SportsBetting', '#SportsPicks'], nameField: 'name', noun: 'night',
+};
+/** The config a deck is written and drawn with: a sport's, or the merged recap's. */
+export const cfgFor = (sport) => (sport === ALL_KEY ? ALL_SPORTS : SPORTS[sport]);
+
 /** A market needs at least this many wins, and more wins than losses, to be celebrated. */
 export const MIN_WINS = 3;
 /** Top Play and Over/Under splits are smaller samples. */
@@ -380,6 +394,70 @@ export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = nu
   };
 }
 
+/** A sport's stat line with the sport in it: "NBA overs", "recommended college hoops spreads". Pure. */
+function sportedLabel(cfg, st) {
+  const sport = /^[A-Z][a-z]/.test(cfg.label) ? cfg.label.charAt(0).toLowerCase() + cfg.label.slice(1) : cfg.label;
+  if (st.id === 'top') return `${sport} Top Plays`;
+  if (/^recommended /.test(st.label)) return `recommended ${sport} ${st.label.replace(/^recommended /, '')}`;
+  return `${sport} ${st.label.toLowerCase()}`;
+}
+
+/**
+ * One recap for every league: each sport is graded by its own rules
+ * (buildDeck), the sports with a winning market are merged, and a sport with
+ * none is left out, as a losing market is inside one sport. The lead line is
+ * the single best record across the leagues; the misses of every shown
+ * market stay on slide 2. `picksBySport` and `teamsBySport` are keyed by
+ * sport. Returns the deck or { skip }.
+ */
+export function buildAllDeck({ slateDate, picksBySport, teamsBySport = {}, days = 1, style = null }) {
+  const span = normalizeDays(days);
+  const built = SPORT_KEYS.map((k) => buildDeck({ sport: k, slateDate, picks: picksBySport?.[k] ?? [], teams: teamsBySport[k] ?? new Map(), days: span, style }));
+  // A league still being graded holds the whole recap back: the merged record must not change after it posts.
+  if (built.some((d) => d.skip === 'not_graded_yet')) return { skip: 'not_graded_yet' };
+  const decks = built.filter((d) => !d.skip);
+  if (!decks.length) return { skip: built.every((d) => d.skip === 'no_picks') ? 'no_picks' : 'no_winning_market' };
+  const cfg = ALL_SPORTS;
+  const stats = decks.flatMap((d) => d.stats.map((st) => ({ ...st, sport: d.sport, label: sportedLabel(SPORTS[d.sport], st) })))
+    .sort((a, b) => b.score - a.score || b.units - a.units);
+  // The ticker under the hero shows each league once before any league twice.
+  const hero = stats[0];
+  const firsts = decks.filter((d) => d.sport !== hero.sport).map((d) => stats.find((st) => st.sport === d.sport)).filter(Boolean);
+  const ordered = [hero, ...firsts, ...stats.filter((st) => st !== hero && !firsts.includes(st))];
+  const rows = decks.flatMap((d) => d.rows.map((r) => ({ ...r, sport: d.sport, sportLabel: d.sportLabel })))
+    .sort((a, b) => Number(b.won) - Number(a.won) || b.margin - a.margin);
+  // One spotlight a league first, so the highlights are not all one sport.
+  const wins = rows.filter((r) => r.won && r.margin > 0);
+  const spot = [];
+  for (const d of decks) { const r = wins.find((x) => x.sport === d.sport); if (r) spot.push(r); }
+  const spotlights = [...spot, ...wins.filter((r) => !spot.includes(r))].slice(0, MAX_SPOTLIGHTS);
+  return {
+    version: 1,
+    kind: 'called_it',
+    sport: ALL_KEY,
+    sportLabel: decks.length === 1 ? decks[0].sportLabel : cfg.label,
+    sports: decks.map((d) => d.sport),
+    slateDate,
+    days: span,
+    fromDate: windowStart(slateDate, span),
+    day: dayLabel(slateDate, span),
+    period: span === 1 ? dayLabel(slateDate, 1) : `the last ${span} days (${dayLabel(slateDate, span)})`,
+    variant: null,
+    headline: headlineFor(ALL_KEY, slateDate),
+    subtitle: subtitleFor(cfg, slateDate, span, rows),
+    teamSheet: [],
+    style,
+    hero,
+    stats: ordered,
+    rows,
+    misses: decks.reduce((n, d) => n + d.misses, 0),
+    spotlights,
+    totalUnits: Math.round(decks.reduce((u, d) => u + d.totalUnits, 0) * 10) / 10,
+    link: `${SITE}${cfg.path}`,
+    builtAt: new Date().toISOString(),
+  };
+}
+
 // ── Text ───────────────────────────────────────────────────────────────────
 
 const statLine = (st) => `${st.record} on ${st.label} (${unitsText(st.units)})`;
@@ -411,6 +489,8 @@ const inlineLabel = (label) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLo
  * plan (Dec 14 2026) opens every receipts post with this. Pure.
  */
 export function heroLine(deck, st = deck.hero) {
+  // A merged recap's lines already name their sport.
+  if (deck.sport === ALL_KEY) return `${st.record} on ${st.label} (${unitsText(st.units)})`;
   const sport = inlineLabel(deck.sportLabel);
   const label = st.id === 'top' ? `${sport} Top Plays`
     : /^recommended /.test(st.label) ? `recommended ${sport} ${st.label.replace(/^recommended /, '')}`
@@ -430,7 +510,7 @@ function windowWords(deck, cfg) {
 export const MAX_TAGS = 5;
 
 export function buildCaption(deck) {
-  const cfg = SPORTS[deck.sport];
+  const cfg = cfgFor(deck.sport);
   const lines = [];
   const span = normalizeDays(deck.days);
   const night = deck.variant === 'night';
@@ -444,7 +524,7 @@ export function buildCaption(deck) {
     lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
   }
   if (deck.stats.length > 1) {
-    lines.push([`📊 ${night ? (cfg.noun === 'night' ? 'Tonight' : 'Today') : `The ${spanWord(cfg, span)}`} in numbers:`, ...deck.stats.map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));
+    lines.push([`📊 ${night ? (cfg.noun === 'night' ? 'Tonight' : 'Today') : `The ${spanWord(cfg, span)}`} in numbers:`, ...deck.stats.slice(0, 6).map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));
   }
   const sheet = (deck.teamSheet ?? []).filter((t) => teamLine(t));
   if (sheet.length) {
@@ -455,7 +535,8 @@ export function buildCaption(deck) {
   lines.push('Which of these did you have? 👇');
   const teamTags = [...new Set(hl.flatMap((r) => [r.away.name, r.home.name]).filter(Boolean).map(tagOf))].slice(0, 2);
   const body = ensureResponsibleLine(lines.join('\n\n'));
-  return `${body}\n\n${[...cfg.tags.slice(0, 2), ...teamTags, '#MaximusSports'].slice(0, MAX_TAGS).join(' ')}`;
+  const leagueTags = deck.sport === ALL_KEY ? ['#SportsBetting', ...(deck.sports ?? []).map((k) => SPORTS[k].tags[0])] : cfg.tags.slice(0, 2);
+  return `${body}\n\n${[...new Set([...leagueTags, ...(deck.sport === ALL_KEY ? [] : teamTags), '#MaximusSports'])].slice(0, MAX_TAGS).join(' ')}`;
 }
 
 /** The X post: under 250 characters as X counts them, with a tagged link. */
@@ -463,7 +544,7 @@ export function buildCaption(deck) {
 export const X_RESPONSIBLE = '21+ · Problem? 1-800-GAMBLER';
 
 export function buildXText(deck) {
-  const cfg = SPORTS[deck.sport];
+  const cfg = cfgFor(deck.sport);
   const span = normalizeDays(deck.days);
   const night = deck.variant === 'night';
   const campaign = night ? `night_${deck.sport}_${deck.slateDate.replace(/-/g, '')}` : `called_it_${deck.sport}_${deck.slateDate.replace(/-/g, '')}${span > 1 ? `_${span}d` : ''}`;

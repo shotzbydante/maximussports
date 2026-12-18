@@ -10,9 +10,9 @@
  * a draft, is the owner's own action in the dashboard.
  */
 import { AUTO_WINDOW, cadenceSpan, normalizeWeekdays } from '../../../src/features/social/calledItStyle.js';
-import { SPORT_KEYS } from './calledIt.js';
+import { ALL_KEY, SPORT_KEYS } from './calledIt.js';
 import { localDate, todayAt, zonedParts } from './clock.js';
-import { createBeatClosePost, createCalledItPost, createExplainerPost, createNightPost, createTeasePost, keepXAlive, readSettings, sendClaimedPost, upcomingExplainer } from './store.js';
+import { createBeatClosePost, createBoardPost, createCalledItPost, createExplainerPost, createNightPost, createTeasePost, keepXAlive, readSettings, sendClaimedPost, upcomingExplainer } from './store.js';
 
 /** A scheduled post this late is not sent: yesterday's missed post must not surprise anyone today. */
 export const MAX_LATE_MS = 6 * 3_600_000;
@@ -37,7 +37,9 @@ export function lineupNeeds({ now, settings, made }) {
     const w = normalizeWeekdays(settings.daily?.[sport]?.weekdays);
     return !w || w.includes(weekday);
   };
-  return SPORT_KEYS.filter((sport) => onToday(sport) && !made.has(`${sport}|${slate}`)).map((sport) => {
+  // The merged recap replaces the per-sport ones while it is on: one receipts post a morning.
+  const keys = settings.daily?.[ALL_KEY]?.enabled ? [ALL_KEY] : SPORT_KEYS;
+  return keys.filter((sport) => onToday(sport) && !made.has(`${sport}|${slate}`)).map((sport) => {
     const d = settings.daily?.[sport] ?? {};
     const slot = todayAt(now, d.hour ?? 10, d.minute ?? 0, tz);
     // Turned on, but the slot is close or gone: make a draft instead of a surprise late post.
@@ -99,6 +101,12 @@ export function formatNeeds({ now, settings, made }) {
     const slot = todayAt(now, b.hour ?? 10, b.minute ?? 0, tz);
     if (weekday === (b.weekday ?? 2) && inSlot(slot)) out.push({ kind: 'beat_close', sport: null, slateDate: yesterday, at: later(slot) });
   }
+  // The Top 5: every day, today's board.
+  const bd = f.board;
+  if (bd?.enabled && !made.has(`board||${today}`)) {
+    const slot = todayAt(now, bd.hour ?? 10, bd.minute ?? 0, tz);
+    if (inSlot(slot)) out.push({ kind: 'board', sport: null, slateDate: today, at: later(slot) });
+  }
   return out;
 }
 
@@ -158,10 +166,10 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
     }
   }
   // 3. The other formats, only for automations the owner has turned on.
-  const anyOn = SPORT_KEYS.some((k) => settings.formats?.tease?.[k]?.enabled || settings.formats?.night?.[k]?.enabled) || settings.formats?.explainer?.enabled || settings.formats?.beat_close?.enabled;
+  const anyOn = SPORT_KEYS.some((k) => settings.formats?.tease?.[k]?.enabled || settings.formats?.night?.[k]?.enabled) || settings.formats?.explainer?.enabled || settings.formats?.beat_close?.enabled || settings.formats?.board?.enabled;
   if (anyOn) {
     const today = localDate(now, tz, 0);
-    const { data: frows } = await db.from('social_posts').select('kind, sport, slate_date').in('kind', ['tease', 'night', 'explainer', 'beat_close']).eq('origin', 'daily').in('slate_date', [...new Set([today, nightSlate(now, tz), localDate(now, tz, -1)])]);
+    const { data: frows } = await db.from('social_posts').select('kind, sport, slate_date').in('kind', ['tease', 'night', 'explainer', 'beat_close', 'board']).eq('origin', 'daily').in('slate_date', [...new Set([today, nightSlate(now, tz), localDate(now, tz, -1)])]);
     const fmade = new Set((frows ?? []).map((r) => `${r.kind}|${r.sport ?? ''}|${r.slate_date}`));
     const xEnabled = Boolean(settings.x_daily_enabled && settings.x_refresh_sealed);
     for (const need of formatNeeds({ now, settings, made: fmade })) {
@@ -171,6 +179,7 @@ export async function runSocialJob({ db, now = new Date(), deadline, log = () =>
         const r = need.kind === 'tease' ? await createTeasePost(db, common)
           : need.kind === 'night' ? await createNightPost(db, common)
             : need.kind === 'beat_close' ? await createBeatClosePost(db, common)
+              : need.kind === 'board' ? await createBoardPost(db, { ...common, fallback: true })
               : await createExplainerPost(db, { ...common, topic: await upcomingExplainer(db) });
         if (r.post) report.lined.push(`${need.kind}:${need.sport ?? 'all'}:${r.post.lifecycle_status}`);
         // "games_not_final" is the normal answer all evening; it is not worth a line every 10 minutes.
