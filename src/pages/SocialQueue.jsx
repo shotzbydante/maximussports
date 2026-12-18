@@ -37,10 +37,13 @@ const SKIP_TEXT = {
   too_few_closed: 'too few recommended spreads and totals had a closing line that week',
   did_not_beat_close: 'more recommended picks closed on a worse number than a better one that week',
   board_too_thin: 'fewer than 3 recommended picks are left on today\'s board that have not started',
+  no_marquee_game: 'no NFL game stands alone in its window on that day (pick a game from the list instead)',
+  no_call_yet: 'the board has no call on that game yet',
 };
 const TABS = [
   { key: 'called_it', label: 'Called It', blurb: 'Morning recap of what we got right' },
   { key: 'board', label: 'The Top 5', blurb: 'Daily hero: today\'s board, ranked' },
+  { key: 'preview', label: 'Game preview', blurb: 'Marquee NFL game: the full breakdown' },
   { key: 'tease', label: 'Tonight\'s top play', blurb: 'One game: the fallback on a thin day' },
   { key: 'night', label: 'Final tonight', blurb: 'Results the same night' },
   { key: 'explainer', label: 'Explainers', blurb: 'How the picks work, weekly' },
@@ -90,6 +93,7 @@ function postTitle(post, sports) {
   const d = post.deck || {};
   const sport = post.sport === 'all' ? 'All sports' : sports[post.sport] || post.sport?.toUpperCase() || 'Recap';
   if (post.kind === 'board') return d.top ? `${d.name}: ${d.top.call} leads · ${d.day}` : `Top 5 · ${post.slate_date}`;
+  if (post.kind === 'preview') return d.name ? `Game preview: ${d.name} · ${d.slot ?? post.slate_date}` : `Game preview · ${post.slate_date}`;
   if (post.kind === 'tease') return d.away ? `${sport} top play: ${d.away.name} at ${d.home.name} · ${d.day}` : `${sport} top play · ${post.slate_date}`;
   if (post.kind === 'night') return `${sport}: final tonight · ${d.day ?? post.slate_date}`;
   if (post.kind === 'explainer') return `Explainer: ${d.topicLabel ?? post.title}`;
@@ -270,7 +274,7 @@ function PostCard({ post, busy, run, x, sports }) {
                       </div>
                     </>
                   )}
-                  {kind !== 'called_it' && <span className={styles.dim}>{kind === 'tease' ? 'Rebuild picks the top play again from the board as it is now.' : kind === 'night' ? 'Rebuild grades tonight again from the final scores.' : 'Rebuild restores the original text.'}</span>}
+                  {kind !== 'called_it' && <span className={styles.dim}>{kind === 'preview' ? 'Rebuild reads the board again and redraws every slide with the numbers as they are now.' : kind === 'tease' ? 'Rebuild picks the top play again from the board as it is now.' : kind === 'night' ? 'Rebuild grades tonight again from the final scores.' : 'Rebuild restores the original text.'}</span>}
                   <div className={styles.actions}>
                     <button type="button" className={styles.btn} disabled={busy} onClick={() => window.confirm('Rebuild from the latest data? Text edits are replaced.') && run({ action: 'rebuild', id: post.id, ...(kind === 'called_it' ? { days } : {}), ...restyle }, 'Drawing again…')}>Rebuild with today&apos;s data</button>
                     <button type="button" className={styles.btn} disabled={busy} onClick={() => run({ action: 'skip', id: post.id })}>Skip</button>
@@ -451,6 +455,8 @@ export default function SocialQueue() {
   const [make, setMake] = useState({ sport: 'nba', slateDate: yesterday(), days: 1 });
   const [makeLook, setMakeLook] = useState({ theme: 'midnight', mascot: '3d', ink: 'auto' });
   const [makeOther, setMakeOther] = useState({ sport: 'ncaam', topic: 'how_we_pick' });
+  const [previewGames, setPreviewGames] = useState(null);
+  const [previewGame, setPreviewGame] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -465,6 +471,11 @@ export default function SocialQueue() {
   }, []);
 
   useEffect(() => { if (admin) load(); }, [admin, load]);
+  // The game picker is loaded when its tab opens: it reads the NFL board, which the other tabs do not need.
+  useEffect(() => {
+    if (!admin || tab !== 'preview' || previewGames) return;
+    api('GET', null, '?view=preview_games').then((d) => setPreviewGames(d.games ?? [])).catch(() => setPreviewGames([]));
+  }, [admin, tab, previewGames]);
   useEffect(() => { if (params.get('notice') || params.get('error')) setParams(tab === 'called_it' ? {} : { tab }, { replace: true }); }, [params, setParams, tab]);
   const pickTab = (key) => { setTab(key); setParams(key === 'called_it' ? {} : { tab: key }, { replace: true }); };
 
@@ -650,6 +661,48 @@ export default function SocialQueue() {
             </div>
           </section>
           {queue('No Top 5 waiting. Make one above once today\'s picks are on the board.', 'Posted boards, and days when the board was too thin.')}
+        </>
+      )}
+
+      {tab === 'preview' && formats && (
+        <>
+          <section className={styles.panel}>
+            <h2>Make a game preview</h2>
+            <p className={styles.dim}>
+              One NFL game, broken down from the same data its game page shows. Seven slides: the cover (both teams and our calls on the spread and the total), our projection against the market, each team&apos;s record against the spread, unit grades with league ranks, position groups head to head, conditions and injuries, and the closing slide. A lean is labelled a lean on every slide and in the caption: it is tracked and graded, but it is not a recommended pick.
+            </p>
+            <div className={styles.makeGrid}>
+              <div className={styles.makeFields}>
+                <label>Game
+                  <select value={previewGame} onChange={(e) => setPreviewGame(e.target.value)}>
+                    <option value="">Today&apos;s marquee game</option>
+                    {(previewGames ?? []).map((g) => <option key={g.gameId} value={g.gameId}>{g.label}</option>)}
+                  </select>
+                </label>
+                <span />
+              </div>
+              <StyleFields name="make-preview" value={makeLook} onChange={setMakeLook} />
+            </div>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => run({ action: 'make', kind: 'preview', slateDate: today(), gameId: previewGame || undefined, ...makeLook }, 'Reading the board and drawing the slides…')}>Make draft</button>
+              <span className={styles.dim}>{previewGames === null ? 'Loading this week\'s games…' : 'A marquee game is one alone in its window: Thursday, Sunday and Monday night, or a Saturday or holiday game. Numbers are the board\'s as of now.'}</span>
+            </div>
+          </section>
+          <section className={styles.panel}>
+            <h2>Automatic previews</h2>
+            <p className={styles.dim}>Off until you turn it on. When on, a day with a marquee NFL game gets that game&apos;s preview as the hero post, at The Top 5&apos;s time and in its place (one hero post a day). Every other day The Top 5 posts as usual. It needs the daily Top 5 to be on.</p>
+            <div className={styles.autoRow}>
+              <label className={styles.dailySport}><input type="checkbox" checked={Boolean(formats.preview?.enabled)} onChange={(e) => setFormats({ ...formats, preview: { enabled: e.target.checked } })} /> <b>Marquee NFL games</b></label>
+              <span className={styles.dim}>{formats.board?.enabled ? `At ${clock(formats.board.hour, formats.board.minute)} PT, The Top 5's time` : 'The daily Top 5 is off, so nothing posts'}</span>
+              <span className={settings.formats?.preview?.enabled ? styles.pillOn : styles.pillOff}>{settings.formats?.preview?.enabled ? 'On: replaces The Top 5 on game days' : 'Off: make drafts by hand'}</span>
+            </div>
+            {xCheck}
+            <div className={styles.actions}>
+              {(dirtyFormat('preview') || dirtyX) && <span className={styles.warn}>Unsaved changes</span>}
+              <button type="button" className={styles.primary} disabled={busy || !(dirtyFormat('preview') || dirtyX)} onClick={() => saveAuto(formats.preview?.enabled ? ['marquee NFL games'] : [], 'game previews')}>Save preview settings</button>
+            </div>
+          </section>
+          {queue('No game preview waiting. Make one above.', 'Posted game previews.')}
         </>
       )}
 

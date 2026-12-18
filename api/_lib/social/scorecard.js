@@ -28,6 +28,7 @@ export function formatOfCampaign(campaign) {
   if (/^explainer_/.test(c)) return 'explainer';
   if (/^beat_the_close/.test(c)) return 'beat_close';
   if (/^board_/.test(c)) return 'board';
+  if (/^preview_/.test(c)) return 'preview';
   if (c === 'x_profile' || c === 'home' || c === 'bio' || c === 'record') return 'profile';
   return 'other';
 }

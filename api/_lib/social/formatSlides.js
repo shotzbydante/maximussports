@@ -21,7 +21,7 @@ function assetsFor(deck, raw) {
 // ── Tease ──────────────────────────────────────────────────────────────────
 
 /** Font size that keeps a call like "William & Mary +1.5" on one line in its card. */
-const fitCall = (text, max, width = 560) => Math.max(36, Math.min(max, Math.floor(width / (String(text).length * 0.56))));
+const fitCall = (text, max, width = 560, min = 36) => Math.max(min, Math.min(max, Math.floor(width / (String(text).length * 0.56))));
 
 /** Conviction as three bars and its label: Top Play fills all three, Lean one. */
 function meter(c, scale = 1) {
@@ -423,6 +423,184 @@ function boardCta(deck, a, cfg) {
   ${foot(a, 'Send this to your group chat')}`);
 }
 
+// ── Game preview (marquee game) ────────────────────────────────────────────
+
+const rule = (a) => (a.palette.light ? 'rgba(11,27,51,.14)' : 'rgba(255,255,255,.14)');
+const callTag = (c) => (c.lean ? 'Lean' : c.conviction.label);
+const matchupLine = (deck, a, size = 68) => `<div class="row" style="gap:16px;margin-top:26px">
+    ${badge(deck.away, size, a.logos)}<span class="m" style="font-size:22px;color:var(--soft)">@</span>${badge(deck.home, size, a.logos)}
+    <div style="min-width:0;margin-left:8px"><div class="m" style="font-size:32px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
+    <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.slot)} · ${esc(deck.tipEt)}${deck.network ? ` · ${esc(deck.network)}` : ''}</div></div>
+  </div>`;
+
+/**
+ * The Face-off cover, as on the tease: team colours split the top, logos
+ * face each other, and our calls on the spread and the total are the
+ * biggest type on the slide, each with its conviction beside it.
+ */
+function previewCover(deck, a, cfg) {
+  const light = a.palette.light;
+  const kick = `${esc(deck.when)} · ${esc(deck.tipEt)}`;
+  const two = deck.calls.length > 1;
+  const row = (c, i) => `<div class="row" style="justify-content:space-between;align-items:flex-end;gap:20px;${i ? `margin-top:18px;padding-top:18px;border-top:2px solid ${rule(a)}` : ''}">
+      <div style="min-width:0">
+        <div class="lab" style="color:var(--soft)">${esc(c.marketName)}</div>
+        <div class="m ${light ? 'ht' : 'hc'} num" style="font-size:${fitCall(c.call, two ? 104 : 140, 640)}px;line-height:1;letter-spacing:-.035em;margin-top:6px;white-space:nowrap">${esc(c.call)}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;padding-bottom:6px">${bars(c.conviction, light, false)}<div class="m" style="font-size:26px;margin-top:8px">${esc(callTag(c))}</div></div>
+    </div>`;
+  return page(a, cfg.field, `
+  <div style="position:absolute;left:0;top:0;width:1080px;height:700px;-webkit-mask-image:linear-gradient(180deg,#000 58%,transparent 100%);mask-image:linear-gradient(180deg,#000 58%,transparent 100%)">
+    <div style="position:absolute;inset:0;background:${esc(deck.away.color)};clip-path:polygon(0 0,620px 0,460px 700px,0 700px)"></div>
+    <div style="position:absolute;inset:0;background:${esc(deck.home.color)};clip-path:polygon(620px 0,1080px 0,1080px 700px,460px 700px)"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(5,12,26,.55) 0%, rgba(5,12,26,.06) 32%, rgba(5,12,26,0) 100%)"></div>
+    <div style="position:absolute;inset:0;background:repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 12px)"></div>
+  </div>
+  <div style="position:relative;color:#fff">${sportTag(deck, { ...a, logo: a.logoWhite ?? a.logo }, `<span style="color:#fff;opacity:.92">${kick}</span>`)}</div>
+  <div style="position:absolute;left:120px;top:214px;text-align:center;width:260px">${disc(deck.away, 260, a.logos)}${deck.away.record ? `<div class="m num" style="font-size:30px;color:#fff;margin-top:22px;text-shadow:0 2px 10px rgba(0,0,0,.5)">${esc(deck.away.record)}</div>` : ''}</div>
+  <div style="position:absolute;right:120px;top:214px;text-align:center;width:260px">${disc(deck.home, 260, a.logos)}${deck.home.record ? `<div class="m num" style="font-size:30px;color:#fff;margin-top:22px;text-shadow:0 2px 10px rgba(0,0,0,.5)">${esc(deck.home.record)}</div>` : ''}</div>
+  <div class="m" style="position:absolute;left:490px;top:294px;width:100px;height:100px;border-radius:50%;background:#0b1b33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;letter-spacing:.06em;box-shadow:0 0 0 6px rgba(255,255,255,.85)">AT</div>
+  <div style="position:absolute;left:68px;right:68px;top:640px">
+    <div class="m" style="font-size:${Math.min(96, fitCall(`${deck.away.name} at ${deck.home.name}`, 96, 1000))}px;line-height:.95;letter-spacing:-.04em;transform:skewX(-8deg);transform-origin:left bottom;white-space:nowrap">${esc(deck.away.name)} <span style="opacity:.55">at</span> <span class="ht" style="filter:drop-shadow(0 8px 22px ${a.palette.itGlow})">${esc(deck.home.name)}.</span></div>
+    <div class="b" style="font-size:29px;margin-top:20px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(deck.slot)}${deck.network ? ` · ${esc(deck.network)}` : ''} · the full breakdown</div>
+    <div style="width:180px;height:8px;border-radius:9px;margin-top:24px;background:linear-gradient(90deg,#ff781f,#ef3321)"></div>
+    <div style="margin-top:30px">${deck.calls.map(row).join('')}</div>
+  </div>
+  ${foot({ ...a, logo: null }, 'Swipe for the numbers behind it', true)}`);
+}
+
+/** Our projection beside the market: the score we expect, then each market's number against the line. */
+function previewNumbers(deck, a, cfg) {
+  const p = deck.projection;
+  const side = (t, pts) => `<div style="flex:1;text-align:center"><div class="row" style="justify-content:center;gap:14px">${badge(t, 60, a.logos)}<span class="m" style="font-size:30px">${esc(t.name)}</span></div>
+      <div class="m hc num" style="font-size:112px;line-height:1;letter-spacing:-.04em;margin-top:10px">${esc(pts)}</div></div>`;
+  const card = (c) => `<div class="card" style="padding:24px 34px">
+      <div class="row" style="justify-content:space-between"><div class="lab">${esc(c.marketName)}</div><div class="row" style="gap:12px">${bars(c.conviction, false)}<span class="lab" style="color:#0b1b33">${esc(callTag(c))}</span></div></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-end;gap:20px;margin-top:10px">
+        <div class="m ${c.lean ? '' : 'hc'} num" style="font-size:${fitCall(c.call, 64, 430)}px;line-height:1;letter-spacing:-.03em;white-space:nowrap">${esc(c.call)}</div>
+        <div style="text-align:right;font-size:24px;line-height:1.35;color:#6b7b93;white-space:nowrap">${c.ours ? `We make it <b style="color:#0b1b33">${esc(c.ours)}</b><br>` : ''}${c.line ? `The line is <b style="color:#0b1b33">${esc(c.line)}</b>` : ''}</div>
+      </div></div>`;
+  return page(a, cfg.field, `${header('Our numbers', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Our projection<br><span class="gt">against the market.</span></div>
+  ${p ? `<div class="card" style="margin-top:28px;padding:26px 30px 28px">
+    <div class="lab" style="text-align:center">The score we project</div>
+    <div class="row" style="margin-top:14px">${side(deck.away, p.away)}<span class="m" style="font-size:40px;color:#a3b0c2">–</span>${side(deck.home, p.home)}</div>
+    ${deck.winner ? `<div style="text-align:center;font-size:24px;color:#6b7b93;margin-top:14px;padding-top:14px;border-top:1.5px solid #edf1f6">Most likely winner: <b style="color:#0b1b33">${esc(deck.winner.team.name)}, ${pct(deck.winner.prob)}</b></div>` : ''}
+  </div>` : matchupLine(deck, a)}
+  <div style="margin-top:18px;display:grid;gap:16px">${deck.calls.map(card).join('')}</div>
+  <div style="position:absolute;left:68px;right:68px;top:1150px;font-size:23px;color:var(--muted);line-height:1.42">${deck.calls.some((c) => c.lean) ? 'A lean is the side our projection sits on when it is too close to the line to recommend. It is tracked and graded, not a recommended pick.' : 'Top Play is our highest conviction, then Recommended. Every call is locked before kickoff and graded in public.'}</div>
+  ${foot(a, 'Swipe: winning vs covering', true)}`);
+}
+
+/** Straight-up record beside the record against the spread, team by team. */
+function previewRecords(deck, a, cfg) {
+  const dot = (ch) => `<span class="m" style="display:inline-flex;width:44px;height:44px;border-radius:50%;align-items:center;justify-content:center;font-size:20px;background:${ch === 'W' ? '#15803d' : ch === 'P' ? '#94a3b8' : '#e2e8f0'};color:${ch === 'L' ? '#64748b' : '#fff'}">${esc(ch)}</span>`;
+  const card = (r) => `<div class="card" style="padding:28px 36px">
+      <div class="row" style="gap:16px">${badge(r.team, 72, a.logos)}<div class="m" style="font-size:38px;letter-spacing:-.02em">${esc(r.team.full ?? r.team.name)}</div></div>
+      <div class="row" style="margin-top:20px;gap:24px">
+        <div style="flex:1"><div class="lab">Wins and losses</div><div class="m num" style="font-size:84px;line-height:1.05;letter-spacing:-.04em">${esc(r.su ?? '')}</div></div>
+        <div style="flex:1;border-left:1.5px solid #edf1f6;padding-left:24px"><div class="lab">Against the spread</div><div class="m hc num" style="font-size:84px;line-height:1.05;letter-spacing:-.04em">${esc(r.ats ?? '')}</div></div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:16px;padding-top:16px;border-top:1.5px solid #edf1f6">
+        ${r.last5 ? `<div class="row" style="gap:10px"><span style="font-size:22px;color:#6b7b93;margin-right:6px">Last 5 vs spread</span>${[...r.last5].map(dot).join('')}</div>` : '<span></span>'}
+        ${r.avgCover != null ? `<div style="font-size:22px;color:#6b7b93">Beats the line by <b class="num" style="color:#0b1b33">${r.avgCover > 0 ? '+' : ''}${r.avgCover.toFixed(1)}</b> a game</div>` : ''}
+      </div></div>`;
+  return page(a, cfg.field, `${header('Records', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Winning games<br><span class="gt">vs covering spreads.</span></div>
+  <div style="font-size:26px;line-height:1.4;color:var(--muted);margin-top:16px">A team can win and still not cover. Both records, this season.</div>
+  <div style="margin-top:26px;display:grid;gap:20px">${deck.records.map(card).join('')}</div>
+  ${foot(a, 'Swipe for the matchups', true)}`);
+}
+
+/** Unit grades: offense against the defense it meets, each way. */
+function previewUnits(deck, a, cfg) {
+  const rank = (n) => (n ? `<span style="font-size:19px;color:#7a8aa1;font-weight:700"> #${n}</span>` : '');
+  const bar = (grade, right) => `<div style="height:12px;border-radius:9px;background:#e8edf4;overflow:hidden;margin-top:8px"><div style="height:100%;width:${Math.max(4, Math.min(100, grade))}%;border-radius:9px;${right ? 'margin-left:auto;' : ''}background:${grade >= 65 ? 'linear-gradient(90deg,#ffc24a,#ff781f)' : grade >= 45 ? '#94a3b8' : '#cbd5e1'}"></div></div>`;
+  const line = (r, i) => `<div class="row" style="gap:22px;padding:12px 0;${i ? 'border-top:1.5px solid #edf1f6;' : ''}">
+      <div style="flex:1"><div class="row" style="justify-content:space-between"><span style="font-size:23px;color:#52637d">${esc(r.offLabel)}</span><span class="m num" style="font-size:32px">${r.offGrade}${rank(r.offRank)}</span></div>${bar(r.offGrade, false)}</div>
+      <span class="m" style="font-size:18px;color:#a3b0c2">VS</span>
+      <div style="flex:1"><div class="row" style="justify-content:space-between"><span class="m num" style="font-size:32px">${r.defGrade}${rank(r.defRank)}</span><span style="font-size:23px;color:#52637d">${esc(r.defLabel)}</span></div>${bar(r.defGrade, true)}</div>
+    </div>`;
+  const card = (d) => `<div class="card" style="padding:22px 34px 12px">
+      <div class="row" style="justify-content:space-between"><div class="row" style="gap:12px">${badge(d.off, 46, a.logos)}<span class="m" style="font-size:27px">${esc(d.off.name)} offense</span></div><div class="row" style="gap:12px"><span class="m" style="font-size:27px">${esc(d.def.name)} defense</span>${badge(d.def, 46, a.logos)}</div></div>
+      <div style="margin-top:6px">${d.rows.map(line).join('')}</div></div>`;
+  const m = deck.mismatch;
+  return page(a, cfg.field, `${header('Unit grades', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Where it <span class="gt">gets decided.</span></div>
+  <div style="font-size:24px;line-height:1.4;color:var(--muted);margin-top:14px">Grades out of 100 from this season's play-by-play, with league rank.</div>
+  <div style="margin-top:22px;display:grid;gap:16px">${deck.drives.map(card).join('')}</div>
+  ${m ? `<div class="glass" style="margin-top:16px;padding:20px 28px;font-size:25px;line-height:1.4"><b class="m hot">Biggest mismatch:</b> ${esc(m.def)} ${esc(m.defLabel.toLowerCase())} (${m.defGrade}) against ${esc(m.off)} ${esc(m.offLabel.toLowerCase())} (${m.offGrade}).</div>` : ''}
+  ${foot(a, 'Swipe for position groups', true)}`);
+}
+
+/** Roster talent by position group, the biggest edges first, and the quarterbacks. */
+function previewTalent(deck, a, cfg) {
+  const t = deck.talent;
+  const q = deck.context.quarterbacks;
+  const row = (r, i) => `<div class="row" style="gap:18px;height:104px;${i ? 'border-top:1.5px solid #edf1f6;' : ''}">
+      <div style="flex:1;min-width:0">
+        <div class="m" style="font-size:28px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.off)} ${esc(r.offense)} <span style="color:#a3b0c2;font-size:20px">vs</span> ${esc(r.def)} ${esc(r.defense)}</div>
+        <div class="num" style="font-size:20px;color:#7a8aa1;margin-top:6px">${esc(r.offGrade)} against ${esc(r.defGrade)}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">${r.favours ? `<div class="m" style="font-size:26px;color:#c2410c">${esc(r.favours)}</div><div class="num" style="font-size:19px;color:#7a8aa1">by ${Math.abs(r.edge).toFixed(1)}</div>` : '<div class="m" style="font-size:24px;color:#94a3b8">Even</div>'}</div>
+    </div>`;
+  return page(a, cfg.field, `${header('Position groups', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Position groups,<br><span class="gt">head to head.</span></div>
+  ${q.away && q.home ? `<div class="glass row" style="margin-top:24px;padding:20px 28px;justify-content:space-between;gap:20px">
+    <div class="row" style="gap:14px;min-width:0">${badge(deck.away, 54, a.logos)}<div style="min-width:0"><div class="lab" style="color:var(--soft)">Quarterback</div><div class="m" style="font-size:30px;white-space:nowrap">${esc(q.away.name)}</div>${q.away.inFor ? `<div style="font-size:19px;color:var(--muted)">in for ${esc(q.away.inFor)}</div>` : ''}</div></div>
+    <div class="row" style="gap:14px;min-width:0;text-align:right"><div style="min-width:0"><div class="lab" style="color:var(--soft)">Quarterback</div><div class="m" style="font-size:30px;white-space:nowrap">${esc(q.home.name)}</div>${q.home.inFor ? `<div style="font-size:19px;color:var(--muted)">in for ${esc(q.home.inFor)}</div>` : ''}</div>${badge(deck.home, 54, a.logos)}</div></div>` : ''}
+  ${t ? `<div class="card" style="margin-top:18px;padding:6px 32px">${t.rows.slice(0, q.away && q.home ? 5 : 6).map(row).join('')}</div>
+  <div style="position:absolute;left:68px;right:68px;top:1150px;font-size:23px;color:var(--muted);line-height:1.42">${t.overall ? `Roster talent overall: ${esc(deck.away.name)} ${esc(t.overall.away)}, ${esc(deck.home.name)} ${esc(t.overall.home)}, out of 100. ` : ''}Talent is context: it has not been tested against the line.</div>` : ''}
+  ${foot(a, 'Swipe for conditions', true)}`);
+}
+
+/** Where it is played, who is out, and the situations worth knowing. */
+function previewContext(deck, a, cfg) {
+  const c = deck.context;
+  const inj = (t, i) => (i ? `<div style="flex:1"><div class="row" style="gap:12px">${badge(t, 46, a.logos)}<span class="m" style="font-size:26px">${esc(t.name)}</span></div>
+      <div class="row" style="gap:26px;margin-top:12px"><div><span class="m num" style="font-size:52px;letter-spacing:-.03em">${i.out}</span><div class="lab" style="font-size:17px">Out</div></div><div><span class="m num" style="font-size:52px;letter-spacing:-.03em;color:#94a3b8">${i.questionable}</span><div class="lab" style="font-size:17px">In doubt</div></div><div><span class="m num" style="font-size:52px;letter-spacing:-.03em;color:#cbd5e1">${i.ir}</span><div class="lab" style="font-size:17px">On IR</div></div></div></div>` : '');
+  const notes = c.notes.slice(0, c.injuries.away && c.injuries.home ? 2 : 3).map((n) => (n.length > 230 ? `${n.slice(0, n.lastIndexOf('. ', 230) + 1 || 227)}` : n));
+  return page(a, cfg.field, `${header('Conditions', deck.headline)}
+  <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Conditions<br><span class="gt">and context.</span></div>
+  <div style="margin-top:28px;display:grid;gap:16px">
+    ${c.indoor ? `<div class="card row" style="padding:26px 34px;justify-content:space-between;gap:24px">
+      <div style="min-width:0"><div class="lab">Indoors</div><div class="m" style="font-size:${fitCall(c.venue ?? c.label ?? '', 44, 560)}px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.venue ?? c.label ?? 'Venue to be confirmed')}</div></div>
+      <div style="text-align:right;flex-shrink:0"><div class="lab">Weather</div><div class="m" style="font-size:36px;line-height:1.2;color:#94a3b8">No factor</div></div>
+    </div>` : `<div class="card" style="padding:26px 34px">
+      <div class="row" style="justify-content:space-between"><div class="lab">Outdoors</div><div class="lab">Forecast at kickoff</div></div>
+      <div class="row" style="justify-content:space-between;gap:24px;margin-top:6px;align-items:baseline">
+        <div class="m" style="min-width:0;font-size:${fitCall(c.venue ?? c.label ?? '', 40, 500, 28)}px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.venue ?? c.label ?? 'Venue to be confirmed')}</div>
+        <div class="m hc" style="flex-shrink:0;font-size:36px;line-height:1.2;white-space:nowrap">${esc(c.weather ?? 'Pending')}</div></div>
+    </div>`}
+    ${c.injuries.away && c.injuries.home ? `<div class="card" style="padding:24px 34px"><div class="lab">Injury report</div><div class="row" style="gap:30px;margin-top:14px;align-items:flex-start">${inj(deck.away, c.injuries.away)}${inj(deck.home, c.injuries.home)}</div></div>` : ''}
+    ${notes.map((n) => `<div class="glass row" style="padding:20px 28px;gap:18px;align-items:flex-start"><span class="m hot" style="font-size:26px;line-height:1.35">+</span><span style="font-size:${n.length > 130 ? 22 : 25}px;line-height:1.4">${esc(n)}</span></div>`).join('')}
+    ${deck.locked || deck.books ? `<div class="card row" style="padding:24px 34px;justify-content:space-between;gap:24px">
+      ${deck.locked ? `<div><div class="lab">Our calls locked</div><div class="m" style="font-size:40px;line-height:1.2">${esc(deck.locked)}</div></div>` : '<span></span>'}
+      ${deck.books ? `<div style="text-align:right"><div class="lab">The line</div><div class="m" style="font-size:40px;line-height:1.2">Consensus of ${deck.books} books</div></div>` : ''}</div>` : ''}
+    ${c.coaches?.away && c.coaches?.home ? `<div style="font-size:23px;color:var(--muted);padding:0 6px">Head coaches: ${esc(c.coaches.away)} (${esc(deck.away.name)}) and ${esc(c.coaches.home)} (${esc(deck.home.name)}).</div>` : ''}
+  </div>
+  ${foot(a, 'One more', true)}`);
+}
+
+function previewCta(deck, a, cfg) {
+  const host = deck.link.replace(/^https?:\/\//, '').split('/')[0];
+  return page(a, cfg.field, `
+  <div style="position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 35%, rgba(255,120,31,.22), transparent 70%)"></div>
+  ${endMark(a, 70, 380)}
+  <div style="position:absolute;left:68px;right:68px;top:500px;text-align:center">
+    <div class="kick hot">Every game gets this breakdown</div>
+    <div class="m" style="font-size:88px;line-height:.98;letter-spacing:-.03em;margin-top:20px">Follow for<br><span class="ht">the next one.</span></div>
+    <div class="card" style="display:inline-block;margin-top:32px;padding:22px 40px;text-align:center">
+      <div class="lab">${esc(deck.away.name)} at ${esc(deck.home.name)}</div>
+      <div class="m num" style="font-size:44px;line-height:1.2;letter-spacing:-.02em;margin-top:6px">${deck.calls.map((c) => esc(c.call)).join(' <span style="color:#a3b0c2">·</span> ')}</div>
+      <div style="font-size:22px;color:#6b7b93;margin-top:4px">${esc(deck.allLeans ? (deck.calls.length > 1 ? 'Leans' : 'Lean') : deck.calls.map(callTag).join(' · '))}${deck.locked ? ` · locked ${esc(deck.locked)}` : ''}</div></div>
+    <div style="font-size:30px;color:var(--muted);line-height:1.4;margin-top:28px">Locked before kickoff.<br>Graded in public, win or lose.</div>
+    <div class="card m" style="display:inline-block;margin-top:28px;padding:22px 40px;font-size:34px">${esc(host)}</div>
+    <div style="font-size:24px;color:var(--soft);margin-top:20px">Link in bio · 21+ · Please bet responsibly</div>
+  </div>
+  ${foot(a, 'Send this to your group chat')}`);
+}
+
 /** Every format's slides in order, each with a name. */
 export function slidesFor(deck, rawAssets, cfg) {
   if (deck.kind === 'tease') {
@@ -441,6 +619,18 @@ export function slidesFor(deck, rawAssets, cfg) {
       { name: 'board', html: boardList(deck, a, cfg) },
       { name: 'top', html: boardTop(deck, a, cfg) },
       { name: 'cta', html: boardCta(deck, a, cfg) },
+    ];
+  }
+  if (deck.kind === 'preview') {
+    const a = assetsFor(deck, rawAssets);
+    return [
+      { name: 'cover', html: previewCover(deck, a, cfg) },
+      { name: 'numbers', html: previewNumbers(deck, a, cfg) },
+      ...(deck.records.length ? [{ name: 'records', html: previewRecords(deck, a, cfg) }] : []),
+      ...(deck.drives.length ? [{ name: 'units', html: previewUnits(deck, a, cfg) }] : []),
+      ...(deck.talent ? [{ name: 'talent', html: previewTalent(deck, a, cfg) }] : []),
+      { name: 'context', html: previewContext(deck, a, cfg) },
+      { name: 'cta', html: previewCta(deck, a, cfg) },
     ];
   }
   if (deck.kind === 'beat_close') {
