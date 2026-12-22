@@ -160,3 +160,55 @@ export async function publishCarousel(input, opts = {}) {
   }
   return { mediaId: published.id, permalink, commentError };
 }
+
+// ── Reading (daily stats) ──────────────────────────────────────────────────
+
+/** Follower, following and post counts for the account. */
+export async function instagramProfile(token, userId, fetcher = fetch) {
+  const r = await call(fetcher, 'profile', 'GET', `${VERSION}/${userId}`, { fields: 'username,followers_count,follows_count,media_count' }, token);
+  const n = (v) => (Number.isFinite(Number(v)) && v !== null && v !== undefined ? Number(v) : null);
+  return { username: r.username ?? '', followers: n(r.followers_count), following: n(r.follows_count), posts: n(r.media_count) };
+}
+
+/** The newest posts on the account (the app's and hand-made ones), with likes and comments. */
+export async function instagramRecentMedia(token, userId, limit = 25, fetcher = fetch) {
+  const r = await call(fetcher, 'recent', 'GET', `${VERSION}/${userId}/media`, {
+    fields: 'id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count',
+    limit: String(limit),
+  }, token);
+  return (r.data ?? []).map((m) => ({
+    id: String(m.id),
+    caption: m.caption ?? '',
+    type: m.media_product_type === 'REELS' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : m.media_type === 'VIDEO' ? 'video' : 'image',
+    permalink: m.permalink ?? null,
+    at: m.timestamp ?? null,
+    likes: typeof m.like_count === 'number' ? m.like_count : null,
+    comments: typeof m.comments_count === 'number' ? m.comments_count : null,
+  }));
+}
+
+/**
+ * Lifetime insights for one post, as { reach, saved, shares, views, total_interactions }.
+ * Meta refuses the whole call when one metric does not fit the post, so the
+ * list is tried from fullest to barest. Throws only when even the barest fails
+ * (usually the token lacks the insights permission).
+ */
+export async function instagramMediaInsights(token, mediaId, fetcher = fetch) {
+  const tries = ['reach,saved,shares,views,total_interactions', 'reach,saved,shares,total_interactions', 'reach,saved,shares', 'reach'];
+  let last;
+  for (const metric of tries) {
+    try {
+      const r = await call(fetcher, 'insights', 'GET', `${VERSION}/${mediaId}/insights`, { metric }, token);
+      const out = {};
+      for (const d of r.data ?? []) {
+        const v = d?.values?.[0]?.value ?? d?.total_value?.value;
+        if (typeof v === 'number') out[d.name] = v;
+      }
+      return out;
+    } catch (e) {
+      last = e;
+      if (e instanceof InstagramError && (e.rateLimited || e.status === 401 || e.code === 190 || e.code === 10 || e.code === 200)) break;
+    }
+  }
+  throw last;
+}

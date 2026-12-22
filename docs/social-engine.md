@@ -96,3 +96,18 @@ Organic reach and follows came from forward-looking, multi-game, named posts (th
 - **Game preview** (`kind: 'preview'`, `api/_lib/social/preview.js`): one NFL game broken down from its entry in the board's `byGame` (`buildNflPicksBoard`), so every number is the one on the game page when the post is made. Seven slides: Face-off cover with our calls on the spread and the total, our projection against the market, straight-up vs against-the-spread records, unit grades with league ranks, position groups, conditions and injuries, the closing slide. A lean (the board's tracking tier) is labelled a lean on every slide and in the caption and never shows a win chance. A marquee game is one with no other kickoff within 100 minutes (Thursday, Sunday and Monday night, Saturday and holiday games); the latest one of the day is taken. Automation: `social_settings.formats.preview { enabled }`. When on, the hero slot (`heroPost` in `job.js`, at The Top 5's time) makes the preview on a marquee day and The Top 5 otherwise, or when the preview cannot be made. Link goes to the game page, tag `preview_<away>_<home>_<date>`. The dashboard's picker (`view=preview_games`) can preview any game of the week by hand.
 - The single-game tease stays as a tab for hand-made posts and as the thin-day fallback; its daily automations are off.
 - Copy rules that did not change: a lock is a time and a price, never a promise; no "price beats the market" hook (the engines pick the most likely outcome); live leagues only (NFL, NBA, men's college hoops while MLB is out of season).
+
+## Daily stats (follower counts and post engagement)
+
+`/api/cron/social/stats` runs once a day at 12:20 UTC (4:20 AM Pacific) and
+only reads. It saves each network's follower count to `social_account_stats`
+(one row per network per day) and likes, comments, saves, shares, reach and
+views for the newest 25 Instagram posts and 10 X posts to `social_post_stats`
+(one row per post). Tables: `docs/social-stats-migration.sql`.
+
+- Instagram reach, saves, shares and views need the token to carry the
+  insights permission (`instagram_business_manage_insights`). Without it the
+  follower count, likes and comments are still saved and the day's
+  `problem` column says why the rest is empty.
+- X bills reads: about 2 cents a day (one profile read, ten own-post reads).
+  Reads pause when the saved credit balance is under $1 so posting keeps working.
