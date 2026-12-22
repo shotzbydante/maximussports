@@ -112,6 +112,31 @@ export async function xMe(token, fetcher = fetch) {
   return { id: r.data.id, username: r.data.username };
 }
 
+/** Our own follower counts. One user read. */
+export async function xProfile(token, fetcher = fetch) {
+  const r = await request(fetcher, 'profile', '/2/users/me?user.fields=public_metrics', { headers: bearer(token) });
+  const m = r.data?.public_metrics;
+  if (!r.data?.id || !m) throw new XError('profile', 'no counts in the reply');
+  return { id: r.data.id, username: r.data.username ?? '', followers: m.followers_count ?? null, following: m.following_count ?? null, posts: m.tweet_count ?? null };
+}
+
+/** Our newest posts with their public counts. X bills each post returned, so the list stays short. */
+export async function xRecentPosts(token, userId, limit = 10, fetcher = fetch) {
+  const q = new URLSearchParams({ max_results: String(Math.min(100, Math.max(5, limit))), exclude: 'retweets,replies', 'tweet.fields': 'public_metrics,created_at' });
+  let res;
+  try {
+    res = await fetcher(`${API}/2/users/${encodeURIComponent(userId)}/tweets?${q}`, { headers: bearer(token), signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw new XError('posts', 'network error');
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || (body.errors && !body.data && !body.meta)) throw new XError('posts', messageOf(body, res.status), res.status);
+  return (body.data ?? []).map((t) => {
+    const m = t.public_metrics ?? {};
+    return { id: String(t.id), text: t.text ?? '', at: t.created_at ?? null, likes: m.like_count ?? null, replies: m.reply_count ?? null, reposts: (m.retweet_count ?? 0) + (m.quote_count ?? 0), bookmarks: m.bookmark_count ?? null, views: m.impression_count ?? null };
+  });
+}
+
 export async function xCredits(token, fetcher = fetch) {
   const r = await request(fetcher, 'credits', '/2/usage/credits', { headers: bearer(token) });
   const d = r.data;
