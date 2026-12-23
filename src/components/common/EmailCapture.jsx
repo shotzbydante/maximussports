@@ -9,6 +9,9 @@
  * the code. Used by the wall at the foot of a preview page and, on the picks
  * pages, directly under the first pick.
  *
+ * `row` puts the field and the button on one line, for an ask inside a pick
+ * card where every pixel of the first phone screen counts.
+ *
  * Inside an in-app browser (Instagram, Facebook) Google sign-in cannot
  * work, so the second line offers sign-in only and does not mention Google.
  *
@@ -28,7 +31,7 @@ import { isEmbeddedBrowser } from '../../utils/embeddedBrowser';
 import EmailCodeStep from './EmailCodeStep';
 import styles from './EmailCapture.module.css';
 
-export default function EmailCapture({ sport, next, placement = 'gate_wall', label, buttonClassName = '', note }) {
+export default function EmailCapture({ sport, next, placement = 'gate_wall', label, buttonClassName = '', note, row = false }) {
   const id = useId();
   const [sentTo, setSentTo] = useState('');
   const { email, setEmail, sending, error, submit } = useEmailSignup({ placement, sport, next, onSent: setSentTo });
@@ -68,8 +71,8 @@ export default function EmailCapture({ sport, next, placement = 'gate_wall', lab
   }
 
   return (
-    <div className={styles.wrap}>
-      <form className={styles.form} onSubmit={submit} noValidate ref={formRef}>
+    <div className={`${styles.wrap} ${row ? styles.wrapRow : ''}`}>
+      <form className={`${styles.form} ${row ? styles.formRow : ''}`} onSubmit={submit} noValidate ref={formRef}>
         <label className={styles.srOnly} htmlFor={id}>Email address</label>
         <input
           id={id}

@@ -282,6 +282,12 @@ a.tile:hover { border-color: rgba(11, 27, 51, 0.24); color: var(--ink); }
 .tCellOn { background: var(--up-soft); color: var(--up); box-shadow: inset 0 0 0 1.5px var(--up); }
 .tMeta { margin: 0; padding: 9px 16px 11px; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); }
 
+.boardGap { height: 10px; }
+/* The signed-out email box inside the first pick card. */
+.cardAsk { margin: 10px 8px 0; padding: 10px 12px; border: 1px solid #bcd4f8; border-radius: 14px; background: #eef5ff; }
+.cardAsk input { background: #fff; }
+.cardAskTitle { display: block; margin-bottom: 8px; font-size: 0.875rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+
 .call {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

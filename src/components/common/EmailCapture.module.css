@@ -25,6 +25,13 @@
 }
 .button:disabled { opacity: 0.7; cursor: default; }
 .button:focus-visible { outline: 2px solid #1668e3; outline-offset: 2px; }
+/* Field and button side by side; an error takes its own line below. */
+.wrapRow { max-width: 460px; }
+.formRow { flex-flow: row wrap; }
+.formRow .input { flex: 1 1 0; min-width: 0; }
+.formRow .button { flex: none; padding: 12px 16px; }
+.formRow .error { flex: 1 0 100%; }
+.wrapRow .foot { margin-top: 6px; }
 .error { margin: 0; font-size: 0.78rem; color: #b42318; text-align: left; }
 .foot { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.5; color: var(--color-text-muted, #6b7a90); }
 .alt { color: inherit; font-weight: 700; text-decoration: underline; white-space: nowrap; }
