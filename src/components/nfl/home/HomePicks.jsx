@@ -160,6 +160,19 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
     });
   }, [board, total, full, recommended.length, leans.length]);
 
+  // Signed out, the email box sits inside the first pick card. Under the card it was three screens down
+  // on a phone, and Instagram visitors leave without scrolling.
+  const cardAsk = full && guest && shown.length > 0 && (
+    <aside className={h.cardAsk} aria-label="Unlock every game" data-launcher-clear="">
+      <b className={h.cardAskTitle}>
+        {locked.length > 0
+          ? `See our call on ${locked.length} more ${locked.length === 1 ? 'game' : 'games'}`
+          : (gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game')}
+      </b>
+      <EmailCapture row sport="nfl" next={insights} placement="under_first_pick" label="Unlock" note="Free. No password, no card." />
+    </aside>
+  );
+
   const cards = shown.length > 0 && (
     <div className={full ? ev.tickets : `${h.picks} ${shown.length === 1 ? h.picksOne : shown.length === 2 || shown.length === 4 ? h.picksTwo : ''}`} role="list">
       {shown.map((p, i) => (
@@ -172,8 +185,9 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           asOf={board?.generatedAt}
           proNudge={proNudge}
           userId={user?.id || null}
+          ask={i === 0 ? cardAsk || null : null}
         >
-          {full && <Reasons pick={p} open={i === 0} />}
+          {full && <Reasons pick={p} open={i === 0 && !guest} />}
           {full && (
             <AskChips
               items={pickQuestions({ label: p.selection?.label, away: getNflTeamBySlug(p.matchup?.awayTeam?.slug), home: getNflTeamBySlug(p.matchup?.homeTeam?.slug) })}
@@ -227,7 +241,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
               <div className={h.picksStack} role="list">{freeTile(free[0])}</div>
             </>
           )}
-          {/* Signed out: the ask sits under the first pick, where most visitors still are. Only a third scroll to the wall. */}
+          {/* Signed out: the games an email opens. With a pick card above, its box is the one to fill in and the button here goes to it. */}
           {guest && board && total > 0 && (
             <aside className={h.inlineCapture} aria-label="Unlock every game" data-launcher-clear="">
               <div className={h.inlineCaptureText}>
@@ -252,7 +266,20 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
                   </ul>
                 )}
               </div>
-              <EmailCapture sport="nfl" next={insights} placement="under_first_pick" label={unlockLabel} note="Free. No password, no card." />
+              {cardAsk
+                ? (
+                  <button
+                    type="button"
+                    className={h.proBtn}
+                    onClick={() => {
+                      trackSignupCtaClicked({ placement: 'locked_games', sport: 'nfl', destination: 'inline_capture' });
+                      focusEmailCapture();
+                    }}
+                  >
+                    {unlockLabel}
+                  </button>
+                )
+                : <EmailCapture sport="nfl" next={insights} placement="under_first_pick" label={unlockLabel} note="Free. No password, no card." />}
             </aside>
           )}
           {cards && free.length > 0 && (

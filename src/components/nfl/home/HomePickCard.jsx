@@ -6,6 +6,10 @@
  * over/under beside them, as quoted by the book the pick is at; one line
  * for where and in what weather; the pick itself; and one sentence on why,
  * from the picks engine.
+ *
+ * `ask` is the signed-out email box. It goes straight under the call and its
+ * key numbers, and the venue line moves below it, so the box is on the first
+ * phone screen: most visitors from Instagram never scroll.
  */
 
 import SlipButton from '../../slip/SlipButton';
@@ -168,7 +172,7 @@ function ProEdge({ pick, mode, userId, rank }) {
   );
 }
 
-export default function HomePickCard({ pick, game, rank, to, asOf, children, proNudge = null, userId = null }) {
+export default function HomePickCard({ pick, game, rank, to, asOf, children, proNudge = null, userId = null, ask = null }) {
   const viewRef = usePickView(pick, 'nfl', { rank });
   const m = pick.matchup || {};
   const away = m.awayTeam;
@@ -204,6 +208,14 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
         .filter(Boolean).join(', ')
       : '';
 
+  const meta = (
+    <p className={h.tMeta}>
+      {[place, conditions].filter(Boolean).join('. ')}
+      {(place || conditions) && q ? '. ' : ''}
+      {q ? `Lines from ${q.source}${stamp ? `, ${q.at ? 'updated' : 'as of'} ${stamp}` : ''}.` : ''}
+    </p>
+  );
+
   return (
     <article className={h.pick} role="listitem" ref={viewRef}>
       <div className={h.pickHead}>
@@ -216,11 +228,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
 
       <Board pick={pick} q={q} away={away} home={home} />
 
-      <p className={h.tMeta}>
-        {[place, conditions].filter(Boolean).join('. ')}
-        {(place || conditions) && q ? '. ' : ''}
-        {q ? `Lines from ${q.source}${stamp ? `, ${q.at ? 'updated' : 'as of'} ${stamp}` : ''}.` : ''}
-      </p>
+      {ask ? <div className={h.boardGap} /> : meta}
 
       <div className={h.call}>
         <Check />
@@ -238,6 +246,8 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
       </div>
 
       <NflKeyNumbers pick={pick} />
+      {ask}
+      {ask && meta}
       {summary && <p className={h.logic}>{summary}</p>}
       <ProEdge pick={pick} mode={proNudge} userId={userId} rank={rank} />
       {/* One Pro line per card: the locked-price note wins when it shows. */}
