@@ -37,6 +37,8 @@ export default function StickyGuestCTA({
   if (location.pathname === '/ask' || location.pathname === '/nfl/ask') return null;
   // The MAX HEAT 5 page has its own email ask among the picks.
   if (location.pathname === '/max-heat') return null;
+  // The Holiday Special has its own account ask near the top; the bar covered its headline on a phone.
+  if (location.pathname === '/claus' || location.pathname === '/boxofficespecial/maximus-claus') return null;
 
   return (
     <div className={styles.stickyBar}>

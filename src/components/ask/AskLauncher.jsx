@@ -99,6 +99,7 @@ export default function AskLauncher() {
     const seen = state.seen || [];
     if (state.off || seen.includes(key) || seen.length >= PEEKS_PER_VISIT) return undefined;
     const ctx = pageContext(pathname);
+    if (ctx.quiet) return undefined;
     let hide;
     const show = setTimeout(() => {
       writePeeks({ ...state, seen: [...seen, key] });
@@ -121,7 +122,7 @@ export default function AskLauncher() {
   const quiet = () => { writePeeks({ ...readPeeks(), off: true }); setPeek(null); track('ask_peek_dismissed', { sport }); };
   const stopPeeks = () => { writePeeks({ ...readPeeks(), off: true }); setPeek(null); };
   // Signed out, an open page carries the sign-up bar along the bottom: sit above it.
-  const aboveBar = !user && pathname !== '/' && getRouteAccess(pathname) !== 'preview';
+  const aboveBar = !user && pathname !== '/' && !here.quiet && getRouteAccess(pathname) !== 'preview';
 
   if (open) {
     return <Suspense fallback={null}><AskPanel /></Suspense>;
