@@ -209,6 +209,7 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
 .seriesCard b { display: block; font-size: 1.0625rem; }
 .seriesCard small { display: block; margin-top: 2px; font-size: 0.8125rem; color: rgba(255, 255, 255, 0.72); }
 .seriesCard_doom { background: linear-gradient(135deg, rgba(6, 70, 50, 0.9), rgba(3, 37, 27, 0.9)); }
+.seriesCard_claus { background: linear-gradient(135deg, rgba(176, 26, 41, 0.9), rgba(11, 35, 80, 0.92)); }
 .seriesCard_dune { background: linear-gradient(135deg, rgba(122, 62, 18, 0.9), rgba(40, 18, 5, 0.9)); }
 
 /* ── Theme: Dune (Vol. 2, Li-Sharp al-Gaib) ───────────────────────────── */
@@ -277,3 +278,52 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
 .unlockedNote { padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.94); color: var(--ink-2); font-size: 0.875rem; line-height: 1.45; }
 .unlockedNote b { color: var(--emerald-deep); }
 .theme_dune .locked { background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #ffd08a, #ff8a1f, #4fb4ff) border-box; }
+
+/* ── Vol. 3: Maximus Claus (Christmas Day) ────────────────────────────── */
+.strip { display: block; width: min(420px, 86%); height: auto; margin: -8px auto 20px; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+.theme_claus {
+  --field: #050d1b;
+  --field-2: #0b2350;
+  --emerald: #d62839;
+  --emerald-deep: #a3152a;
+  --gold: #e9c98a;
+  --gold-soft: #f6e6c2;
+  --ink: #0b1b33;
+  --ink-2: #41557a;
+  --ink-3: #6b7c9c;
+  --hair: #dfe7f5;
+  color: #eef5ff;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 8%, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(2px 2px at 72% 5%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 38% 14%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(2px 2px at 90% 18%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(70% 40% at 80% 0%, rgba(22, 104, 227, 0.42), transparent 70%),
+    radial-gradient(60% 35% at 0% 100%, rgba(214, 40, 57, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--field-2), #071324 50%, var(--field) 100%);
+}
+.theme_claus .kicker { color: #7dd3fc; }
+.theme_claus .h1Top { text-transform: uppercase; background: linear-gradient(180deg, #fff6df 0%, var(--gold) 60%, #b7986c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(3, 8, 18, 0.8)); }
+.theme_claus .h1Gold { background: none; color: #fff; -webkit-text-fill-color: #fff; text-transform: uppercase; letter-spacing: 0.02em; }
+.theme_claus .sub, .theme_claus .legend, .theme_claus .ruleList p { color: #cfe0fa; }
+.theme_claus .mascot { width: 200px; filter: drop-shadow(0 0 26px rgba(56, 189, 248, 0.35)) drop-shadow(0 16px 26px rgba(0, 0, 0, 0.55)); }
+.theme_claus .tallyItem, .theme_claus .series_tag { border-color: rgba(233, 201, 138, 0.6); background: rgba(233, 201, 138, 0.1); }
+.theme_claus .num { background: linear-gradient(135deg, #ef4756, var(--emerald-deep)); }
+.theme_claus .role_top { background: linear-gradient(135deg, #f6e6c2, #d9b46c); color: #3a2a06; }
+.theme_claus .role_rec, .theme_claus .win { background: rgba(22, 104, 227, 0.12); color: #1151b8; }
+.theme_claus .rules { border-color: rgba(233, 201, 138, 0.45); background: rgba(7, 19, 36, 0.72); }
+.theme_claus .ruleNum { background: var(--gold); color: #2a1d04; }
+.theme_claus .more { border-color: rgba(56, 189, 248, 0.35); background: rgba(11, 35, 80, 0.6); }
+.theme_claus .email, .theme_claus .locked { background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #e9c98a, #d62839, #1668e3) border-box; }
+.theme_claus .submit { background: linear-gradient(135deg, #ef4756, var(--emerald-deep)); }
+.theme_claus .foot { color: #9fb4d6; }
+.theme_claus .live i { animation-name: pulseClaus; }
+@keyframes pulseClaus { 0% { box-shadow: 0 0 0 0 rgba(214, 40, 57, 0.55); } 100% { box-shadow: 0 0 0 9px rgba(214, 40, 57, 0); } }
+@media (min-width: 1100px) { .theme_claus .mascot { width: 250px; } }
+@media (max-width: 760px) {
+  .theme_claus .hero { flex-direction: column; align-items: stretch; gap: 4px; }
+  .theme_claus .mascot { width: min(210px, 56vw); margin: -6px auto 0; }
+  .theme_claus .heroText { text-align: center; }
+  .theme_claus .sub { margin-left: auto; margin-right: auto; }
+  .theme_claus .tally { justify-content: center; }
+}

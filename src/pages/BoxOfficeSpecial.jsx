@@ -6,6 +6,7 @@
  *   /boxofficespecial          the newest edition
  *   /boxofficespecial/:slug    one edition (doomsday, li-sharp-al-gaib, ...)
  *   /doom                      Vol. 1, kept for the Doomsday ad
+ *   /claus                     Vol. 3, the Christmas Day reel's address
  *
  * Built like /max-heat: the picks lead, each with its price, book and the
  * reasons from the slides, then one email ask (record, then Free vs Pro), the
@@ -50,6 +51,9 @@ const GAME_HOURS = 3;
 
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 const hereOf = (ed, path) => path || `/boxofficespecial/${ed.slug}`;
+// Editions before Vol. 3 were college + NBA and do not name their boards.
+const boardsOf = (ed) => ed.boards || 'college and NBA';
+const mainBoard = (ed) => ed.email.board || { to: '/ncaam/insights', label: 'See every college game', sport: 'ncaam' };
 
 function usePageMeasure(ed) {
   useEffect(() => {
@@ -149,8 +153,8 @@ function EmailCard({ ed, here }) {
     return (
       <section className={s.email} role="status" id="get-the-picks" data-launcher-clear="">
         <h2 className={s.emailTitle}>You’re in. Every board is open.</h2>
-        <p className={s.emailText}>Every college and NBA game, with the call and the reasons. Confirm your email from your inbox to keep it.</p>
-        <Link className={s.submit} to="/ncaam/insights" onClick={() => track(`${ed.events}_board_opened`, { edition: ed.slug, sport: 'ncaam' })}>See every college game</Link>
+        <p className={s.emailText}>Every {boardsOf(ed)} game, with the call and the reasons. Confirm your email from your inbox to keep it.</p>
+        <Link className={s.submit} to={mainBoard(ed).to} onClick={() => track(`${ed.events}_board_opened`, { edition: ed.slug, sport: mainBoard(ed).sport })}>{mainBoard(ed).label}</Link>
         <ConfirmEmailBar email={sentTo} next={here} placement={ed.placement} />
       </section>
     );
@@ -215,7 +219,7 @@ function LockedPick({ ed, pick, n, now, board, here }) {
       <>
         <PickCard ed={ed} pick={pick} n={n} now={now} board={board} />
         <li className={s.unlockedNote} role="status">
-          <b>Unlocked.</b> Every college and NBA board is open too.
+          <b>Unlocked.</b> Every {boardsOf(ed)} board is open too.
           <ConfirmEmailBar email={sentTo} next={here} placement={placement} />
         </li>
       </>
@@ -249,7 +253,7 @@ function LockedPick({ ed, pick, n, now, board, here }) {
       <div className={s.lockBox}>
         <p className={s.lockIcon} aria-hidden="true">🔒</p>
         <h3 className={s.lockTitle}>Unlock the top play free</h3>
-        <p className={s.lockText}>Your email opens the call, the price and the reasons right here, plus every college and NBA board.</p>
+        <p className={s.lockText}>Your email opens the call, the price and the reasons right here, plus every {boardsOf(ed)} board.</p>
         <form className={s.form} onSubmit={onSubmit} noValidate>
           <label className={s.srOnly} htmlFor="box-office-lock-email">Email address</label>
           <input
@@ -340,6 +344,7 @@ export function BoxOfficeEdition({ ed, path }) {
             </div>
           </div>
         </header>
+        {ed.strip && <img className={s.strip} src={ed.strip.src} alt="" width={ed.strip.width} height={ed.strip.height} />}
 
         {groups.map((sp, i) => {
           const { picks } = sp;
@@ -391,8 +396,8 @@ export function BoxOfficeEdition({ ed, path }) {
         {!guest && (
           <section className={s.more}>
             <h2 className={s.moreTitle}>Ask about anything else on the board.</h2>
-            <AskChips tone="dark" source={`${ed.events}_more`} label="" sport="ncaam" league="ncaam"
-              items={['What are your best college basketball bets today?', 'Which NBA total do you like most tonight?', 'What is your record this season?']} />
+            <AskChips tone="dark" source={`${ed.events}_more`} label="" sport={mainBoard(ed).sport} league={mainBoard(ed).sport}
+              items={ed.asks || ['What are your best college basketball bets today?', 'Which NBA total do you like most tonight?', 'What is your record this season?']} />
           </section>
         )}
 
@@ -414,6 +419,11 @@ export default function BoxOfficeSpecial() {
   const ed = editionBySlug(slug);
   if (!ed) return <Navigate to="/boxofficespecial" replace />;
   return <BoxOfficeEdition key={ed.slug} ed={ed} />;
+}
+
+/** /claus: Vol. 3 at the address the Christmas reel points to. */
+export function ClausEdition() {
+  return <BoxOfficeEdition ed={editionBySlug('maximus-claus')} path="/claus" />;
 }
 
 /** /doom: Vol. 1 at the address its ad points to. */
