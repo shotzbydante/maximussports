@@ -37,7 +37,8 @@ export function pageContext(pathname = '/') {
   if (path === '/max-heat') return { kind: 'heat', teams: [], key: 'heat' };
   // Box Office Special pages (and /doom, its Vol. 1): college and NBA picks. College by default; a chip can name the NBA.
   // Vol. 3 (Maximus Claus) is NFL and NBA: NFL by default, like /nfl/insights.
-  if (path === '/claus' || path === '/boxofficespecial/maximus-claus') return { kind: 'picks', teams: [], key: 'claus' };
+  // `quiet`: the launcher stays but offers no line, which covered the page's headline on a phone.
+  if (path === '/claus' || path === '/boxofficespecial/maximus-claus') return { kind: 'picks', teams: [], key: 'claus', quiet: true };
   if (path === '/doom') return { kind: 'picks', league: 'ncaam', teams: [], key: 'doom' };
   if (path === '/boxofficespecial' || path.startsWith('/boxofficespecial/')) return { kind: 'picks', league: 'ncaam', teams: [], key: 'boxoffice' };
   return { kind: 'home', teams: [], key: 'home' };

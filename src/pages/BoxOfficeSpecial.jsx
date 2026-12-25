@@ -6,7 +6,8 @@
  *   /boxofficespecial          the newest edition
  *   /boxofficespecial/:slug    one edition (doomsday, li-sharp-al-gaib, ...)
  *   /doom                      Vol. 1, kept for the Doomsday ad
- *   /claus                     Vol. 3, the Christmas Day reel's address
+ *   /claus                     Vol. 3, the Christmas Day reel's address. It has its
+ *                              own short page: src/pages/HolidaySpecial.jsx
  *
  * Built like /max-heat: the picks lead, each with its price, book and the
  * reasons from the slides, then one email ask (record, then Free vs Pro), the
@@ -44,9 +45,10 @@ import PlatformTour from '../components/marketing/PlatformTour';
 import JoinProof from '../components/marketing/JoinProof';
 import TrackRecordShowcase from '../components/trackRecord/TrackRecordShowcase';
 import { CURRENT_EDITION, EDITIONS, ROLE_LABEL, editionBySlug } from '../features/boxOffice/editions';
+import usePageMeasure from '../features/boxOffice/usePageMeasure';
+import HolidaySpecial from './HolidaySpecial';
 import s from './BoxOfficeSpecial.module.css';
 
-const DWELL_MARKS = [5, 15, 30, 60];
 const GAME_HOURS = 3;
 
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
@@ -54,24 +56,6 @@ const hereOf = (ed, path) => path || `/boxofficespecial/${ed.slug}`;
 // Editions before Vol. 3 were college + NBA and do not name their boards.
 const boardsOf = (ed) => ed.boards || 'college and NBA';
 const mainBoard = (ed) => ed.email.board || { to: '/ncaam/insights', label: 'See every college game', sport: 'ncaam' };
-
-function usePageMeasure(ed) {
-  useEffect(() => {
-    track(`${ed.events}_viewed`, { edition: ed.slug, campaign: ed.campaign, picks: ed.picks.length });
-    let seen = 0;
-    let next = 0;
-    const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      seen += 1;
-      if (seen >= DWELL_MARKS[next]) {
-        track(`${ed.events}_dwell`, { edition: ed.slug, seconds: DWELL_MARKS[next] });
-        next += 1;
-        if (next >= DWELL_MARKS.length) clearInterval(timer);
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [ed]);
-}
 
 function tipText(iso) {
   const d = new Date(iso);
@@ -298,8 +282,15 @@ function OtherEditions({ ed }) {
   );
 }
 
-/** One edition's page. `path` is the URL it is served at, for sign-up returns. */
+/**
+ * One edition's page. `path` is the URL it is served at, for sign-up returns.
+ * An edition with layout 'holiday' gets the short page (HolidaySpecial).
+ */
 export function BoxOfficeEdition({ ed, path }) {
+  return ed.layout === 'holiday' ? <HolidaySpecial ed={ed} path={path} /> : <ClassicEdition ed={ed} path={path} />;
+}
+
+function ClassicEdition({ ed, path }) {
   usePageMeasure(ed);
   const here = hereOf(ed, path);
   const signup = `/settings?next=${encodeURIComponent(here)}`;

@@ -36,6 +36,21 @@ const CLAUS = {
   slug: 'maximus-claus',
   vol: 3,
   theme: 'claus',
+  // The short page (src/pages/HolidaySpecial.jsx): every pick open, results
+  // on the cards, one account ask. It is called the Holiday Special on the page.
+  layout: 'holiday',
+  tag: { icon: '🎄', name: 'Holiday Special' },
+  lede: 'Christmas Day picks for the NFL and NBA. Every one is free, and every one gets graded.',
+  join: {
+    kicker: 'Free · No password, no card',
+    title: 'Get the next picks before the game',
+    props: [
+      'A call on every NFL and NBA game, with the price and the reasons',
+      'NFL picks by email on Thursday and Sunday',
+      'Every pick locked before the game and graded in public, misses too',
+    ],
+    button: 'Create free account',
+  },
   film: 'Christmas Day',
   campaign: 'maximus_claus_dec25',
   events: 'box_office',
@@ -79,6 +94,7 @@ const CLAUS = {
   picks: [
     {
       id: '401873141-total-under', sport: 'nfl', gameId: '401873141', role: 'top',
+      bet: { market: 'total', side: 'under', line: 47.5 }, final: { away: 19, home: 21 },
       label: 'Under 47.5', price: -105, book: 'DraftKings', winChance: '56.3%',
       startTime: '2026-12-25T18:00:00Z', network: 'Netflix',
       title: 'Gift no. 1',
@@ -94,6 +110,7 @@ const CLAUS = {
     },
     {
       id: '401873142-runline-home', sport: 'nfl', gameId: '401873142', role: 'lean',
+      bet: { market: 'spread', side: 'home', line: 3 },
       label: 'Broncos +3', price: 100, book: 'FanDuel', winChance: null,
       startTime: '2026-12-25T21:30:00Z', network: 'Netflix',
       title: 'Stocking stuffer',
@@ -108,6 +125,7 @@ const CLAUS = {
     },
     {
       id: '401873143-runline-home', sport: 'nfl', gameId: '401873143', role: 'lean',
+      bet: { market: 'spread', side: 'home', line: -3.5 },
       label: 'Seahawks -3.5', price: -107, book: 'BetRivers', winChance: null,
       startTime: '2026-12-26T01:15:00Z', network: 'Fox',
       title: 'Stocking stuffer',
@@ -123,6 +141,7 @@ const CLAUS = {
     },
     {
       id: '401909098-total-over', sport: 'nba', gameId: '401909098', role: 'rec',
+      bet: { market: 'total', side: 'over', line: 226.5 }, final: { away: 85, home: 131 },
       label: 'Over 226.5', price: -112, book: null, winChance: '54%',
       startTime: '2026-12-25T19:30:00Z',
       title: 'Gift no. 2',
@@ -137,7 +156,21 @@ const CLAUS = {
       asks: ['Why Over 226.5 in Heat at Celtics?'],
     },
     {
+      // On the NBA board as a lean before the tip (Celtics -6.5, -110 consensus); not one of the reel's picks.
+      id: '401909098-spread-home', sport: 'nba', gameId: '401909098', role: 'lean',
+      bet: { market: 'spread', side: 'home', line: -6.5 }, final: { away: 85, home: 131 },
+      label: 'Celtics -6.5', price: -110, book: null, winChance: null,
+      startTime: '2026-12-25T19:30:00Z',
+      title: 'Stocking stuffer',
+      away: { name: 'Heat', abbr: 'MIA', logo: espnNba('mia') },
+      home: { name: 'Celtics', abbr: 'BOS', logo: espnNba('bos') },
+      why: ['A lean from the NBA board: the Celtics laying 6.5 at home.'],
+      gag: 'Boston unwrapped this one early.',
+      asks: ['Who wins Heat at Celtics?'],
+    },
+    {
       id: '401909099-spread-home', sport: 'nba', gameId: '401909099', role: 'lean',
+      bet: { market: 'spread', side: 'home', line: -1 },
       label: 'Lakers -1', price: -110, book: null, winChance: null,
       startTime: '2026-12-25T22:00:00Z',
       title: 'Stocking stuffer',
@@ -153,6 +186,7 @@ const CLAUS = {
     },
     {
       id: '401909101-total-under', sport: 'nba', gameId: '401909101', role: 'lean',
+      bet: { market: 'total', side: 'under', line: 235.5 },
       label: 'Under 235.5', price: -107, book: null, winChance: null,
       startTime: '2026-12-26T03:30:00Z',
       title: 'Stocking stuffer',
