@@ -74,6 +74,7 @@
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .chip_hit { padding-left: 5px; background: #e3f6ec; color: var(--green); }
 .chip_miss { background: #eef1f6; color: var(--ink-3); }
+.chip_coal { padding-left: 5px; }
 .chip_live { background: #fde8ea; color: var(--red-deep); }
 .chip_live i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: holidayPulse 1.6s ease-out infinite; }
 @keyframes holidayPulse { 0% { box-shadow: 0 0 0 0 rgba(214, 40, 57, 0.55); } 100% { box-shadow: 0 0 0 8px rgba(214, 40, 57, 0); } }

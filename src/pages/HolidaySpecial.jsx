@@ -53,6 +53,17 @@ function useGames(ed, settled) {
   return games;
 }
 
+/* A lump of coal for the misses, to sit beside the candy canes on the hits. */
+function Coal({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4.5 14.5 3l6 4.5 1 7-5 6-9 .5-5.5-5L3 9z" fill="#1f2733" stroke="#0b1018" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M7 4.5 11 10l3.5-7M11 10l9.5-2.5M11 10l-8-1M11 10l1.5 7 4-3.5M12.5 17 7.5 21M12.5 17l4 3.5" fill="none" stroke="#5b6778" strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M11 10 14.5 3l6 4.5z" fill="#3a4556" />
+    </svg>
+  );
+}
+
 function CandyCane({ className }) {
   return (
     <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -76,7 +87,7 @@ const scoreText = (pick, score) => {
 
 function Standing({ pick, st }) {
   if (st.result === 'hit') return <span className={`${s.chip} ${s.chip_hit}`}><CandyCane className={s.cane} /> Hit</span>;
-  if (st.result === 'miss') return <span className={`${s.chip} ${s.chip_miss}`}>Miss</span>;
+  if (st.result === 'miss') return <span className={`${s.chip} ${s.chip_miss} ${s.chip_coal}`}><Coal className={s.cane} /> Miss</span>;
   if (st.result === 'push') return <span className={`${s.chip} ${s.chip_miss}`}>Push</span>;
   if (st.state === 'live') return <span className={`${s.chip} ${s.chip_live}`}><i /> Live</span>;
   if (st.state === 'final') return <Link className={s.chipLink} to="/record">Result →</Link>;
@@ -227,7 +238,7 @@ export default function HolidaySpecial({ ed, path }) {
                 );
               })}
             </ul>
-            <p className={s.bragNote}>Every result is below, misses too.</p>
+            <p className={s.bragNote}>Every result is below, lumps of coal included.</p>
           </section>
         )}
 
