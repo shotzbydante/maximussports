@@ -5,6 +5,7 @@
  *
  *   Vol. 1  Doomsday         Avengers: Doomsday   Dec 15-16, 2026  (also at /doom)
  *   Vol. 2  Li-Sharp al-Gaib Dune parody          Dec 16, 2026
+ *   Vol. 3  Maximus Claus    Christmas Day        Dec 25, 2026  (also at /claus)
  *
  * To add an edition: put its picks and copy in a new object below, add it to
  * the top of EDITIONS (newest first), give it a theme in
@@ -22,6 +23,151 @@ const espnNba = (abbr) => `https://a.espncdn.com/i/teamlogos/nba/500/${abbr}.png
 
 const NCAAM = { sport: 'ncaam', short: 'NCAAM', logo: '/ncaa-logo.png', board: '/ncaam/insights' };
 const NBA = { sport: 'nba', short: 'NBA', logo: '/nba-logo.png', board: '/nba/insights' };
+const NFL = { sport: 'nfl', short: 'NFL', logo: '/nfl-logo.svg', board: '/nfl/insights' };
+const espnNfl = (abbr) => `https://a.espncdn.com/i/teamlogos/nfl/500/${abbr}.png`;
+
+/**
+ * Vol. 3: the Christmas Day reel. The first NFL + NBA edition, so it names
+ * its own boards (`boards`, `email.board`, `asks`); the page falls back to
+ * the college + NBA wording when an edition leaves them out.
+ * Picks and leans are the live boards as of Dec 25, 10 AM PT.
+ */
+const CLAUS = {
+  slug: 'maximus-claus',
+  vol: 3,
+  theme: 'claus',
+  film: 'Christmas Day',
+  campaign: 'maximus_claus_dec25',
+  events: 'box_office',
+  placement: 'box_office',
+  window: 'Fri Dec 25',
+  seoTitle: 'Maximus Claus Is Coming to Town: Christmas Day NFL and NBA Picks | Maximus Sports',
+  seoDescription: 'Maximus Sports’ Christmas Day special: the NFL Top Play, the NBA pick and a stocking full of leans, each with its price and reasons, locked before the game and graded in public.',
+  mascot: { src: '/brand/box-office/maximus-claus.webp', width: 593, height: 760 },
+  strip: { src: '/brand/box-office/claus-reindeer.webp', width: 832, height: 300 },
+  kicker: 'He’s checking the lines twice',
+  h1: 'Maximus Claus',
+  h1Sub: 'is coming to town',
+  sub: 'Two gifts under the tree and a stocking full of leans for the NFL and NBA on Christmas Day. The books get coal.',
+  boards: 'NFL and NBA',
+  sports: [
+    { ...NFL, title: 'NFL: under the tree', boardLabel: 'Every NFL game this week',
+      note: 'One Top Play. The other two are stocking stuffers: leans we track and grade, not recommended bets.' },
+    { ...NBA, title: 'NBA: under the tree', boardLabel: 'Every NBA game today',
+      note: 'One recommended pick. The rest are stocking stuffers: leans we track and grade, not recommended bets.' },
+  ],
+  email: {
+    title: 'Get on the nice list.',
+    text: 'Enter your email and every board opens now: a call on every NFL and NBA game, with the reasons, the prices and the graded record.',
+    button: 'Unwrap every pick',
+    sport: 'nfl',
+    board: { to: '/nfl/insights', label: 'See every NFL game', sport: 'nfl' },
+  },
+  asks: ['What are your best NFL bets this week?', 'Which NBA total do you like most today?', 'What is your record this season?'],
+  rulesKicker: 'The list, checked twice',
+  rulesTitle: 'How Maximus picks them',
+  rules: [
+    { title: 'Only a tested signal makes the list', body: 'A pick is recommended when a signal with a winning record points at it, like wind and unders. Everything else is a lean.' },
+    { title: 'Leans are labeled leans', body: 'Stocking stuffers are sides our projection favors by a little. We track and grade them, and we don’t recommend betting them.' },
+    { title: 'Locked before the game, graded in public', body: 'Win or lose. Not even Santa can edit the record.' },
+  ],
+  record: [
+    { sport: 'NFL', value: '341-253', label: 'Unders in 10+ mph wind', sub: 'since 2011, when our projection agrees' },
+    { sport: 'NBA', value: '38-25', label: 'Recommended NBA totals', sub: 'this season, graded live' },
+  ],
+  sign: 'Merry Christmas. Please bet responsibly.',
+  picks: [
+    {
+      id: '401873141-total-under', sport: 'nfl', gameId: '401873141', role: 'top',
+      label: 'Under 47.5', price: -105, book: 'DraftKings', winChance: '56.3%',
+      startTime: '2026-12-25T18:00:00Z', network: 'Netflix',
+      title: 'Gift no. 1',
+      away: { name: 'Packers', abbr: 'GB', logo: espnNfl('gb') },
+      home: { name: 'Bears', abbr: 'CHI', logo: espnNfl('chi') },
+      why: [
+        '17 mph wind is forecast at Soldier Field.',
+        'Since 2011, unders in 10+ mph wind are 341-253 (57.4%) when our projection also says under.',
+        'We project 46.4 points against a total of 47.5.',
+      ],
+      gag: 'Even Rudolph is flying standby.',
+      asks: ['Why Under 47.5 in Packers at Bears?'],
+    },
+    {
+      id: '401873142-runline-home', sport: 'nfl', gameId: '401873142', role: 'lean',
+      label: 'Broncos +3', price: 100, book: 'FanDuel', winChance: null,
+      startTime: '2026-12-25T21:30:00Z', network: 'Netflix',
+      title: 'Stocking stuffer',
+      away: { name: 'Bills', abbr: 'BUF', logo: espnNfl('buf') },
+      home: { name: 'Broncos', abbr: 'DEN', logo: espnNfl('den') },
+      why: [
+        'We make it Bills by 2.6, inside the 3 the Broncos are getting.',
+        'A lean: gaps this small have been a coin flip since 2011, so we track it and don’t recommend it.',
+      ],
+      gag: 'A field goal of cushion and a mile of altitude.',
+      asks: ['Who wins Bills at Broncos?'],
+    },
+    {
+      id: '401873143-runline-home', sport: 'nfl', gameId: '401873143', role: 'lean',
+      label: 'Seahawks -3.5', price: -107, book: 'BetRivers', winChance: null,
+      startTime: '2026-12-26T01:15:00Z', network: 'Fox',
+      title: 'Stocking stuffer',
+      away: { name: 'Rams', abbr: 'LAR', logo: espnNfl('lar') },
+      home: { name: 'Seahawks', abbr: 'SEA', logo: espnNfl('sea') },
+      why: [
+        'We make it Seahawks by 5.0 against a line of 3.5.',
+        'Biggest mismatch: the Rams’ pass offense (53) against the Seahawks’ pass defense (71).',
+        'A lean: tracked and graded, not recommended.',
+      ],
+      gag: 'Seattle in December: the weather outside is frightful.',
+      asks: ['Who wins Rams at Seahawks?'],
+    },
+    {
+      id: '401909098-total-over', sport: 'nba', gameId: '401909098', role: 'rec',
+      label: 'Over 226.5', price: -112, book: null, winChance: '54%',
+      startTime: '2026-12-25T19:30:00Z',
+      title: 'Gift no. 2',
+      away: { name: 'Heat', abbr: 'MIA', logo: espnNba('mia') },
+      home: { name: 'Celtics', abbr: 'BOS', logo: espnNba('bos') },
+      why: [
+        'We project 238.5 points: 12 over the total.',
+        'The Heat’s last 4 games averaged 238 combined points. The Celtics’ last 3 averaged 239.',
+        'Recommended NBA totals are 38-25 this season, graded live.',
+      ],
+      gag: 'Defense made the naughty list.',
+      asks: ['Why Over 226.5 in Heat at Celtics?'],
+    },
+    {
+      id: '401909099-spread-home', sport: 'nba', gameId: '401909099', role: 'lean',
+      label: 'Lakers -1', price: -110, book: null, winChance: null,
+      startTime: '2026-12-25T22:00:00Z',
+      title: 'Stocking stuffer',
+      away: { name: '76ers', abbr: 'PHI', logo: espnNba('phi') },
+      home: { name: 'Lakers', abbr: 'LAL', logo: espnNba('lal') },
+      why: [
+        'Season margins and home court make the Lakers 8.1 better. They are laying 1.',
+        'The 76ers lost their last 2 by 19 a game.',
+        'A lean: the model does not adjust for injuries, so check the report before tip.',
+      ],
+      gag: 'Laying one point at home. Santa has left less under a tree.',
+      asks: ['Who wins 76ers at Lakers?'],
+    },
+    {
+      id: '401909101-total-under', sport: 'nba', gameId: '401909101', role: 'lean',
+      label: 'Under 235.5', price: -107, book: null, winChance: null,
+      startTime: '2026-12-26T03:30:00Z',
+      title: 'Stocking stuffer',
+      away: { name: 'Nuggets', abbr: 'DEN', logo: espnNba('den') },
+      home: { name: 'Warriors', abbr: 'GSW', logo: espnNba('gs') },
+      why: [
+        'We project 226.8 points: 8.7 under the total.',
+        'The Nuggets’ last 3 games averaged 225 combined points. The Warriors’ last 4 averaged 228.',
+        'A lean: tracked and graded, not recommended.',
+      ],
+      gag: 'The late game. Even the scoreboard wants to go to bed.',
+      asks: ['Why Under 235.5 in Nuggets at Warriors?'],
+    },
+  ],
+};
 
 const LISHARP = {
   slug: 'li-sharp-al-gaib',
@@ -164,7 +310,7 @@ const DOOM = {
 };
 
 /** Newest first. The first one is what /boxofficespecial shows. */
-export const EDITIONS = [LISHARP, DOOM];
+export const EDITIONS = [CLAUS, LISHARP, DOOM];
 export const CURRENT_EDITION = EDITIONS[0];
 export const editionBySlug = (slug) => EDITIONS.find((e) => e.slug === slug) || null;
 export const ROLE_LABEL = { top: 'Top Play', rec: 'Recommended', lean: 'Lean' };
