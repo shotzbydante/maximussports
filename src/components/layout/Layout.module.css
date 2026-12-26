@@ -22,7 +22,9 @@
 .main {
   flex: 1;
   min-width: 0;
-  padding: var(--space-lg);
+  --main-pad-y: var(--space-lg);
+  --main-pad-x: var(--space-lg);
+  padding: var(--main-pad-y) var(--main-pad-x);
   overflow-x: hidden;
   background: var(--color-bg);
 }
@@ -30,22 +32,26 @@
 /* Narrow laptop (13"/14" MBP): slightly tighter padding. */
 @media (max-width: 1439px) {
   .main {
-    padding: var(--space-md) var(--space-lg);
+    --main-pad-y: var(--space-md);
   }
 }
 
 /* Tablet / narrow laptop below 1280 — sidebar hidden, reclaim edge space. */
 @media (max-width: 1279px) {
   .main {
-    padding: var(--space-md);
+    --main-pad-x: var(--space-md);
   }
 }
 
 @media (max-width: 768px) {
   .main {
-    padding: var(--space-sm);
+    --main-pad-y: var(--space-sm);
+    --main-pad-x: var(--space-sm);
   }
 }
+
+/* Under a dark edge-to-edge page the end mark sits on the dark, not on a light band. */
+.edgeToEdge { background: #050d1b; }
 
 /* Brand sign-off at the end of every light app page */
 .endMark {
