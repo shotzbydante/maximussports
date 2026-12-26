@@ -15,6 +15,9 @@ import styles from './Layout.module.css';
 /** Public-facing routes that use the dark theme for guests. */
 const PUBLIC_DARK_ROUTES = new Set(['/settings', '/privacy', '/terms', '/contact']);
 
+/** Dark campaign pages that paint edge to edge, over the padding of `.main`. */
+const isEdgeToEdge = (path) => ['/claus', '/max-heat', '/doom', '/boxofficespecial'].includes(path) || path.startsWith('/boxofficespecial/');
+
 export default function Layout() {
   const { user } = useAuth();
   // Sync pinned teams between localStorage and server when authenticated.
@@ -37,7 +40,9 @@ export default function Layout() {
   }
 
   // Guests see the public pages (sign-in, privacy, terms, contact) in the dark theme.
-  const isDarkPage = !user && PUBLIC_DARK_ROUTES.has(pathname.replace(/\/$/, '') || '/');
+  const path = pathname.replace(/\/$/, '') || '/';
+  const isDarkPage = !user && PUBLIC_DARK_ROUTES.has(path);
+  const edgeToEdge = isEdgeToEdge(path);
 
   return (
     <div className={styles.root}>
@@ -45,14 +50,14 @@ export default function Layout() {
       <div className={styles.body}>
         <Sidebar />
         <main
-          className={styles.main}
+          className={`${styles.main} ${edgeToEdge ? styles.edgeToEdge : ''}`}
           data-theme={isDarkPage ? 'dark' : undefined}
         >
-          {user && <CalledItBanner />}
+          {user && <CalledItBanner bar={edgeToEdge} />}
           <Outlet />
           {pathname !== '/' && (
             <img
-              src={isDarkPage ? '/brand/watermark-white.png' : '/brand/watermark-navy.png'}
+              src={isDarkPage || edgeToEdge ? '/brand/watermark-white.png' : '/brand/watermark-navy.png'}
               alt=""
               aria-hidden="true"
               className={styles.endMark}

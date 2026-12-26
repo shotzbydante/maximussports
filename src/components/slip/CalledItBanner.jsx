@@ -12,8 +12,9 @@ const PICKS_PATH = { nfl: '/nfl/insights', nba: '/nba/insights', ncaam: '/ncaam/
  * A slim, dismissible strip for a signed-in person whose viewed pick won.
  * Reads their newest unread `called_it` notification; closing it or following
  * it marks it read, so it shows once.
+ * `bar` is the edge-to-edge version for the dark campaign pages.
  */
-export default function CalledItBanner() {
+export default function CalledItBanner({ bar = false }) {
   const { user } = useOptionalAuth();
   const userId = user?.id ?? null;
   const [note, setNote] = useState(null);
@@ -43,7 +44,7 @@ export default function CalledItBanner() {
   };
 
   return (
-    <div className={s.called} role="status">
+    <div className={`${s.called} ${bar ? s.calledBar : ''}`} role="status">
       <span className={s.calledTag}>Called it</span>
       <span className={s.calledText}>{calledItLine(note.data)}</span>
       <Link to={PICKS_PATH[first?.sport] || '/'} className={s.calledLink} onClick={() => close('called_it_alert_clicked')}>

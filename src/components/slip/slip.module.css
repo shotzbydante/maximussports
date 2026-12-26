@@ -199,5 +199,16 @@
   line-height: 1;
   cursor: pointer;
 }
-@media (max-width: 480px) { .called { flex-wrap: wrap; } .calledText { flex-basis: 60%; } }
+/* Those pages pull themselves up over the padding of `.main`, so the bar
+   leaves that much room under it or they would cover it. */
+.calledBar {
+  margin: calc(-1 * var(--main-pad-y)) calc(-1 * var(--main-pad-x)) var(--main-pad-y);
+  padding: 8px 14px 8px 20px;
+  border-radius: 0;
+  background: #0b3d2c;
+  color: #e9f7ef;
+}
+.calledBar .calledLink { color: #9ff0c8; }
+.calledBar .calledClose { color: #c4e6d5; }
+@media (max-width: 480px) { .called { flex-wrap: wrap; } .calledText { flex-basis: 50%; } .calledLink { order: 1; } }
 @media print { .called { display: none; } }
