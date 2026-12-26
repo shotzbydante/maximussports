@@ -110,7 +110,7 @@ const CLAUS = {
     },
     {
       id: '401873142-runline-home', sport: 'nfl', gameId: '401873142', role: 'lean',
-      bet: { market: 'spread', side: 'home', line: 3 },
+      bet: { market: 'spread', side: 'home', line: 3 }, final: { away: 24, home: 20 },
       label: 'Broncos +3', price: 100, book: 'FanDuel', winChance: null,
       startTime: '2026-12-25T21:30:00Z', network: 'Netflix',
       title: 'Stocking stuffer',
@@ -125,7 +125,7 @@ const CLAUS = {
     },
     {
       id: '401873143-runline-home', sport: 'nfl', gameId: '401873143', role: 'lean',
-      bet: { market: 'spread', side: 'home', line: -3.5 },
+      bet: { market: 'spread', side: 'home', line: -3.5 }, final: { away: 13, home: 20 },
       label: 'Seahawks -3.5', price: -107, book: 'BetRivers', winChance: null,
       startTime: '2026-12-26T01:15:00Z', network: 'Fox',
       title: 'Stocking stuffer',
@@ -170,7 +170,7 @@ const CLAUS = {
     },
     {
       id: '401909099-spread-home', sport: 'nba', gameId: '401909099', role: 'lean',
-      bet: { market: 'spread', side: 'home', line: -1 },
+      bet: { market: 'spread', side: 'home', line: -1 }, final: { away: 126, home: 104 },
       label: 'Lakers -1', price: -110, book: null, winChance: null,
       startTime: '2026-12-25T22:00:00Z',
       title: 'Stocking stuffer',
@@ -186,7 +186,7 @@ const CLAUS = {
     },
     {
       id: '401909101-total-under', sport: 'nba', gameId: '401909101', role: 'lean',
-      bet: { market: 'total', side: 'under', line: 235.5 },
+      bet: { market: 'total', side: 'under', line: 235.5 }, final: { away: 116, home: 108 },
       label: 'Under 235.5', price: -107, book: null, winChance: null,
       startTime: '2026-12-26T03:30:00Z',
       title: 'Stocking stuffer',

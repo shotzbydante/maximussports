@@ -218,7 +218,7 @@ export default function HolidaySpecial({ ed, path }) {
               <h2 className={s.bragTitle} id="holiday-brag">
                 <CandyCane className={s.caneBig} /> {hits.length === 1 ? 'Called it' : `Called it ${hits.length} times`}
               </h2>
-              <span className={s.bragCard}>{card.hit}-{card.miss}{card.push ? `-${card.push}` : ''} so far today</span>
+              <span className={s.bragCard}>{card.hit}-{card.miss}{card.push ? `-${card.push}` : ''} {graded === ed.picks.length ? 'final' : 'so far today'}</span>
             </div>
             <ul className={s.bragList}>
               {hits.map((p) => {
