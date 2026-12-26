@@ -51,9 +51,12 @@ describe('the Christmas edition', () => {
   it('every pick can be graded', () => {
     for (const p of ed.picks) expect(gradePick(p.bet, { away: 10, home: 20 }), p.id).not.toBe(null);
   });
-  it('shows the finals as they were: two hits and the Over that missed', () => {
-    const done = ed.picks.filter((p) => p.final).map((p) => [p.label, standingOf(p).result]);
-    expect(done).toEqual([['Under 47.5', 'hit'], ['Over 226.5', 'miss'], ['Celtics -6.5', 'hit']]);
-    expect(tally(ed.picks.map((p) => standingOf(p, null, 0)))).toEqual({ hit: 2, miss: 1, push: 0 });
+  it('is graded from its own finals, 4-3, with no feed', () => {
+    const done = ed.picks.filter((p) => p.final).map((p) => [p.label, gradePick(p.bet, p.final)]);
+    expect(done).toEqual([
+      ['Under 47.5', 'hit'], ['Broncos +3', 'miss'], ['Seahawks -3.5', 'hit'],
+      ['Over 226.5', 'miss'], ['Celtics -6.5', 'hit'], ['Lakers -1', 'miss'], ['Under 235.5', 'hit'],
+    ]);
+    expect(tally(ed.picks.map((p) => standingOf(p, null, 0)))).toEqual({ hit: 4, miss: 3, push: 0 });
   });
 });
