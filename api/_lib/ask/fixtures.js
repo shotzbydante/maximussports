@@ -56,7 +56,8 @@ export function sampleWeek() {
   const pairs = [[LV, KC], [SF, BUF], [CHI, DET], [KC, SF]];
   const games = pairs.slice(0, 3).map(([away, home], i) =>
     withEngine(game(`g${i + 1}`, away, home, { market: { books: books(OFF_MARKET[i]), pregameSpread: -3, pregameTotal: 44.5, moneyline: { home: -160, away: 140 }, booksCount: 6 } }), model));
-  const board = { ...buildNflPicksV2({ games, now: NOW }), generatedAt: NOW.toISOString() };
+  // The 5+ point spread rule is a lean since v3.1.0; it is switched back on here so the week has picks to quote.
+  const board = { ...buildNflPicksV2({ games, now: NOW, config: { recommend: { spreadGap: true } } }), generatedAt: NOW.toISOString() };
   return { games, board };
 }
 

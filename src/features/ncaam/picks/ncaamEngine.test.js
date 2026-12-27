@@ -211,6 +211,36 @@ describe('buildNcaamPicks', () => {
     expect(board.meta.heldByReason.juice).toBe(1);
   });
 
+  it('caps one night\'s card, counting picks already locked, and keeps the biggest edges (v2.2.0)', () => {
+    const mk = (id, spread) => game(id, team(`a${id}`, `A${id}`), team(`h${id}`, `H${id}`), [...flat, book('slowbook', { spread }), book('near', { spread: spread + 0.5 })]);
+    const games = [mk(1, -8), mk(2, -8.5), mk(3, -8)];
+    const open = buildNcaamPicks({ games, ratings, now: NOW });
+    expect(open.heroPicks).toHaveLength(3);
+    expect(open.meta.model.nightCap).toBe(NCAAM_DEFAULT_CONFIG.nightCap);
+    const capped = buildNcaamPicks({ games, ratings, now: NOW, config: { nightCap: 2 } });
+    expect(capped.heroPicks.map((p) => p.gameId)).toContain('2'); // two points better: the biggest edge stays
+    expect(capped.heroPicks).toHaveLength(2);
+    expect(capped.meta.heldByReason.card_full).toBe(1);
+    const held = capped.fullSlatePicks.find((p) => p.lowSignalReason === 'card_full');
+    expect(held).toMatchObject({ pickRole: 'tracking', tier: 'tracking' });
+    // One pick already locked for that night leaves one place; a pick that is itself locked takes none.
+    const day = '2026-11-30';
+    const one = buildNcaamPicks({ games, ratings, now: NOW, config: { nightCap: 2 }, lockedHeroes: { counts: { [day]: 1 }, keys: [] } });
+    expect(one.heroPicks).toHaveLength(1);
+    const same = buildNcaamPicks({ games, ratings, now: NOW, config: { nightCap: 2 }, lockedHeroes: { counts: { [day]: 2 }, keys: ['1|runline', '3|runline'] } });
+    expect(same.heroPicks.map((p) => p.gameId).sort()).toEqual(['1', '3']);
+  });
+
+  it('saves the line, the opening line and the book tests with a pick (v2.2.0)', () => {
+    const g = game(1, duke, kansas, [...flat, book('slowbook', { spread: -8 })]);
+    const board = buildNcaamPicks({ games: [g], ratings, now: NOW, opens: { 1: { spreadHome: -5.5, total: 150 } } });
+    const m = board.heroPicks[0].betScore.components.measure;
+    expect(m).toMatchObject({ line: -6.5, open: -5.5 });
+    // We took the road team; the home team going from -5.5 to -6.5 is a point against it.
+    expect(m).toMatchObject({ move: -1, against: true });
+    expect(m.sharpBook).toBeUndefined();
+  });
+
   it('ranks recommended picks by win chance, not by price', () => {
     // Game 1: two points better, confirmed by a second book. Game 2: a point and a half better at +100.
     const g1 = game(1, duke, kansas, [...flat, book('slowbook', { spread: -8.5 }), book('near', { spread: -8 })]);
@@ -223,22 +253,26 @@ describe('buildNcaamPicks', () => {
     }
   });
 
-  it('needs a point and a half on a spread and a point on a total (v2.1.0)', () => {
+  it('needs a point and a half on a spread and on a total (v2.2.0)', () => {
     expect(tierForEdge(1, 'runline')).toBeNull();
     expect(tierForEdge(1.5, 'runline')).toBe('tier2');
     expect(tierForEdge(2, 'runline')).toBe('tier1');
-    expect(tierForEdge(1, 'total')).toBe('tier3');
+    expect(tierForEdge(1, 'total')).toBeNull();
+    expect(tierForEdge(1.5, 'total')).toBe('tier2');
     expect(tierForEdge(0.5, 'total')).toBeNull();
     // One point better on the spread: likely enough by the win chance, but not a pick any more.
     const thin = buildNcaamPicks({ games: [game(1, duke, kansas, [...flat, book('slowbook', { spread: -7.5 })])], ratings, now: NOW });
     expect(thin.heroPicks).toHaveLength(0);
     expect(thin.meta.heldByReason.thin_edge).toBe(1);
-    // One point better on the total is a tier 3 pick once it clears the win-chance floor (52.9% here, floor lowered to show it).
-    const cfg = { ...NCAAM_DEFAULT_CONFIG, probThresholds: { tier1: 0.555, tier2: 0.545, tier3: 0.525 } };
+    // v2.2.0: one point better on the total is held too (those went 32-30; a point and a half or more went 36-27).
     const totGame = game(1, duke, kansas, [...flat, book('slowbook', { total: 146.5 })]);
-    expect(buildNcaamPicks({ games: [totGame], ratings, now: NOW }).heroPicks).toHaveLength(0);
-    const tot = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: cfg });
-    expect(tot.heroPicks.map((p) => [p.id, p.tier])).toEqual([['ncaam-1-total-under', 'tier3']]);
+    const floors = { tier1: 0.555, tier2: 0.545, tier3: 0.525 };
+    const tot = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: { probThresholds: floors } });
+    expect(tot.heroPicks).toHaveLength(0);
+    expect(tot.meta.heldByReason.thin_edge).toBe(1);
+    // The old one-point bar is still one config value away.
+    const old = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: { minEdge: { runline: 1.5, total: 1 }, probThresholds: floors } });
+    expect(old.heroPicks.map((p) => [p.id, p.tier])).toEqual([['ncaam-1-total-under', 'tier3']]);
   });
 
   it('tiers by points better than the market and tags the signal', () => {

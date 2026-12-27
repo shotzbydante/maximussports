@@ -23,6 +23,11 @@
  */
 
 import { getSignals } from './pickSignals.js';
+import { getOpeningLines, saveOpeningLines } from './openingLines.js';
+import { openFor } from '../../src/features/picks/measure.js';
+import { getInjuries } from './gameInjuries.js';
+import { keyPlayersOut } from '../../src/features/nba/picks/v2/injuryGuard.js';
+import { projectSeasonTotal, leagueAverage } from '../../src/features/nba/picks/v2/seasonTotal.js';
 import { normalizeEvent, ESPN_SCOREBOARD, FETCH_TIMEOUT_MS } from '../nba/live/_normalize.js';
 import { enrichGamesWithOdds } from '../nba/live/_odds.js';
 import { restFor } from '../../src/features/nba/picks/v2/outcome.js';
@@ -448,14 +453,48 @@ export async function buildNbaPicksBoard(opts = {}) {
     // Season scoring margins for the spread side (best effort; {} on failure).
     const teamRatings = await getNbaSeasonRatings();
 
+    // v3.3.0: three things the engine did not know before.
+    //   keyOut      a leading player out or in doubt (the injury guard)
+    //   open        the first line we saw for the game, to measure which way the market moved
+    //   seasonTotal a second, slower total from season scoring, logged beside the engine's
+    const [opens, injuries] = await Promise.all([
+      getOpeningLines('nba'),
+      getInjuries('nba').catch(() => null),
+    ]);
+    const league = leagueAverage(teamRatings);
+    for (const g of enriched) {
+      const extra = {};
+      const open = { runline: openFor(opens, g.gameId, 'runline'), total: openFor(opens, g.gameId, 'total') };
+      if (open.runline != null || open.total != null) extra.open = open;
+      if (injuries?.ok !== false && injuries?.teams) {
+        const keyOut = {};
+        for (const side of ['away', 'home']) {
+          const t = g.teams?.[side];
+          const list = keyPlayersOut(t?.leaders || [], injuries.teams[t?.slug] || []);
+          if (list.length) keyOut[side] = list;
+        }
+        if (Object.keys(keyOut).length) extra.keyOut = keyOut;
+      }
+      const seasonTotal = projectSeasonTotal({
+        home: teamRatings[g.teams?.home?.slug], away: teamRatings[g.teams?.away?.slug], league,
+      });
+      if (seasonTotal != null) extra.seasonTotal = seasonTotal;
+      if (Object.keys(extra).length) gameContext[g.gameId] = { ...(gameContext[g.gameId] || {}), ...extra };
+    }
+    saveOpeningLines('nba', enriched.map((g) => ({
+      gameId: g.gameId, startTime: g.startTime,
+      spreadHome: g.market?.pregameSpread ?? null, total: g.market?.pregameTotal ?? null,
+    })), opens).catch(() => {});
+
     const result = buildNbaPicksV2({
       games: enriched,
       config: activeConfig,
       scorecardSummary,
       gameContext,
       teamRatings,
-      // No injury feed yet — engine assumes worst-case and refuses Top Play
-      // for favorites. Flip this to `true` once an injury source is wired.
+      // The injury feed now drives the guard in the outcome stage (gameContext.keyOut).
+      // The older discipline layer keeps its no-feed haircut, so the scores under the
+      // recommended totals do not shift with this release.
       injuryDataAvailable: false,
       signals: await getSignals(),
     });

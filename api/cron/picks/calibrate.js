@@ -10,6 +10,11 @@
  * 52.4% goes on probation: the builders keep writing and grading its picks
  * as leans, and it returns when the window is back above the bar.
  *
+ * Since the Dec 26, 2026 audit it also benches a signal whose window has, on
+ * average, been beaten by the closing line (signals.js CLV_MIN_PICKS), and
+ * reports the shadow tests under `tests`: how the recommended picks a
+ * proposed rule would have dropped did against the rest.
+ *
  *   ?dry=1  work it out and return it, store nothing
  */
 

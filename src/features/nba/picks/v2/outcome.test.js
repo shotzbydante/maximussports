@@ -41,8 +41,8 @@ const REST_SPOT = { homePlayedYesterday: true, awayPlayedYesterday: false };
 const REST_ONLY = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
 
 describe('nba outcome', () => {
-  it('is engine 3.2.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.2.0');
+  it('is engine 3.3.0', () => {
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.3.0');
   });
 
   it('backs the rested road team against a home team on the second night, at its shrunk record', () => {

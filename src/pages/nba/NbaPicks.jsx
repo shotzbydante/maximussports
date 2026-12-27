@@ -56,8 +56,8 @@ export default function NbaPicks() {
             The flagship is the Top Play total. Over and under calls the engine ranks at its top level are graded
             live every night, and they carry their own running record on the ticket. Every kind of pick is scored
             separately each morning. When one wins less than 52.4% of its recent picks, which is break-even at
-            standard prices, it goes on probation: it is still posted and graded, but as a lean, until its record
-            recovers.
+            standard prices, or its recent picks have been beaten by the closing line, it goes on probation: it is
+            still posted and graded, but as a lean, until it recovers.
           </p>
           <p className={h.prose}>
             Everything else is a lean or a most-likely-winner call: saved and graded so the record is complete, but

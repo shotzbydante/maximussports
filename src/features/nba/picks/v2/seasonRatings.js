@@ -129,7 +129,14 @@ export function parseStandingsRatings(data) {
 
     // No team finishes a season beyond about +/-13 a game; 30 is a typo guard, not a basketball claim.
     if (!isNum(pointDiff) || Math.abs(pointDiff) > 30) continue;
-    out[id] = { pointDiff: Math.round(pointDiff * 100) / 100, games };
+    const perGame = (avg, sum) => (isNum(avg) ? avg : isNum(sum) ? (sum > 400 ? sum / games : sum) : null);
+    const forPg = perGame(ppg, pf);
+    const againstPg = perGame(oppg, pa);
+    out[id] = {
+      pointDiff: Math.round(pointDiff * 100) / 100, games,
+      // Points for and against per game, for the season-scoring total (seasonTotal.js).
+      ...(isNum(forPg) && isNum(againstPg) ? { pf: Math.round(forPg * 10) / 10, pa: Math.round(againstPg * 10) / 10 } : {}),
+    };
   }
   return out;
 }

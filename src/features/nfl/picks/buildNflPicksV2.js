@@ -34,7 +34,8 @@
 
 import { priceOffers } from './v2/market.js';
 import { impliedProb, probToAmerican, spreadProbs, totalProbs, expectedValue } from './v2/distribution.js';
-import { spreadOutcome, totalOutcome, winnerOutcome, recordText } from './v2/outcome.js';
+import { spreadOutcome, totalOutcome, winnerOutcome, recordText, RECOMMEND } from './v2/outcome.js';
+import { measureOf, openFor } from '../../picks/measure.js';
 import { UNIT_LABELS } from './v2/units.js';
 import { ENGINE_DEFAULTS } from './v2/engine.js';
 import { talentNote } from './v2/talent.js';
@@ -43,10 +44,12 @@ import { cardPhase } from './v2/lockSchedule.js';
 // 2.2.0: the moneyline is judged on value (best price against the fair price), not the spread lean's side.
 // 2.3.0: an Over is not recommended outdoors in 10+ mph wind, or before there is a wind forecast.
 // 3.0.0: picks are chosen and tiered by calibrated win chance (v2/outcome.js), not by book price.
-export const NFL_MODEL_VERSION = 'nfl-picks-v3.0.0';
+// 3.1.0: the 5+ point spread gap is a lean, not a pick (v2/outcome.js RECOMMEND); every call, pick or
+//        lean, is saved with its projection, gap, opening number and line move (picks/measure.js).
+export const NFL_MODEL_VERSION = 'nfl-picks-v3.1.0';
 
 export const NFL_DEFAULT_CONFIG = Object.freeze({
-  version: 'nfl-picks-v3-2026-12-06a',
+  version: 'nfl-picks-v3-2026-12-27a',
   sport: 'nfl',
   /**
    * Minimum expected value per unit staked for each tier. `thin` is the
@@ -373,9 +376,13 @@ export function buildNflPicksV2({
   now = new Date(),
   // Accepted and ignored: v1 callers passed the ratings here.
   ratings = null, // eslint-disable-line no-unused-vars
+  /** First spread and total seen for each game: { [gameId]: { spreadHome, total } } (api/_lib/openingLines.js). */
+  opens = null,
 } = {}) {
   const cfg = { ...NFL_DEFAULT_CONFIG, ...(config || {}) };
   const probBars = { ...NFL_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
+  // Which tested records are recommended (v2/outcome.js RECOMMEND). `config.recommend` overrides one for a test or a rollback.
+  const allow = { ...RECOMMEND, ...(cfg.recommend || {}) };
   const nowMs = now.getTime();
   const meta = {
     totalCandidates: 0, qualifiedGames: 0, skippedGames: 0, picksPublished: 0, flags: [],
@@ -436,7 +443,7 @@ export function buildNflPicksV2({
     const projText = (m) => (!isNum(m) ? '' : Math.abs(m) < 0.5 ? 'a pick’em'
       : `${m > 0 ? homeAbbr : game.teams.away.abbrev} by ${Math.abs(m).toFixed(1)}`);
 
-    const outcomePick = ({ kind, side, line, prob, gap, record, strong, driver, tier: fixedTier, bullets: lead, why, whyShort, headline, modelSource, components }) => {
+    const outcomePick = ({ kind, side, line, prob, gap, record, strong, driver, wind = null, tier: fixedTier, bullets: lead, why, whyShort, headline, modelSource, components }) => {
       const at = priceAtConsensus(offers[kind][side], kind === 'moneyline' ? null : line);
       const price = at?.price ?? (kind === 'moneyline' ? null : -110);
       const push = kind === 'runline' && isNum(fair.margin) ? spreadProbs(fair.margin, e.consensus.spreadHome, side).push
@@ -464,12 +471,17 @@ export function buildNflPicksV2({
         tier: role === 'hero' ? tier : null, role, reason, score,
         headline, bullets, components, modelSource, why: whyText, whyShort: shortText,
       }), {
-        outcome: { prob, gap: isNum(gap) ? gap : null, record: record || null, driver: driver || null, strong: !!strong },
+        outcome: { prob, gap: isNum(gap) ? gap : null, record: record || null, driver: driver || null, strong: !!strong, ...(isNum(wind) ? { wind } : {}) },
         // Points between our projection (flatness undone on sides) and the market.
         edgePoints: kind === 'moneyline' ? null : (isNum(gap) ? gap : null),
       });
     };
-    const componentsFor = ({ prob, gap, record, wind }) => ({
+    const open = (kind) => openFor(opens, game.gameId, kind);
+    const componentsFor = ({ prob, gap, record, wind, signal = null, measure = null }) => ({
+      // What made this a pick (or would have), so the calibration job can grade it as a lean too.
+      ...(signal ? { signal } : {}),
+      // Saved on every call, pick or lean (picks/measure.js).
+      ...(measure ? { measure } : {}),
       // How far the projection is from the market, in points (10+ = 1).
       edgeStrength: round3(clamp01(Math.abs(gap ?? 0) / 10)),
       // The calibrated chance to win, scaled: 50% = 0, 60% = 1.
@@ -489,19 +501,27 @@ export function buildNflPicksV2({
       const rec = recordText(so.record);
       picks.runline = outcomePick({
         kind: 'runline', side, line, prob: so.prob, gap: so.gap, record: so.record, strong: so.strong,
+        // v3.1.0: a big spread gap is tagged and graded, not recommended (outcome.js RECOMMEND).
+        ...(so.strong && !allow.spreadGap ? { tier: null } : {}),
         headline: `${team.name} ${fmtLine(line)}: our projection makes it ${projText(so.margin)}, the line is ${marketText}`,
         bullets: [
           `Projection ${projText(so.margin)} (ratings, quarterbacks, rest and home field) against a market of ${marketText}: ${Math.abs(so.gap).toFixed(1)} points apart.`,
-          so.strong
+          so.strong && allow.spreadGap
             ? `Since 2011, when our projection and the line are 5+ points apart, our side has covered ${rec}. Win chance ${pct(so.prob)} after shrinking that toward 50%.`
-            : `Since 2011, gaps under 5 points have been a coin flip (${rec}), so this is a lean.`,
+            : so.strong
+              ? `Since 2011, gaps of 5+ points have covered ${rec}. That is too close to a coin flip to bet on, and a gap this wide usually means the market knows something our ratings do not, so this is a lean we grade every week.`
+              : `Since 2011, gaps under 5 points have been a coin flip (${rec}), so this is a lean.`,
         ],
-        why: so.strong
+        why: so.strong && allow.spreadGap
           ? `Our projection makes it ${projText(so.margin)} against a line of ${marketText}. Gaps of 5+ points have covered ${rec} since 2011.`
           : `our projection makes it ${projText(so.margin)} against a line of ${marketText}.`,
         whyShort: `Projection ${projText(so.margin)}, line ${marketText}`,
         modelSource: 'nfl_v2_outcome',
-        components: componentsFor({ prob: so.prob, gap: so.gap, record: so.record }),
+        components: componentsFor({
+          prob: so.prob, gap: so.gap, record: so.record,
+          signal: so.strong ? 'nfl_spread_gap' : null,
+          measure: measureOf({ kind: 'runline', side, proj: so.margin, line: e.consensus.spreadHome, open: open('runline') }),
+        }),
       });
     }
 
@@ -515,6 +535,8 @@ export function buildNflPicksV2({
       const where = e.env?.venue ? ` at ${e.env.venue}` : '';
       picks.total = outcomePick({
         kind: 'total', side: to.side, line, prob: to.prob, gap: to.gap, record: to.record, strong: to.strong, driver: to.driver,
+        wind: wind ? to.wind : null,
+        ...(to.strong && !(to.driver === 'wind' ? allow.windUnder : allow.totalGap) ? { tier: null } : {}),
         headline: wind
           ? `${what}: ${Math.round(to.wind)} mph wind forecast${where}`
           : `${what}: our projection is ${proj} points`,
@@ -538,7 +560,15 @@ export function buildNflPicksV2({
           ? `${Math.round(to.wind)} mph wind; unders win ${rec.match(/\((.*)\)/)?.[1] || ''} in wind like this`
           : `Projection ${proj}, total ${line}`,
         modelSource: wind ? 'nfl_v2_wind' : 'nfl_v2_outcome',
-        components: componentsFor({ prob: to.prob, gap: to.gap, record: to.record, wind }),
+        components: componentsFor({
+          prob: to.prob, gap: to.gap, record: to.record, wind,
+          signal: wind ? 'nfl_wind_under' : to.strong ? 'nfl_total_gap' : null,
+          measure: measureOf({
+            kind: 'total', side: to.side, proj: e.projection?.total, line, open: open('total'),
+            // The forecast the call was made on, and how far out it was: Sunday's card locks two days ahead.
+            extra: { wind: e.env?.indoor === false ? e.env?.wind : null, windHours: e.env?.indoor === false ? e.env?.hoursOut : null },
+          }),
+        }),
       });
     }
 

@@ -48,6 +48,8 @@ import { projectHomeMarginFromRatings } from './seasonRatings.js';
 import { seriesContextPrior, isSeriesContextSupportingHero } from './seriesContextPrior.js';
 import { buildDisplayMetrics } from './displayMetrics.js';
 import { nbaReasoning } from './reasoning.js';
+import { measureOf } from '../../../picks/measure.js';
+import { injuryText } from './injuryGuard.js';
 
 const COVERAGE_MIN_SCORE = 0.30;
 const COVERAGE_MAX_PICKS = 15;
@@ -60,7 +62,18 @@ const COVERAGE_MAX_PICKS = 15;
 // 3.0.0: picks are chosen and ranked by calibrated win chance (v2/outcome.js), not by price gaps or recent scoring.
 // 3.1.0: recommended totals come back from the v2.7 conviction layer (34-17 live), beside the rest spot.
 // 3.2.0: win chances come from the calibration job's live records; a signal under break-even over its recent picks is held as a lean.
-export const NBA_MODEL_VERSION = 'nba-picks-v3.2.0';
+// 3.3.0 (Dec 26, 2026 audit): a total 10+ points off the market is held as a lean (4-11 live, 413-492 replayed
+//        since 2023); a pick is held when a leading player is out or in doubt; every call saves its projection,
+//        gap, opening line and a second season-scoring total (betScore.components.measure).
+export const NBA_MODEL_VERSION = 'nba-picks-v3.3.0';
+
+/**
+ * A recommended total whose projection sits this many points or more from
+ * the market is held as a lean. Live since Dec 1, 2026 those went 4-11, and
+ * in the 2023-26 replay the same gap went 413-492: when our week-of-scores
+ * number is that far from the line, the line is usually right.
+ */
+export const TOTAL_GAP_MAX = 10;
 
 /**
  * Playoff-aware conservative tuning (2026-04-24).
@@ -470,7 +483,9 @@ function makePick(matchup, score, info, bs) {
  * Tiers are fixed win-chance bars (PROB_BARS), ranked by win chance.
  */
 const MAX_OUTCOME = Object.freeze({ tier1: 2, tier2: 4, tier3: 6 });
-const PROBATION_NOTE = 'A lean for now, not a pick: picks like this have won less than 52.4% lately, which is break-even, so they are tracked and graded until that record recovers.';
+const WIDE_GAP_NOTE = `A lean, not a pick: our number is ${TOTAL_GAP_MAX} or more points from the market. Totals that far off have lost more than they have won, live this season and in three seasons of replays, so the gap is more likely something we are missing than an edge. Tracked and graded.`;
+const injuryNote = (text, kind) => `A lean for now, not a pick: ${text} ${/ and |, /.test(text) ? 'are' : 'is'} on the injury report. ${kind === 'total' ? 'Our total comes from the last week of scores and does not know who is playing tonight' : 'The record behind this spot does not know who is playing tonight'}; the market does. Tracked and graded.`;
+const PROBATION_NOTE = 'A lean for now, not a pick: picks like this have lately either won less than 52.4%, which is break-even, or been beaten by the closing line, so they are tracked and graded until that recovers.';
 const pickText = (r) => ({ bullets: r.bullets, sections: r.sections });
 const pctText = (p, d = 1) => `${(p * 100).toFixed(d)}%`;
 
@@ -529,6 +544,10 @@ function liveRecord(signal, fallback) {
   return n >= fallback.won + fallback.lost ? { won: r.won, lost: r.lost } : { ...fallback };
 }
 const withSignal = (p, signal) => ({ ...p, signal, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), signal } } });
+/** The numbers saved with every call (picks/measure.js). */
+const withMeasure = (p, measure) => (p && measure && Object.keys(measure).length
+  ? { ...p, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), measure } } }
+  : p);
 
 function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map(), signals = null) {
   const byGame = new Map();
@@ -538,14 +557,17 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     byGame.get(k).push(p);
   }
   const picks = [];
-  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, model: 'outcome-v1.2', bars: null };
+  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, wideGapHolds: 0, injuryHolds: 0, model: 'outcome-v1.3', bars: null };
   for (const [gameId, list] of byGame) {
     const info = gameInfo.get(gameId);
     const m = info?.matchup?.market || {};
     const away = info?.matchup?.awayTeam;
     const home = info?.matchup?.homeTeam;
     const name = (t) => t?.name || t?.shortName || 'Team';
-    const rest = gameContext?.[gameId]?.rest || null;
+    const ctx = gameContext?.[gameId] || {};
+    const rest = ctx.rest || null;
+    const keyOut = [...(ctx.keyOut?.away || []), ...(ctx.keyOut?.home || [])];
+    const before = picks.length;
 
     // Spread
     let sp = list.find(p => p.market?.type === 'runline') || null;
@@ -563,16 +585,19 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
       meta.restSpots += 1;
       const line = m.spread.awayLine;
       const lineText = line > 0 ? `+${line}` : line < 0 ? `${line}` : 'at pick’em';
-      const restHeld = restSignal?.probation === true;
-      if (restHeld) meta.onProbation += 1;
+      // v3.3.0: the rested road team is the side we take; hold it when one of its leaders is in doubt.
+      const restHurt = (ctx.keyOut?.away || []).length > 0;
+      const restHeld = restHurt || restSignal?.probation === true;
+      if (restHurt) meta.injuryHolds += 1; else if (restHeld) meta.onProbation += 1;
       const restTier = restHeld ? null : tierForProb(so.prob);
       const restWhy = nbaReasoning(sp, { kind: 'spread', tier: restTier, prob: so.prob, record: so.record, rest, driver: 'rest' });
-      picks.push(finalizeOutcome(withSignal({ ...sp, modelSource: 'rest_spot_v1' }, 'nba_rest_spot'), {
+      const restNote = restHurt ? injuryNote(injuryText(ctx.keyOut.away), 'spread') : PROBATION_NOTE;
+      picks.push(finalizeOutcome(withSignal({ ...sp, modelSource: 'rest_spot_v1' }, restHurt ? 'nba_injury_hold' : 'nba_rest_spot'), {
         prob: so.prob, tier: restTier, record: so.record, driver: 'rest',
-        ...(restHeld ? { reason: 'signal_probation', note: PROBATION_NOTE } : {}),
+        ...(restHeld ? { reason: restHurt ? 'injury_watch' : 'signal_probation', note: restNote } : {}),
         why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2008, road teams in that spot have covered ${outcomeRecord(so.record)}. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
-        whyShort: `Rested road team, ${pctText(so.prob, 0)} to cover`,
-        bullets: restWhy.bullets, sections: restWhy.sections,
+        whyShort: restHurt ? 'Lean, injury watch' : `Rested road team, ${pctText(so.prob, 0)} to cover`,
+        bullets: restHurt ? [...(restWhy.bullets || []), restNote] : restWhy.bullets, sections: restWhy.sections,
       }));
     } else if (sp) {
       picks.push(finalizeOutcome(sp, {
@@ -588,29 +613,40 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     const tot = list.find(p => p.market?.type === 'total');
     const totTier = tot ? recommendedTotals.get(tot.id) : null;
     if (tot && totTier) {
-      const signalKey = `nba_total_${totTier}`;
-      const signal = signals?.[signalKey] || null;
+      const tierKey = `nba_total_${totTier}`;
+      const signal = signals?.[tierKey] || null;
       const rec = liveRecord(signal, NBA_OUTCOME_CAL.liveTotals[totTier]);
-      const prob = shrunkProbability(rec);
+      // v3.3.0: two holds come before the tier's own record. Each is saved under its own signal,
+      // so what we held is graded apart from what we recommended.
+      const gap = isNum(tot.totalDebug?.delta) ? Math.abs(tot.totalDebug.delta) : null;
+      const wide = gap != null && gap >= TOTAL_GAP_MAX;
+      const hurt = !wide && keyOut.length > 0;
+      const signalKey = wide ? 'nba_total_wide_gap' : hurt ? 'nba_injury_hold' : tierKey;
+      const prob = wide ? 0.5 : shrunkProbability(rec);
       // v3.2.0: a tier whose recent picks are under break-even is written and graded as a lean until it recovers.
-      const held = signal?.probation === true;
-      if (held) meta.onProbation += 1; else meta.liveTotals += 1;
+      const held = wide || hurt || signal?.probation === true;
+      if (wide) meta.wideGapHolds += 1; else if (hurt) meta.injuryHolds += 1;
+      else if (held) meta.onProbation += 1; else meta.liveTotals += 1;
       // The read behind the pick, not just its direction.
       const totWhy = nbaReasoning(tot, { kind: 'total', tier: held ? null : totTier, prob, record: rec, rest });
       const lastText = signal?.last ? `${signal.last.won}-${signal.last.lost} over their last ${signal.last.n}` : 'under break-even lately';
+      const heldNote = wide ? WIDE_GAP_NOTE
+        : hurt ? injuryNote(injuryText(keyOut), 'total')
+        : `${PROBATION_NOTE} Totals at this level have gone ${lastText}.`;
+      const heldReason = wide ? 'gap_too_wide' : hurt ? 'injury_watch' : 'signal_probation';
       picks.push({
         ...finalizeOutcome(withSignal(tot, signalKey), {
           prob, tier: held ? null : totTier, record: { ...rec }, driver: 'live_totals',
-          ...(held ? { reason: 'signal_probation', note: `${PROBATION_NOTE} Totals at this level have gone ${lastText}.` } : {}),
+          ...(held ? { reason: heldReason, note: heldNote } : {}),
           why: totWhy.why,
-          whyShort: held ? 'Lean, on probation' : totWhy.whyShort,
-          bullets: totWhy.bullets, sections: totWhy.sections,
+          whyShort: wide ? 'Lean, gap too wide' : hurt ? 'Lean, injury watch' : held ? 'Lean, on probation' : totWhy.whyShort,
+          bullets: held && heldReason !== 'signal_probation' ? [...(totWhy.bullets || []), heldNote] : totWhy.bullets, sections: totWhy.sections,
         }),
-        ...(held ? {} : { _keepTier: true }),
+        ...(held ? {} : { _keepTier: true, _gap: gap }),
         outcome: {
           prob, record: { ...rec }, driver: 'live_totals', why: totWhy.why,
           note: held
-            ? `${PROBATION_NOTE} Totals at this level have gone ${lastText}.`
+            ? heldNote
             : `${totTier === 'tier1' ? 'Top Play' : 'Recommended'} NBA totals have gone ${outcomeRecord(rec)} this season, graded live.`,
         },
       });
@@ -647,15 +683,36 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     } else if (ml) {
       picks.push(finalizeOutcome(ml, { prob: isNum(ml.modelProb) ? ml.modelProb : 0.5, reason: 'winner_only', driver: 'market', why: ml.rationale?.headline || '', whyShort: 'Tracked' }));
     }
+
+    // v3.3.0: every spread and total, pick or lean, is saved with its numbers.
+    for (let i = before; i < picks.length; i += 1) {
+      const p = picks[i];
+      const kind = p.market?.type;
+      const side = p.selection?.side;
+      if (kind === 'total') {
+        picks[i] = withMeasure(p, measureOf({
+          kind, side, proj: p.totalDebug?.fairTotal, line: p.totalDebug?.marketTotal ?? m.total?.points, open: ctx.open?.total,
+          extra: { alt: ctx.seasonTotal, inj: keyOut.length || null },
+        }));
+      } else if (kind === 'runline') {
+        picks[i] = withMeasure(p, measureOf({
+          kind, side, proj: p.spreadDebug?.ratingsHomeMargin ?? p.spreadDebug?.projectedHomeMargin, line: m.spread?.homeLine, open: ctx.open?.runline,
+          extra: { inj: (ctx.keyOut?.[side] || []).length || null },
+        }));
+      }
+    }
   }
 
   // Tiers: fixed bars, capped, best win chance first.
   const tiers = { tier1: [], tier2: [], tier3: [] };
+  // v3.3.0: among equals, the total closer to the market leads. The conviction layer under these
+  // ranks a bigger gap higher, and the bigger gaps are the ones that have lost.
   const ranked = picks.filter(p => p.tier).sort((a, b) => (b.modelProb ?? 0) - (a.modelProb ?? 0)
-    || (b.betScore?.total ?? 0) - (a.betScore?.total ?? 0));
+    || (b.betScore?.total ?? 0) - (a.betScore?.total ?? 0)
+    || (a._gap ?? 0) - (b._gap ?? 0));
   for (const p of ranked) {
     // Recommended totals keep the tier (and cap) the conviction layer gave them.
-    if (p._keepTier) { delete p._keepTier; tiers[p.tier].push(p); continue; }
+    if (p._keepTier) { delete p._keepTier; delete p._gap; tiers[p.tier].push(p); continue; }
     if (tiers[p.tier].length < MAX_OUTCOME[p.tier]) tiers[p.tier].push(p);
     else { p.tier = null; p.isLowConviction = true; p.lowSignalReason = 'tier_full'; }
   }

@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SEASON_RATINGS, projectHomeMarginFromRatings } from '../../src/features/nba/picks/v2/seasonRatings.js';
+import { projectSeasonTotal } from '../../src/features/nba/picks/v2/seasonTotal.js';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
@@ -72,7 +73,8 @@ const rows = [];
 const bySeason = new Map();
 for (const g of games) { if (!bySeason.has(g.season)) bySeason.set(g.season, []); bySeason.get(g.season).push(g); }
 for (const [, list] of bySeason) {
-  const team = new Map(); // slug -> { diff, games }
+  const team = new Map(); // slug -> { diff, games, pf, pa }
+  let leaguePts = 0, leagueGames = 0;
   const log = []; // finished games for the 7-day window
   let i = 0;
   while (i < list.length) {
@@ -88,11 +90,16 @@ for (const [, list] of bySeason) {
         away: { pointDiff: ta.diff / ta.games, games: ta.games },
       }) : null;
       const totals = recent.filter((x) => [x.home, x.away].some((t) => t === g.home || t === g.away)).map((x) => x.resTotal);
-      rows.push({ ...g, ratingsMargin, recentTotal: totals.length >= 3 ? totals.reduce((a, b) => a + b, 0) / totals.length : null });
+      const per = (t) => (t ? { pf: t.pf / t.games, pa: t.pa / t.games, games: t.games } : null);
+      const seasonTotal = th && ta && leagueGames > 0
+        ? projectSeasonTotal({ home: per(th), away: per(ta), league: leaguePts / leagueGames }) : null;
+      rows.push({ ...g, ratingsMargin, seasonTotal, recentTotal: totals.length >= 3 ? totals.reduce((a, b) => a + b, 0) / totals.length : null });
     }
     for (const g of todays) {
-      for (const [t, d] of [[g.home, g.res], [g.away, -g.res]]) {
-        const s = team.get(t) || { diff: 0, games: 0 }; s.diff += d; s.games += 1; team.set(t, s);
+      for (const [t, d, pf, pa] of [[g.home, g.res, g.hp, g.ap], [g.away, -g.res, g.ap, g.hp]]) {
+        const s = team.get(t) || { diff: 0, games: 0, pf: 0, pa: 0 };
+        s.diff += d; s.games += 1; s.pf += pf; s.pa += pa; team.set(t, s);
+        leaguePts += pf; leagueGames += 1;
       }
       log.push(g);
     }
@@ -126,6 +133,22 @@ console.log('\nRecent-scoring fair total against the closing total, by gap (poin
 for (const [lo, hi] of [[0, 3], [3, 6], [6, 10], [10, 99]]) {
   line(`gap ${lo}-${hi}`, (l) => { const b = l.filter((r) => r.recentTotal != null && Math.abs(r.recentTotal - r.total) >= lo && Math.abs(r.recentTotal - r.total) < hi); return ou(b, (r) => Math.sign(r.recentTotal - r.total)); });
 }
+console.log('\nSeason scoring total (v2/seasonTotal.js) against the closing total, by gap (points)');
+const sgap = (r) => r.seasonTotal - r.total;
+for (const [lo, hi] of [[0, 3], [3, 6], [6, 10], [10, 99]]) {
+  line(`gap ${lo}-${hi}`, (l) => ou(l.filter((r) => r.seasonTotal != null && Math.abs(sgap(r)) >= lo && Math.abs(sgap(r)) < hi), (r) => Math.sign(sgap(r))));
+}
+console.log('\nBoth totals on the same side (recent scoring and season scoring), by the smaller gap');
+const rgap = (r) => r.recentTotal - r.total;
+const both = (r) => r.seasonTotal != null && r.recentTotal != null && Math.sign(sgap(r)) === Math.sign(rgap(r)) && sgap(r) !== 0;
+for (const [lo, hi] of [[2, 4], [4, 6], [6, 99]]) {
+  line(`agree, both ${lo}-${hi}+`, (l) => ou(l.filter((r) => both(r) && Math.min(Math.abs(sgap(r)), Math.abs(rgap(r))) >= lo && Math.min(Math.abs(sgap(r)), Math.abs(rgap(r))) < hi), (r) => Math.sign(rgap(r))));
+}
+line('disagree, recent gap 6+', (l) => ou(l.filter((r) => r.seasonTotal != null && r.recentTotal != null && Math.sign(sgap(r)) !== Math.sign(rgap(r)) && Math.abs(rgap(r)) >= 6), (r) => Math.sign(rgap(r))));
+console.log('\nRecent-scoring total, the live engine\'s recommended range (4 to 10) against 10+');
+line('gap 4-10', (l) => ou(l.filter((r) => r.recentTotal != null && Math.abs(rgap(r)) >= 4 && Math.abs(rgap(r)) < 10), (r) => Math.sign(rgap(r))));
+line('gap 10+, faded', (l) => ou(l.filter((r) => r.recentTotal != null && Math.abs(rgap(r)) >= 10), (r) => -Math.sign(rgap(r))));
+
 console.log('\nPlain sides and totals');
 line('Over, every game', (l) => ou(l, () => 1));
 line('Home dog ATS', (l) => ats(l.filter((r) => r.mkt < 0), () => 1));
