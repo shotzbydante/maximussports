@@ -171,12 +171,12 @@
     },
     {
       "source": "/ig/heat",
-      "destination": "/max-heat?utm_source=instagram&utm_medium=social&utm_campaign=max_heat_5",
+      "destination": "/max-heat?utm_source=instagram&utm_medium=social&utm_campaign=max_heat_5_wk16&utm_content=carousel",
       "permanent": false
     },
     {
       "source": "/ads/heat",
-      "destination": "/max-heat?utm_source=instagram&utm_medium=paid_social&utm_campaign=max_heat_5_ads",
+      "destination": "/max-heat?utm_source=instagram&utm_medium=paid_social&utm_campaign=max_heat_5_wk16&utm_content=carousel",
       "permanent": false
     },
     {

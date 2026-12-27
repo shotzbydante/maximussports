@@ -128,6 +128,16 @@ describe('buildMaxHeat', () => {
     expect(out.picks[0]).toMatchObject({ short: 's', why: 'w', heatLabel: 'Hottest' });
     expect(out.summary).toEqual({ won: 0, lost: 0, push: 0, live: 0, upcoming: 2 });
   });
+  it('keeps picks settled earlier in the week off the five but in the week\'s record', () => {
+    const early = { published_at: card.published_at, picks: [{ pick_id: 'a', group: 'earlier' }, { pick_id: 'b' }] };
+    const final = withScore(RAIDERS_BROWNS, 24, 21, 'final', 'Final');
+    const out = buildMaxHeat({ card: early, rows, week: { ...week, games: week.games.map((g) => (g.gameId === final.gameId ? final : g)) }, now: NOW });
+    expect(out.picks.map((p) => [p.n, p.id, p.heatLabel])).toEqual([[1, 'b', 'Hottest']]);
+    expect(out.earlier.map((p) => [p.id, p.result.verdict])).toEqual([['a', 'won']]);
+    expect(out.summary).toEqual({ won: 0, lost: 0, push: 0, live: 0, upcoming: 1 });
+    expect(out.weekSummary).toEqual({ won: 1, lost: 0, push: 0, live: 0, upcoming: 1 });
+    expect(out.slateDay).toBe(new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'America/New_York' }).format(Date.parse(SEAHAWKS_49ERS.startTime)));
+  });
   it('says so when the week has no card', () => {
     const out = buildMaxHeat({ card: null, week, now: NOW });
     expect(out).toMatchObject({ ok: true, published: false, picks: [], label: week.label });

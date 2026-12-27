@@ -256,7 +256,7 @@ When a Pro checkout is opened and not paid, Stripe expires the session after an 
 
 ## MAX HEAT 5 page (`/max-heat`)
 
-The page the MAX HEAT 5 post links to: the week's five picks with live scores and results, one email ask, and links on to each game page and to Ask Maximus. Short links: `/ig/heat` (campaign `max_heat_5`) and `/ads/heat` (campaign `max_heat_5_ads`).
+The page the MAX HEAT 5 post links to: the week's five picks with live scores and results, one email ask, and links on to each game page and to Ask Maximus. Short links: `/ig/heat` (medium `social`) and `/ads/heat` (medium `paid_social`), both on the current week's campaign (`max_heat_5_wk16` from Dec 27 2026; earlier `max_heat_5` and `max_heat_5_ads`). `max_heat_cta_click { where: hero | bar }` counts taps on the Create free account buttons.
 
 | Event | Sent from | Properties |
 |---|---|---|

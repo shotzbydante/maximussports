@@ -23,6 +23,8 @@ import { kickoffShort } from '../components/nfl/home/format';
 import { grantGuestPass, readGuestPass } from '../features/account/guestPass';
 import PlatformTour from '../components/marketing/PlatformTour';
 import JoinProof from '../components/marketing/JoinProof';
+import WelcomeProCard from '../components/account/WelcomeProCard';
+import { usePlan } from '../hooks/usePlan';
 import s from './MaxHeat.module.css';
 
 const CARD_URL = '/api/max-heat/card';
@@ -33,6 +35,15 @@ const DWELL_MARKS = [5, 15, 30, 60];
 const HERE = '/max-heat';
 
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+
+/** Take a signed-out reader to the email box on this page and put the cursor in it. */
+function goToSignup(where) {
+  track('max_heat_cta_click', { sport: 'nfl', where });
+  const input = typeof document !== 'undefined' ? document.getElementById('max-heat-email') : null;
+  if (!input) return;
+  try { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { input.scrollIntoView(); }
+  try { input.focus({ preventScroll: true }); } catch { input.focus(); }
+}
 
 function useCard() {
   const [card, setCard] = useState(undefined); // undefined: loading, null: failed
@@ -211,14 +222,71 @@ function PickCard({ pick }) {
   );
 }
 
-function summaryLine(sum) {
+function summaryLine(sum, { week = false } = {}) {
   const parts = [];
   const settled = sum.won + sum.lost + sum.push;
   const done = sum.live === 0 && sum.upcoming === 0;
-  if (settled > 0) parts.push(`${done ? 'Final: ' : ''}${sum.won}-${sum.lost}${sum.push ? `-${sum.push}` : ''}${done ? '' : ' so far'}`);
+  const lead = done ? 'Final: ' : week ? 'This week: ' : '';
+  if (settled > 0) parts.push(`${lead}${sum.won}-${sum.lost}${sum.push ? `-${sum.push}` : ''}${done ? '' : ' so far'}`);
   if (sum.live > 0) parts.push(`${sum.live} live`);
   if (sum.upcoming > 0) parts.push(`${sum.upcoming} to play`);
   return parts.join(' · ');
+}
+
+/**
+ * Picks from this week's card whose games are already over (a Thursday,
+ * holiday or Saturday game). They stay on the page, wins and losses alike.
+ */
+function Earlier({ picks = [] }) {
+  if (picks.length === 0) return null;
+  return (
+    <section className={s.earlier} aria-label="Already graded this week">
+      <h2 className={s.earlierTitle}>Already graded this week</h2>
+      <ul className={s.earlierList}>
+        {picks.map((p) => {
+          const chip = VERDICT[p.result?.verdict];
+          return (
+            <li key={p.id} className={s.earlierRow}>
+              <span className={s.earlierMain}>
+                <b>{p.label}</b>
+                <small>{p.game.away.abbrev} {p.game.away.score}, {p.game.home.abbrev} {p.game.home.score}{p.role === 'lean' ? ' · Lean' : ''}</small>
+              </span>
+              {chip && <span className={`${s.chip} ${s[chip[1]]}`}>{chip[0]}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className={s.earlierFoot}>Every pick is locked before kickoff and stays up, win or lose. <Link to="/record">See the full record</Link>.</p>
+    </section>
+  );
+}
+
+/**
+ * A slim bar that keeps the one ask in reach on a long page: it appears once a
+ * signed-out reader has scrolled past the first screen and steps aside while
+ * the email box itself is on screen.
+ */
+function SignupBar({ total = 0 }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const box = document.getElementById('get-the-picks');
+    let boxOn = false;
+    const update = () => setShow(window.scrollY > 420 && !boxOn);
+    const io = box && typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => { boxOn = entries.some((e) => e.isIntersecting); update(); }, { threshold: 0.15 })
+      : null;
+    if (io) io.observe(box);
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => { window.removeEventListener('scroll', update); if (io) io.disconnect(); };
+  }, []);
+  if (!show) return null;
+  return (
+    <div className={s.bar} data-launcher-clear="">
+      <p className={s.barText}><b>{total > 1 ? `The read on all ${total} games` : 'The read on every game'}</b><span>Free account. No password, no card.</span></p>
+      <button type="button" className={s.barBtn} onClick={() => goToSignup('bar')}>Create free account</button>
+    </div>
+  );
 }
 
 function LockIcon() {
@@ -234,12 +302,12 @@ function LockIcon() {
  * the third (1,780px down a phone, where 20 of 140 visitors ever saw it), and
  * it names what the email opens: the rest of this week's games, call locked.
  */
-function EmailCard({ locked = [], total = 0 }) {
+function EmailCard({ locked = [], total = 0, onJoined }) {
   const { user } = useAuth();
   const [sentTo, setSentTo] = useState('');
   const { email, setEmail, sending, error, submit: onSubmit } = useEmailSignup({
     placement: 'max_heat', sport: 'nfl', next: HERE,
-    onSent: (value) => { grantGuestPass(value); setSentTo(value); },
+    onSent: (value) => { grantGuestPass(value); setSentTo(value); if (onJoined) onJoined(); },
   });
   const [hadPass] = useState(() => Boolean(readGuestPass()));
   const ref = useRef(null);
@@ -259,8 +327,8 @@ function EmailCard({ locked = [], total = 0 }) {
   if (sentTo) {
     return (
       <section className={s.email} role="status" id="get-the-picks" data-launcher-clear="">
-        <h2 className={s.emailTitle}>The full board is open.</h2>
-        <p className={s.emailText}>Every game this week, with the call and the reasons. Confirm your email and the picks also arrive every Thursday and Sunday.</p>
+        <h2 className={s.emailTitle}>You’re in. The full board is open.</h2>
+        <p className={s.emailText}>Every game this week, with the call and the reasons. Confirm your email below to keep your account, and the picks also arrive every Thursday and Sunday.</p>
         <Link className={s.submit} to="/nfl/insights" onClick={() => track('max_heat_board_opened', { sport: 'nfl' })}>
           {total > 1 ? `See all ${total} games` : 'See every game'}
         </Link>
@@ -268,34 +336,14 @@ function EmailCard({ locked = [], total = 0 }) {
       </section>
     );
   }
-  const label = total > 1 ? `Unlock all ${total} games` : 'Unlock every game';
   return (
     <section className={s.email} ref={ref} id="get-the-picks" data-launcher-clear="">
-      <p className={s.emailKicker}>Free · No password, no card</p>
-      <h2 className={s.emailTitle}>
-        {locked.length > 0 ? `${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this week` : 'Get the picks every week.'}
-      </h2>
+      <p className={s.emailKicker}>Free account · No password, no card</p>
+      <h2 className={s.emailTitle}>{total > 1 ? `Get the read on all ${total} games.` : 'Get the read on every game.'}</h2>
       <p className={s.emailText}>
-        {locked.length > 0
-          ? 'Enter your email and every call opens now: spread, total and moneyline, with the reasons. The picks also reach your inbox Thursday and Sunday.'
-          : 'The NFL picks by email every Thursday and Sunday, with the price, the sportsbook and the reason.'}
+        These five are the highlights. A free account opens the whole board: our call on every spread, total and winner with the reasons,
+        team intel, and Ask Maximus for anything else. Picks also reach your inbox Thursday and Sunday.
       </p>
-      {/* Why this is worth an email: the recent record and hits, then what free and Pro open. */}
-      <JoinProof sport="nfl" placement="max_heat" part="proof" />
-      {locked.length > 0 && (
-        <ul className={s.lockedList}>
-          {locked.slice(0, LOCKED_MAX).map((g) => (
-            <li key={g.gameId} className={s.lockedRow}>
-              <span className={s.lockedGame}>
-                <Matchup away={g.matchup.awayTeam} home={g.matchup.homeTeam} size={14} />
-                <span className={s.lockedWhen}>{kickoffShort(g.matchup.startTime)}</span>
-              </span>
-              <span className={s.lockedCall}><LockIcon />Our call</span>
-            </li>
-          ))}
-          {locked.length > LOCKED_MAX && <li className={s.lockedMore}>{`and ${locked.length - LOCKED_MAX} more`}</li>}
-        </ul>
-      )}
       <form className={s.form} onSubmit={onSubmit} noValidate>
         <label className={s.srOnly} htmlFor="max-heat-email">Email address</label>
         <input
@@ -305,11 +353,30 @@ function EmailCard({ locked = [], total = 0 }) {
           aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'max-heat-email-error' : undefined}
           data-email-capture="max_heat"
         />
-        <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : (locked.length > 0 ? label : 'Send me the picks')}</button>
+        <button className={s.submit} type="submit" disabled={sending}>{sending ? 'Sending…' : 'Create free account'}</button>
         {error && <p className={s.error} id="max-heat-email-error" role="alert">{error}</p>}
       </form>
+      <p className={s.emailFoot}>The board opens right away; confirm from your inbox later. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
+      {locked.length > 0 && (
+        <>
+          <p className={s.lockedHead}>{`${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this week, call locked`}</p>
+          <ul className={s.lockedList}>
+            {locked.slice(0, LOCKED_MAX).map((g) => (
+              <li key={g.gameId} className={s.lockedRow}>
+                <span className={s.lockedGame}>
+                  <Matchup away={g.matchup.awayTeam} home={g.matchup.homeTeam} size={14} />
+                  <span className={s.lockedWhen}>{kickoffShort(g.matchup.startTime)}</span>
+                </span>
+                <span className={s.lockedCall}><LockIcon />Our call</span>
+              </li>
+            ))}
+            {locked.length > LOCKED_MAX && <li className={s.lockedMore}>{`and ${locked.length - LOCKED_MAX} more`}</li>}
+          </ul>
+        </>
+      )}
+      {/* Why this is worth an email: the recent record and hits, then what free and Pro open. */}
+      <JoinProof sport="nfl" placement="max_heat" part="proof" />
       <JoinProof sport="nfl" placement="max_heat" part="plans" />
-      <p className={s.emailFoot}>The page opens right away; confirm from your inbox later. Unsubscribe any time. By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
     </section>
   );
 }
@@ -319,8 +386,15 @@ export default function MaxHeat() {
   usePageMeasure(card);
   const { user, loading: authLoading } = useAuth();
   const { locked, total } = useRestOfWeek(card, !authLoading && !user && Boolean(card?.published));
+  const { isPro, planTier } = usePlan();
   const picks = card?.picks || [];
+  const earlier = card?.earlier || [];
   const hasLean = picks.some((p) => p.role === 'lean');
+  const guest = !authLoading && !user;
+  const [joined, setJoined] = useState(() => Boolean(readGuestPass()));
+  const asking = guest && !joined && Boolean(card?.published);
+  const day = card?.slateDay || null;
+  const tally = card?.published ? summaryLine(earlier.length > 0 ? card.weekSummary : card.summary, { week: earlier.length > 0 }) : '';
 
   return (
     <div className={s.page}>
@@ -335,11 +409,18 @@ export default function MaxHeat() {
             <p className={s.kicker}><span className={s.cold}>Cold data.</span> <span className={s.hot}>Hot takes.</span></p>
             <h1 className={s.h1}><Lockup /></h1>
             <p className={s.sub}>
-              {card?.label ? `NFL ${card.label}. ` : ''}Five picks, each locked at a real price and graded in public.
+              {card?.label ? `NFL ${card.label}. ` : ''}{day ? `${day}’s five` : 'The five'} we like most, off our read of every game: the lines, the matchups, the injuries and the weather. Locked at a real price and graded in public.
             </p>
-            {card?.published && <p className={s.tally}>{summaryLine(card.summary)}</p>}
+            {tally && <p className={s.tally}>{tally}</p>}
           </div>
         </header>
+
+        {asking && (
+          <div className={s.heroCta}>
+            <button type="button" className={s.heroBtn} onClick={() => goToSignup('hero')}>Create free account</button>
+            <p className={s.heroCtaText}>Free opens the read on every game. No password, no card.</p>
+          </div>
+        )}
 
         {card && <div className={s.heroAsk}><AskChips items={card.asks} source="max_heat_top" tone="dark" /></div>}
 
@@ -357,7 +438,7 @@ export default function MaxHeat() {
           <>
             <p className={s.legend}>
               🌡️ The <b>heat-o-meter</b> shows how strongly we like each pick against this week’s top pick. It is not a win probability.
-              {hasLean && <> Picks marked <b>Lean</b> are lower conviction: our ratings like the side, but no sportsbook price beats the market.</>}
+              {hasLean && <> Picks marked <b>Lean</b> are lower conviction: the model’s call on the game, tracked and graded like the rest.</>}
             </p>
             {/* One column on a phone; on a wide screen the lists dissolve into a two-column board. */}
             <div className={s.board}>
@@ -365,7 +446,7 @@ export default function MaxHeat() {
               <ol className={s.list}>
                 {picks.slice(0, 1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
-              <EmailCard locked={locked} total={total} />
+              <EmailCard locked={locked} total={total} onJoined={() => setJoined(true)} />
               <ol className={s.list} start={2}>
                 {picks.slice(1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
@@ -374,6 +455,12 @@ export default function MaxHeat() {
         )}
 
         {card && !card.published && <EmailCard />}
+
+        <Earlier picks={earlier} />
+
+        {user && !isPro && planTier === 'free' && picks.length > 0 && (
+          <div className={s.pro}><WelcomeProCard userId={user.id} sport="nfl" source="max_heat" /></div>
+        )}
 
         {card && (
           <section className={s.more}>
@@ -389,6 +476,8 @@ export default function MaxHeat() {
         )}
 
         {card !== undefined && !authLoading && !user && <PlatformTour page="max_heat" next={HERE} />}
+
+        {asking && <SignupBar total={total} />}
 
         <footer className={s.foot}>
           <p>Prices are as locked. Lines move, so check before you bet. Every pick and every result is on <Link to="/record">the record</Link>.</p>
