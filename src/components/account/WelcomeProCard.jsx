@@ -8,7 +8,8 @@
  *
  * Events: welcome_pro_viewed { sport, record, source } once it is drawn;
  * checkout via startProCheckout with placement 'welcome' (Settings) or
- * 'welcome_inline' (WelcomeProSheet, after an inline sign-up).
+ * 'welcome_inline' (WelcomeProSheet, after an inline sign-up). Any other
+ * `source` (e.g. 'max_heat') is used as the placement as it is.
  */
 import { useEffect, useState } from 'react';
 import { track } from '../../analytics/index';
@@ -46,7 +47,7 @@ export default function WelcomeProCard({ userId, sport, source = 'settings' }) {
   const go = async () => {
     if (busy) return;
     setBusy(true); setErr('');
-    const out = await startProCheckout({ placement: source === 'inline' ? 'welcome_inline' : 'welcome', userId });
+    const out = await startProCheckout({ placement: { inline: 'welcome_inline', settings: 'welcome' }[source] || source, userId });
     if (!out.ok) { setBusy(false); setErr(out.message); }
   };
 

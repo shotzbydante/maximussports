@@ -761,6 +761,9 @@ async function getMaxHeat(_input, ctx) {
     week: card.label,
     record_so_far: settled > 0 ? `${s.won}-${s.lost}${s.push ? `-${s.push}` : ''} with ${s.live || 0} live and ${s.upcoming || 0} to play` : undefined,
     picks,
+    already_graded_this_week: (card.earlier || []).length > 0
+      ? card.earlier.map((p) => ({ pick: p.label, game: p.game.matchup, result: p.result?.verdict || null, text: p.result?.text || undefined }))
+      : undefined,
     heat_meter: HEAT_METER,
     how_to_show: 'Show these with show_picks using the ids given, in this order. A pick with no id has no card: name it in your words with its price and book.',
     rule: QUOTE_RULE,

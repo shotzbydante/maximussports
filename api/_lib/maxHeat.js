@@ -12,6 +12,12 @@
  *
  * Picks on the card can be leans as well as recommended picks; each carries
  * its `role` so the page can say which is which.
+ *
+ * A week that starts early (Thanksgiving, Christmas, a Saturday slate) can
+ * have picks settled before the Sunday post. A stored entry marked
+ * `"group": "earlier"` is one of those: it is kept, graded and counted in the
+ * week's record (`earlier`, `weekSummary`), but it is not one of the five on
+ * show. Nothing that was posted is ever dropped from the page.
  */
 
 import { createCache, coalesce } from '../_cache.js';
@@ -209,7 +215,10 @@ export function buildMaxHeat({ card, rows = [], week, now = Date.now() }) {
     published: false,
     publishedAt: null,
     picks: [],
+    earlier: [],
+    slateDay: null,
     summary: heatSummary([]),
+    weekSummary: heatSummary([]),
     asks: cardQuestions({}),
     generatedAt: new Date(now).toISOString(),
   };
@@ -217,15 +226,39 @@ export function buildMaxHeat({ card, rows = [], week, now = Date.now() }) {
 
   const byId = new Map(rows.map((r) => [String(r.id), r]));
   const gameOf = new Map((week?.games || []).map((g) => [String(g.gameId), g]));
-  const entries = card.picks
+  const found = card.picks
     .map((entry) => ({ entry, row: byId.get(String(entry.pick_id)) }))
     .filter(({ row }) => row && gameOf.has(String(row.game_id)));
+  const isEarlier = ({ entry }) => entry.group === 'earlier';
+  const entries = found.filter((e) => !isEarlier(e));
   const heats = heatFor(entries.map(({ row }) => score(row)));
   const picks = entries.map(({ entry, row }, i) => heatPick(row, gameOf.get(String(row.game_id)), {
     n: i + 1, ...heats[i], short: entry.short || '', why: entry.why || '',
   }));
+  const earlier = found.filter(isEarlier).map(({ entry, row }) => heatPick(row, gameOf.get(String(row.game_id)), {
+    n: null, heat: 0, heatLabel: '', short: entry.short || '', why: entry.why || '',
+  }));
   const summary = heatSummary(picks);
-  return { ...base, published: picks.length > 0, publishedAt: card.published_at || null, picks, summary, asks: cardQuestions(summary) };
+  return {
+    ...base,
+    published: picks.length > 0,
+    publishedAt: card.published_at || null,
+    picks,
+    earlier,
+    slateDay: slateDay(picks),
+    summary,
+    weekSummary: heatSummary([...earlier, ...picks]),
+    asks: cardQuestions(summary),
+  };
+}
+
+/** "Sunday" when every pick on show kicks off on the same day (Eastern time), else null. */
+export function slateDay(picks = []) {
+  const days = new Set(picks.map((p) => {
+    const t = Date.parse(p.game?.startTime || '');
+    return Number.isNaN(t) ? '' : new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'America/New_York' }).format(t);
+  }));
+  return days.size === 1 && !days.has('') ? [...days][0] : null;
 }
 
 async function loadCard(sb, week) {
