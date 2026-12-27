@@ -30,7 +30,10 @@ function withEngine(g, { weather = null, config, m = model } = {}) {
   const withSchedule = m.ok ? { ...m, schedule: starters(g) } : m;
   return { ...g, engine: analyzeGame({ game: g, model: withSchedule, weather, config }) };
 }
-const build = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts });
+// v3.1.0 made the 5+ point spread gap a lean. Most of this file tests what a recommended
+// pick looks like, so `build` switches that rule back on; `live` is the engine as it ships.
+const build = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts, config: { ...(opts.config || {}), recommend: { spreadGap: true, ...(opts.config?.recommend || {}) } } });
+const live = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts });
 
 // The ratings make KC much stronger than LV: the projection, with its flatness
 // undone, is 5+ points off a KC -3 line, so the data favours KC.
@@ -49,7 +52,30 @@ describe('buildNflPicksV2', () => {
     }
     expect(out.byGame).toHaveLength(2);
     expect(out.fullSlatePicks).toHaveLength(6);      // three markets on each game
-    expect(NFL_MODEL_VERSION).toBe('nfl-picks-v3.0.0');
+    expect(NFL_MODEL_VERSION).toBe('nfl-picks-v3.1.0');
+  });
+
+  it('as shipped, writes the 5+ point spread gap as a tagged lean, not a pick (v3.1.0)', () => {
+    const out = live([strong(), flat()]);
+    expect(out.heroPicks).toHaveLength(0);
+    const p = out.fullSlatePicks.find((x) => x.id === 'g1-runline-home');
+    expect(p).toMatchObject({ pickRole: 'tracking', lowSignalReason: 'no_strong_signal' });
+    // Still tagged, so the calibration job keeps grading the rule.
+    expect(p.betScore.components.signal).toBe('nfl_spread_gap');
+    expect(p.rationale.bullets.join(' ')).toMatch(/too close to a coin flip to bet on/);
+    // And saved with its numbers, like every other call.
+    expect(p.betScore.components.measure).toMatchObject({ line: -3, gap: expect.any(Number), proj: expect.any(Number) });
+    expect(p.betScore.components.measure.gap).toBeGreaterThanOrEqual(5);
+    const leanOnFlat = out.fullSlatePicks.find((x) => x.id.startsWith('g2-runline'));
+    expect(leanOnFlat.betScore.components.signal ?? null).toBeNull();
+    expect(leanOnFlat.betScore.components.measure).toMatchObject({ line: expect.any(Number) });
+  });
+
+  it('measures the move from the opening line', () => {
+    const out = live([strong()], { opens: { g1: { spreadHome: -4.5, total: 44.5 } } });
+    const p = out.fullSlatePicks.find((x) => x.id === 'g1-runline-home');
+    // Home opened -4.5 and is -3 now: a point and a half against the home side.
+    expect(p.betScore.components.measure).toMatchObject({ open: -4.5, move: -1.5, against: true });
   });
 
   it('recommends the side the projection favours by 5+ points, at the market line', () => {

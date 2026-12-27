@@ -4,6 +4,7 @@
  */
 
 import { NBA_TEAMS, NBA_ESPN_IDS } from '../../../src/sports/nba/teams.js';
+import { leadersOf } from '../../../src/features/nba/picks/v2/injuryGuard.js';
 
 const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
 const FETCH_TIMEOUT_MS = 8000;
@@ -27,6 +28,8 @@ export function resolveTeam(comp) {
     logo: t.logo || (eid ? `https://a.espncdn.com/i/teamlogos/nba/500/${eid}.png` : null),
     score: comp?.score != null ? Number(comp.score) : null,
     record: recordOf(comp),
+    // The team's leaders in points, rebounds, assists and rating: who the injury guard watches.
+    leaders: leadersOf(comp),
   };
 }
 

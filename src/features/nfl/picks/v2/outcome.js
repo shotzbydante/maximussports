@@ -57,6 +57,20 @@ export const CALIBRATION = Object.freeze({
   }),
 });
 
+/**
+ * Which of the records above are strong enough to recommend a bet on.
+ *
+ * v3.1.0 (Dec 26, 2026 audit): the 5+ point spread gap is 123-106. A coin
+ * produces a record that good about one time in seven, so it is not evidence
+ * of an edge, and its first two live picks were both big home underdogs that
+ * lost by three scores. A 6 or 7 point disagreement with the NFL market is
+ * far more often something the ratings are missing than a market mistake.
+ * The spread gap is now a lean: tagged, saved and graded every week, and it
+ * can come back when its record says so. Wind unders (z about 3.6 over 900+
+ * games, and steady in every era) and the 5+ point totals gap stay picks.
+ */
+export const RECOMMEND = Object.freeze({ spreadGap: false, totalGap: true, windUnder: true });
+
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
 const r1 = (v) => Math.round(v * 10) / 10;
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -96,6 +110,7 @@ export function spreadOutcome(e, cal = CALIBRATION) {
     margin,
     record: { won: bucket.won, lost: bucket.lost },
     strong: bucket.min > 0,
+    recommend: bucket.min > 0 && RECOMMEND.spreadGap,
   };
 }
 
@@ -113,7 +128,7 @@ export function totalOutcome(e, cal = CALIBRATION) {
   const wind = e?.env?.indoor === false && isNum(e?.env?.wind) ? e.env.wind : null;
   if (isNum(wind) && wind >= cal.windUnder.minMph) {
     const rec = gap < 0 ? cal.windUnder.modelAgrees : cal.windUnder.modelDisagrees;
-    return { side: 'under', prob: shrunkProbability(rec), gap, record: { ...rec }, driver: 'wind', wind, strong: true, modelAgrees: gap < 0 };
+    return { side: 'under', prob: shrunkProbability(rec), gap, record: { ...rec }, driver: 'wind', wind, strong: true, recommend: RECOMMEND.windUnder, modelAgrees: gap < 0 };
   }
   const bucket = bucketFor(cal.total, gap);
   return {
@@ -123,6 +138,7 @@ export function totalOutcome(e, cal = CALIBRATION) {
     record: { won: bucket.won, lost: bucket.lost },
     driver: 'ratings',
     strong: bucket.min > 0,
+    recommend: bucket.min > 0 && RECOMMEND.totalGap,
   };
 }
 

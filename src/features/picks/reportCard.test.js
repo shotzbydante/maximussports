@@ -6,7 +6,7 @@ const row = (o) => ({ sport: 'ncaam', tier: 'tier1', status: 'won', units: 0.91,
 
 describe('report card', () => {
   it('names every signal in public, without saying how it is found', () => {
-    for (const key of Object.keys(SIGNALS)) expect(PUBLIC_SIGNAL_NAMES[key]).toBeTruthy();
+    for (const key of Object.keys(SIGNALS).filter((k) => !SIGNALS[k].held)) expect(PUBLIC_SIGNAL_NAMES[key]).toBeTruthy();
     expect(Object.values(PUBLIC_SIGNAL_NAMES).join(' ')).not.toMatch(/wind|mph|\d|point|projection|market|better than/i);
   });
 

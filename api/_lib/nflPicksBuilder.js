@@ -31,6 +31,7 @@ import { getNflConfig } from './nflConfig.js';
 import { getJson, setJson } from '../_globalCache.js';
 import { getLatestGradedScorecard } from './picksHistory.js';
 import { getLockedPicks, lockPicks, saveLineSnapshots } from './nflPicksStore.js';
+import { getOpeningLines, saveOpeningLines } from './openingLines.js';
 import { saveGameContexts } from './nflReview.js';
 import { applyLocks, freezeLockedCards } from '../../src/features/nfl/picks/v2/locks.js';
 import {
@@ -165,7 +166,12 @@ export async function buildNflPicksBoard({ preferFresh = false, modelWaitMs = 25
       }
     } catch { /* non-fatal */ }
 
-    const built = buildNflPicksV2({ games: slate.games, config: config || NFL_DEFAULT_CONFIG, scorecardSummary });
+    // First numbers seen for each game, so every call is saved with the line move since.
+    const opens = await getOpeningLines('nfl');
+    const built = buildNflPicksV2({ games: slate.games, config: config || NFL_DEFAULT_CONFIG, scorecardSummary, opens });
+    saveOpeningLines('nfl', (built.byGame || []).map((g) => ({
+      gameId: g.gameId, startTime: g.startTime, spreadHome: g.market?.spreadHome, total: g.market?.total,
+    })), opens).catch(() => {});
     const gameIds = (built.byGame || []).map((g) => g.gameId);
     const locks = await getLockedPicks(gameIds);
     freshBoard = {

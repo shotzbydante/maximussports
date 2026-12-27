@@ -22,6 +22,9 @@ import { getNcaamRatings } from './ncaamResults.js';
 import { canPersist, getLockedPicks, lockPicks, saveLineSnapshots } from './ncaamPicksStore.js';
 import { todayET } from './dateWindows.js';
 import { getSignals } from './pickSignals.js';
+import { getOpeningLines, saveOpeningLines } from './openingLines.js';
+import { etDayFromISO } from './dateWindows.js';
+import { buildConsensus } from '../../src/features/ncaam/picks/market.js';
 
 const KV_LATEST = `ncaam:picks:latest:${NCAAM_MODEL_VERSION}`;
 const KV_LASTKNOWN = `ncaam:picks:lastknown:${NCAAM_MODEL_VERSION}`;
@@ -39,6 +42,24 @@ export function emptyBoard(now = new Date()) {
     generatedAt: now.toISOString(), topPick: null, tiers: { tier1: [], tier2: [], tier3: [] }, coverage: [],
     fullSlatePicks: [], heroPicks: [], trackingPicks: [], startedPicks: [], byGame: [], meta: { picksPublished: 0, flags: ['empty'] },
   };
+}
+
+/**
+ * Recommended picks already locked, for the engine's nightly cap: how many per ET game night,
+ * and which game|market pairs they are on. Pure; exported for tests.
+ */
+export function lockedHeroCounts(rows = []) {
+  const counts = {};
+  const keys = new Set();
+  for (const r of rows) {
+    if (!r || r.tier === 'tracking' || !r.locked_at) continue;
+    const key = `${r.game_id}|${r.market_type}`;
+    if (keys.has(key)) continue;
+    keys.add(key);
+    const day = etDayFromISO(r.start_time) || r.slate_date;
+    if (day) counts[day] = (counts[day] || 0) + 1;
+  }
+  return { counts, keys: [...keys] };
 }
 
 const withTimeout = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
@@ -78,26 +99,33 @@ async function persist(board, locked, now) {
 export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
   try {
     const today = todayET(now);
-    const [slate, next, rated, signals] = await Promise.all([
+    const [slate, next, rated, signals, opens] = await Promise.all([
       getNcaamSlate({ date: today }),
       getNcaamSlate({ date: shiftDay(today, 1) }).catch(() => ({ games: [] })),
       getNcaamRatings({ now }),
       // Live records by signal from the calibration job; null (no probation) when there is none.
       getSignals(),
+      // First numbers seen for each game, so every call is saved with the line move since.
+      getOpeningLines('ncaam'),
     ]);
     const games = [...slate.games, ...next.games.filter((g) => g.status === 'upcoming')];
     if (games.length === 0) throw new Error('no games from the scoreboard');
 
-    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals });
+    // Locks first: the nightly cap counts the picks already locked for each night.
+    const startedGames = slate.games.filter((g) => g.status !== 'upcoming');
+    const locks = await getLockedPicks(games.map((g) => g.gameId));
+    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals, opens, lockedHeroes: lockedHeroCounts(locks.rows) });
     const byId = new Map(games.map((g) => [String(g.gameId), g]));
     for (const g of board.byGame) g.books = slimBooks(byId.get(String(g.gameId))?.market?.books);
     board.oddsAsOf = slate.oddsAsOf ? new Date(slate.oddsAsOf).toISOString() : null;
 
     // Locks: for the games on the board, and for today's games already under way.
-    const startedGames = slate.games.filter((g) => g.status !== 'upcoming');
-    const lockIds = [...board.byGame.map((g) => g.gameId), ...startedGames.map((g) => g.gameId)];
-    const locks = await getLockedPicks(lockIds);
     applyLocks(board, locks.rows);
+    // Best effort, off the response path: remember the first number seen for games that have none yet.
+    saveOpeningLines('ncaam', games.filter((g) => g.status === 'upcoming').map((g) => {
+      const c = buildConsensus(g.market?.books || []);
+      return { gameId: g.gameId, startTime: g.startTime, spreadHome: c.spreadHome, total: c.total };
+    }), opens, now.getTime()).catch(() => {});
 
     // Picks whose games have tipped off: one per game and market, a recommended pick ahead of a lean.
     const started = new Map();

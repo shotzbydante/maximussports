@@ -85,7 +85,8 @@ export function buildReportCard(rows = [], { now = new Date(), signals = null, s
   }
   const board = Object.keys(SIGNALS).map((key) => {
     const s = signals?.[key];
-    if (!s) return null;
+    // A hold (signals.js `held`) is never a pick, so it has no line on the public card.
+    if (!s || SIGNALS[key].held) return null;
     return {
       key,
       sport: s.sport,

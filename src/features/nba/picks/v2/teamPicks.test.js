@@ -91,7 +91,7 @@ describe('season ratings', () => {
       }],
     };
     const out = parseStandingsRatings(data);
-    expect(out['25']).toEqual({ pointDiff: 11.1, games: 17 });
+    expect(out['25']).toEqual({ pointDiff: 11.1, games: 17, pf: 120.1, pa: 109 });
     expect(out['11']).toEqual({ pointDiff: -4.2, games: 17 });
     expect(out['99']).toBeUndefined();
   });
@@ -115,7 +115,7 @@ describe('pickSpreadSide with ratings', () => {
 
 describe('team-pick floor', () => {
   it('is on engine 2.7.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.2.0');
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.3.0');
   });
 
   it('adds ratings-backed spreads when no side made the list on its own', () => {

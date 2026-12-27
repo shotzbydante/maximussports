@@ -15,6 +15,7 @@
 import { spreadProbs, totalProbs, expectedValue, probToAmerican } from './distribution.js';
 import { SITUATION_RECORDS } from './situations.js';
 import { lineMove } from './lineMove.js';
+import { windCheck } from './windCheck.js';
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
 const r3 = (v) => (isNum(v) ? Math.round(v * 1000) / 1000 : null);
@@ -122,6 +123,8 @@ export function applyLocks(board, rows = [], { maxPerTier = { tier1: 3, tier2: 5
         fairPriceNow: probToAmerican(winShare),
         // The locked number against the market now, when the locked one is still better (lineMove.js).
         move: lineMove({ market: r.market_type, side: r.selection_side, line, price, consensus: g.market }),
+        // A wind under against the forecast now (windCheck.js). Null for every other pick.
+        wind: windCheck({ payload: r.payload, environment: g.environment }),
       },
     };
     pick.rationale = {
@@ -129,7 +132,8 @@ export function applyLocks(board, rows = [], { maxPerTier = { tier1: 3, tier2: 5
       pickRole: 'hero',
       bullets: [
         lockNote(pick.lock),
-        ...((r.payload.rationale?.bullets || []).filter((b) => !String(b).startsWith('Locked '))),
+        ...(pick.lock.wind?.note ? [pick.lock.wind.note] : []),
+        ...((r.payload.rationale?.bullets || []).filter((b) => !String(b).startsWith('Locked ') && !String(b).startsWith('Forecast update: '))),
       ],
     };
     lockedPicks.push(pick);

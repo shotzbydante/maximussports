@@ -36,7 +36,8 @@ thursday.teams.home = { ...portland, score: 88 };
 const friday = { ...game('301', oregonState, lamar, books, { startTime: tomorrowTip }), market, gameState: {} };
 
 const ratings = buildRatings(roundRobin({ 'oregon-state': [8, -6], lamar: [4, -2], portland: [0, 0], d: [-3, 2], e: [-4, 3], f: [-5, 3] }), { ridge: 0.5 });
-const board = buildNcaamPicks({ games: [friday], ratings });
+// Tomorrow's 7:30 PM ET tip is more than 24 hours off for most of the day; a wider window keeps this fixture's pick at any hour.
+const board = buildNcaamPicks({ games: [friday], ratings, config: { lockWindowHours: 72 } });
 for (const d of board.byGame) d.books = books;
 const started = (over) => ({ id: 'x', gameId: '300', market: 'total', side: 'under', line: 164.5, price: -118, book: 'BetRivers', label: 'Under 164.5', role: 'pick', ...over });
 board.startedPicks = [

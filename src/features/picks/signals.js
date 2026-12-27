@@ -32,11 +32,23 @@ export const SIGNALS = Object.freeze({
   // 100, not 50: college posts dozens of picks a night, so 50 is one slate and one cold night
   // (Dec 15 2026 totals went 8-16) would sideline a signal that is winning over weeks.
   ncaam_spread: { sport: 'ncaam', label: 'College spreads, 1.5+ points better than the market', window: 100 },
-  ncaam_total: { sport: 'ncaam', label: 'College totals, 1+ point better than the market', window: 100 },
+  ncaam_total: { sport: 'ncaam', label: 'College totals, 1.5+ points better than the market (1+ before Dec 27)', window: 100 },
   nfl_wind_under: { sport: 'nfl', label: 'NFL unders in 10+ mph wind', window: 50 },
   nfl_spread_gap: { sport: 'nfl', label: 'NFL spreads 5+ points off our projection', window: 50 },
   nfl_total_gap: { sport: 'nfl', label: 'NFL totals 4+ points off our projection', window: 50 },
+  // Held on purpose and graded apart, so the record says whether the hold is right (a losing record here means it is).
+  nba_total_wide_gap: { sport: 'nba', label: 'NBA totals held: 10+ points off the market', window: 50, held: true },
+  nba_injury_hold: { sport: 'nba', label: 'NBA picks held: a leading player in doubt', window: 50, held: true },
 });
+
+/**
+ * The closing-line gate (Dec 26, 2026 audit). Beating the closing number is
+ * the earliest sign a signal is real: college picks that lost to the close
+ * went 14-32. A signal whose recent picks have, on average, been worse than
+ * the closing line goes on probation even while its record is above water,
+ * once at least CLV_MIN_PICKS of that window carry a closing line.
+ */
+export const CLV_MIN_PICKS = 20;
 
 const HERO = new Set(['tier1', 'tier2', 'tier3']);
 const DECIDED = new Set(['won', 'lost']);
@@ -118,8 +130,14 @@ export function buildSignalScorecard(rows = [], { now = new Date(), since = SIGN
     const won = count(list, 'won'), lost = count(list, 'lost');
     const last = { n: recent.length, won: count(recent, 'won'), lost: count(recent, 'lost') };
     last.winRate = rate(last.won, last.lost);
+    const recentClv = recent.map((r) => r.clv_points).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    last.clv = recentClv.length ? { points: r2(recentClv.reduce((s, v) => s + v, 0) / recentClv.length), picks: recentClv.length } : null;
     // Probation needs a full window: a new signal is not judged on a handful of games.
-    const probation = last.n >= def.window && last.winRate < BREAK_EVEN;
+    const full = last.n >= def.window;
+    const underWater = full && last.winRate < BREAK_EVEN;
+    const losingToClose = full && !!last.clv && last.clv.picks >= CLV_MIN_PICKS && last.clv.points < 0;
+    // A hold is never "on probation": it is already a lean.
+    const probation = !def.held && (underWater || losingToClose);
     signals[key] = {
       key, sport: def.sport, label: def.label, window: def.window,
       record: { won, lost, push: count(list, 'push') },
@@ -128,12 +146,55 @@ export function buildSignalScorecard(rows = [], { now = new Date(), since = SIGN
       clv: clv.length ? { points: r2(clv.reduce((s, v) => s + v, 0) / clv.length), picks: clv.length } : null,
       last,
       probation,
+      probationWhy: probation ? (underWater ? 'record' : 'closing_line') : null,
+      ...(def.held ? { held: true } : {}),
       // How many of the graded picks were made while on probation (stored as leans).
       shadow: list.filter((r) => !HERO.has(r.tier)).length,
       latest: list[0]?.slate_date || null,
     };
   }
-  return { generatedAt: now.toISOString(), since, breakEven: BREAK_EVEN, signals };
+  return { generatedAt: now.toISOString(), since, breakEven: BREAK_EVEN, signals, tests: buildShadowTests(rows, { since }) };
+}
+
+/**
+ * The shadow tests: ideas that are logged with every pick but do not change
+ * one. Each compares the recommended picks a flag would have dropped with
+ * the ones it would have kept, so the case for a rule is a record, not a hunch.
+ *
+ *   moved_against   the market had moved a point or more against the pick when we made it
+ *   sharp_book      the pick's number came from a market-leading book (college)
+ *   anchor          the pick still had an edge against a consensus that weights those books up (college)
+ *   season_total    NBA: the season-scoring total is on the same side as the pick
+ *
+ * Only rows saved with a `measure` block count (v3.3.0 NBA, v3.1.0 NFL, v2.2.0 college, and later).
+ */
+export function buildShadowTests(rows = [], { since = SIGNALS_SINCE } = {}) {
+  const tests = {};
+  const add = (test, sport, bucket, row) => {
+    const t = (tests[test] ||= {});
+    const s = (t[sport] ||= {});
+    const b = (s[bucket] ||= { won: 0, lost: 0, units: 0 });
+    b[row.status] += 1;
+    b.units = r2(b.units + unitsOf(row));
+  };
+  for (const row of onePerPick(rows)) {
+    if (since && String(row.slate_date || '') < since) continue;
+    if (!DECIDED.has(row.status)) continue;
+    const m = row.bet_score_components?.measure;
+    if (!m || typeof m !== 'object') continue;
+    const hero = HERO.has(row.tier);
+    if (hero && typeof m.move === 'number') add('moved_against', row.sport, m.against ? 'flagged' : 'rest', row);
+    if (hero && row.sport === 'ncaam') {
+      add('sharp_book', row.sport, m.sharpBook ? 'flagged' : 'rest', row);
+      if (typeof m.anchorEdge === 'number') add('anchor', row.sport, m.anchorEdge > 0 ? 'rest' : 'flagged', row);
+    }
+    if (row.sport === 'nba' && row.market_type === 'total' && typeof m.alt === 'number' && typeof m.line === 'number' && m.alt !== m.line) {
+      const altSide = m.alt > m.line ? 'over' : 'under';
+      add('season_total', row.sport, `${hero ? 'picks' : 'leans'}_${altSide === row.selection_side ? 'agree' : 'disagree'}`, row);
+    }
+  }
+  for (const t of Object.values(tests)) for (const s of Object.values(t)) for (const b of Object.values(s)) b.winRate = rate(b.won, b.lost);
+  return tests;
 }
 
 /** "17-6 (73.9%)" */
