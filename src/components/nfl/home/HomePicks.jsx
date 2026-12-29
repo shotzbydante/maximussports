@@ -32,6 +32,7 @@ import useGuestPass from '../../../hooks/useGuestPass';
 import { usePlan } from '../../../hooks/usePlan';
 import ProAlerts from './ProAlerts';
 import EmailCapture from '../../common/EmailCapture';
+import JoinProof from '../../marketing/JoinProof';
 import AskChips from '../../ask/AskChips';
 import { getNflTeamBySlug } from '../../../sports/nfl/teams';
 import { pickQuestions, boardQuestions } from '../../ask/askPrompts';
@@ -170,6 +171,8 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           : (gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game')}
       </b>
       <EmailCapture row sport="nfl" next={insights} placement="under_first_pick" label="Unlock" note="Free. No password, no card." />
+      {/* Below the field, so the field stays on the first phone screen. */}
+      <JoinProof sport="nfl" placement="under_first_pick" part="line" />
     </aside>
   );
 
@@ -265,6 +268,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
                     {locked.length > LOCKED_MAX && <li className={h.lockedMore}>{`and ${locked.length - LOCKED_MAX} more`}</li>}
                   </ul>
                 )}
+                {!cardAsk && <JoinProof sport="nfl" placement="under_first_pick" part="line" />}
               </div>
               {cardAsk
                 ? (

@@ -12,6 +12,10 @@
  *     market with a winning record over a named window, never a loss). It
  *     renders nothing when the sport has no qualifying market.
  *   - part="plans": what a free account opens and what Pro adds.
+ *   - part="line": the same record with its best hit, short enough for the
+ *     ask under the first pick on the NFL, NBA and college picks pages. On
+ *     Dec 28-29, 2026 four Google visitors saw an ask or its proof and left;
+ *     the one who joined had tapped the record on the home page first.
  *
  * Events: join_proof_viewed { placement, sport, part, days, record } once per
  * part when half of it is on screen; join_proof_clicked { placement, sport,
@@ -68,7 +72,9 @@ function Logo({ team }) {
   return <img src={team.logo} alt="" aria-hidden="true" width={22} height={22} className={s.logo} loading="lazy" decoding="async" />;
 }
 
-function Proof({ sport, placement }) {
+function Proof({ sport, placement, line = false }) {
+  const part = line ? 'line' : 'proof';
+  const maxHits = line ? 1 : MAX_HITS;
   const [card, setCard] = useState(undefined);
   const ref = useRef(null);
 
@@ -79,12 +85,12 @@ function Proof({ sport, placement }) {
   }, [sport]);
 
   const lead = card?.stats?.[0];
-  useSeen(ref, !!lead, () => track('join_proof_viewed', { placement, sport, part: 'proof', days: card.days, record: lead.record, hits: Math.min(card.hits?.length || 0, MAX_HITS) }));
+  useSeen(ref, !!lead, () => track('join_proof_viewed', { placement, sport, part, days: card.days, record: lead.record, hits: Math.min(card.hits?.length || 0, maxHits) }));
   if (!lead) return null;
-  const hits = (card.hits || []).slice(0, MAX_HITS);
+  const hits = (card.hits || []).slice(0, maxHits);
 
   return (
-    <div className={s.proof} ref={ref} aria-label={`Our recent ${card.label || sport.toUpperCase()} record`}>
+    <div className={`${s.proof} ${line ? s.line : ''}`} ref={ref} aria-label={`Our recent ${card.label || sport.toUpperCase()} record`}>
       <p className={s.proofHead}>
         <span className={s.badge}>We called it</span>
         <span className={s.when}>{windowText(card.days)}</span>
@@ -108,7 +114,7 @@ function Proof({ sport, placement }) {
         </ul>
       )}
       <p className={s.fine}>
-        Locked before {START[sport] || 'kickoff'} at a real price. Losses stay on{' '}
+        {line ? 'Losses stay on' : `Locked before ${START[sport] || 'kickoff'} at a real price. Losses stay on`}{' '}
         <Link to={RECORD_HREF[sport] || '/record'} onClick={() => track('join_proof_clicked', { placement, sport, cta: 'record' })}>the full record</Link>.
       </p>
     </div>
@@ -137,5 +143,5 @@ function Plans({ sport, placement }) {
 }
 
 export default function JoinProof({ sport = 'nfl', placement, part = 'proof' }) {
-  return part === 'plans' ? <Plans sport={sport} placement={placement} /> : <Proof sport={sport} placement={placement} />;
+  return part === 'plans' ? <Plans sport={sport} placement={placement} /> : <Proof sport={sport} placement={placement} line={part === 'line'} />;
 }

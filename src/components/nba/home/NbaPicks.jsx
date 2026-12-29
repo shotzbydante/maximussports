@@ -24,6 +24,7 @@ import { tipShort } from './nbaFormat';
 import { HELD_BACK, MARKET, leanPicks, nbaPickSummary, pickedTeam, recordText, score, splitByStart, topPicksWithTeams } from './nbaPickHelpers';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
 import EmailCapture from '../../common/EmailCapture';
+import JoinProof from '../../marketing/JoinProof';
 import { GateStart } from '../../common/GatedContent';
 import { useAuth } from '../../../context/AuthContext';
 import useGuestPass from '../../../hooks/useGuestPass';
@@ -194,6 +195,7 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
                     ? `${toPlay.length - 1} more ${toPlay.length === 2 ? 'pick' : 'picks'} tonight. Enter your email and the full board opens now: every spread, total and winner, with the reasons and the graded record.`
                     : 'Enter your email and the full board opens now: every spread, total and winner, with the reasons and the graded record.'}
                 </p>
+                <JoinProof sport="nba" placement="under_first_pick" part="line" />
               </div>
               <EmailCapture sport="nba" next={insights} placement="under_first_pick" note="Free. No password, no card." />
             </aside>

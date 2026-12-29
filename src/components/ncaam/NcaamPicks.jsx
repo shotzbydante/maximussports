@@ -19,6 +19,7 @@ import NcaamInPlay from './NcaamInPlay';
 import NcaamEveryGame from './NcaamEveryGame';
 import AskChips from '../ask/AskChips';
 import EmailCapture from '../common/EmailCapture';
+import JoinProof from '../marketing/JoinProof';
 import { GateStart } from '../common/GatedContent';
 import { useAuth } from '../../context/AuthContext';
 import useGuestPass from '../../hooks/useGuestPass';
@@ -153,6 +154,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
               <div className={h.inlineCaptureText}>
                 <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game'}</b>
                 <p className={h.proBody}>Enter your email and the full board opens now: every spread and total, the reasons, and the graded record.</p>
+                <JoinProof sport="ncaam" placement="under_first_pick" part="line" />
               </div>
               <EmailCapture sport="ncaam" next={INSIGHTS} placement="under_first_pick" note="Free. No password, no card." />
             </aside>
