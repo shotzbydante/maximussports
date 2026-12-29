@@ -85,6 +85,16 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
     trackPicksBoardView({ sport: 'ncaam', surface: full ? 'ncaam_picks' : 'ncaam_home', recommended: recommended.length, leans: leans.length });
   }, [board, total, full, recommended.length, leans.length]);
 
+  // Signed out, the email box sits inside the first pick card, as on the NFL page. Below every free pick
+  // it was six screens down on a phone when the board was full.
+  const cardAsk = full && guest && lead.length > 0 && (
+    <aside className={h.cardAsk} aria-label="Get every call by email" data-launcher-clear="">
+      <b className={h.cardAskTitle}>{gameCount > 1 ? `See the call on all ${gameCount} games` : 'See the call on every game'}</b>
+      <EmailCapture row sport="ncaam" next={INSIGHTS} placement="under_first_pick" label="Unlock" note="Free. No password, no card." />
+      <JoinProof sport="ncaam" placement="under_first_pick" part="line" />
+    </aside>
+  );
+
   const cards = lead.length > 0 && (
     <div className={full ? ev.tickets : `${h.picks} ${lead.length === 1 ? h.picksOne : lead.length === 2 || lead.length === 4 ? h.picksTwo : ''}`} role="list">
       {lead.map((p, i) => (
@@ -98,6 +108,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           compact={!full}
           asOf={board?.oddsAsOf || board?.generatedAt}
           surface={full ? 'ncaam_picks' : 'ncaam_home'}
+          ask={i === 0 ? cardAsk || null : null}
         >
           {full && !guest && <Numbers pick={p} detail={detailById.get(String(p.gameId))} open={i === 0} />}
           {full && (
@@ -136,20 +147,22 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   ].filter(Boolean).join(', ') || null;
 
   if (full) {
+    const askRow = board && total > 0 && (
+      <div className={h.askRow}>
+        <AskChips sport="ncaam" items={['What are your best college basketball bets today?', 'Which college basketball lean do you like most?']} source="ncaam_picks_top" />
+      </div>
+    );
     return (
       <>
         <section className={h.section} aria-label="Maximus's picks">
           <SectionHead title={title} countBelow count={countText} />
-          {board && total > 0 && (
-            <div className={h.askRow}>
-              <AskChips sport="ncaam" items={['What are your best college basketball bets today?', 'Which college basketball lean do you like most?']} source="ncaam_picks_top" />
-            </div>
-          )}
+          {/* Signed out, the questions follow the picks, so the first pick and its email box sit higher. */}
+          {!cardAsk && askRow}
           {leanNote}
           {board === undefined
             ? <div className={h.skeleton} style={!user ? { minHeight: '70vh' } : undefined} aria-busy="true" data-gate-loading="" />
             : (cards || (inPlay.length > 0 ? null : nothingYet))}
-          {guest && board && total > 0 && (
+          {guest && !cardAsk && board && total > 0 && (
             <aside className={h.inlineCapture} aria-label="Get every call by email" data-launcher-clear="">
               <div className={h.inlineCaptureText}>
                 <b className={h.proTitle}>{gameCount > 1 ? `Get the call on all ${gameCount} games` : 'Get the call on every game'}</b>
@@ -159,6 +172,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
               <EmailCapture sport="ncaam" next={INSIGHTS} placement="under_first_pick" note="Free. No password, no card." />
             </aside>
           )}
+          {cardAsk && askRow}
           {!guest && <NcaamInPlay rows={inPlay} />}
         </section>
         {guest && total > 0 && (

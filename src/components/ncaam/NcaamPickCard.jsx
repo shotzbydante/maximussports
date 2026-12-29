@@ -7,6 +7,9 @@
  * pick is at; one line for where the game is and where the lines come
  * from; the call with its price and book; and one sentence on why, from the
  * picks engine. A lean is marked as one.
+ *
+ * `ask` is the signed-out email box, as on the NFL card: straight under the
+ * call and its key numbers, with the venue line moved below it.
  */
 
 import SlipButton from '../slip/SlipButton';
@@ -99,8 +102,9 @@ function lockStamp(iso) {
  * @param {object} [props.detail] the board's entry for the game (books, consensus)
  * @param {object} [props.game]   the game from the live feed (records, venue)
  * @param {boolean} [props.compact] the home page's shorter ticket: no venue, shorter footer
+ * @param {import('react').ReactNode} [props.ask] the signed-out email box
  */
-export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surface = 'ncaam_home', compact = false, children }) {
+export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surface = 'ncaam_home', compact = false, ask = null, children }) {
   const viewRef = usePickView(pick, 'ncaam', { surface, rank });
   const m = pick.matchup || {};
   const away = { ...m.awayTeam, ...(game ? { record: game.teams.away.record, rank: game.teams.away.rank } : {}) };
@@ -121,6 +125,13 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
   const lock = pick.lock || null;
   const held = HELD_BACK[pick.lowSignalReason];
   const why = whyOf(pick);
+  const meta = (
+    <p className={h.tMeta}>
+      {compact ? '' : place}
+      {!compact && place && q ? '. ' : ''}
+      {q ? `Lines from ${q.source}${stamp ? `, ${compact ? '' : q.at ? 'updated ' : 'as of '}${stamp}` : ''}.` : ''}
+    </p>
+  );
 
   return (
     <article className={h.pick} role="listitem" ref={viewRef}>
@@ -136,11 +147,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
 
       <Board pick={pick} q={q} away={away} home={home} neutral={neutral} />
 
-      <p className={h.tMeta}>
-        {compact ? '' : place}
-        {!compact && place && q ? '. ' : ''}
-        {q ? `Lines from ${q.source}${stamp ? `, ${compact ? '' : q.at ? 'updated ' : 'as of '}${stamp}` : ''}.` : ''}
-      </p>
+      {ask ? <div className={h.boardGap} /> : meta}
 
       <div className={h.call}>
         <Check />
@@ -158,6 +165,8 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
       </div>
 
       <NcaamKeyNumbers pick={pick} detail={detail} />
+      {ask}
+      {ask && meta}
       {why && <p className={h.logic}><TeamText text={why} teams={teamsOf(pick)} /></p>}
       {recommended && <YourBookLine pick={pick} books={detail?.books} sport="ncaam" surface={surface} rank={rank} />}
       {children}
