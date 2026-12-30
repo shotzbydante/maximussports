@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchNcaamGames, fetchNcaamPicks, fetchNcaamScorecard } from '../../api/ncaam';
+import { fetchNcaamGames, fetchNcaamPicks } from '../../api/ncaam';
 import NcaamPickCard from './NcaamPickCard';
 import NcaamInPlay from './NcaamInPlay';
 import NcaamEveryGame from './NcaamEveryGame';
@@ -23,14 +23,18 @@ import JoinProof from '../marketing/JoinProof';
 import { GateStart } from '../common/GatedContent';
 import { useAuth } from '../../context/AuthContext';
 import useGuestPass from '../../hooks/useGuestPass';
-import { SectionHead } from '../nfl/home/HomeParts';
-import { freeCalls, isRecommended, leadCalls, leanPicks, recommendedPicks, recordText, splitByStart } from '../../features/ncaam/picks/pickHelpers';
+import { SectionHead, Rail } from '../nfl/home/HomeParts';
+import { GroupHead, WeekRecord, WhyList, LeanHits, LeanTileLite, ExploreLinks } from '../picks/PicksFirst';
+import useRecent from '../../features/picks/useRecent';
+import { tipShort } from './ncaamFormat';
+import { freeCalls, isRecommended, leadCalls, leanPicks, recommendedPicks, splitByStart } from '../../features/ncaam/picks/pickHelpers';
 import { trackPicksBoardView } from '../../analytics/sportEvents';
 import { NcaamEvidenceFold } from './NcaamEvidence';
 import ev from '../picks/pickEvidence.module.css';
 import h from '../nfl/home/home.module.css';
 
 const HOME_MAX = 5;
+const LEAN_MAX = 6;
 const INSIGHTS = '/ncaam/insights';
 
 /** The engine's own numbers behind a call, opened on demand on the picks page. */
@@ -45,14 +49,13 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   const pass = useGuestPass();
   const guest = !user && !authLoading && !pass;
   const [board, setBoard] = useState(undefined);
-  const [card, setCard] = useState(undefined);
   const [ownGames, setOwnGames] = useState(null);
   const needGames = gamesProp === undefined;
+  const recent = useRecent('ncaam');
 
   useEffect(() => {
     let cancelled = false;
     fetchNcaamPicks().then((d) => { if (!cancelled) setBoard(d || null); });
-    fetchNcaamScorecard().then((d) => { if (!cancelled) setCard(d || null); });
     if (needGames) fetchNcaamGames().then((d) => { if (!cancelled) setOwnGames(d?.games || []); });
     return () => { cancelled = true; };
   }, [needGames]);
@@ -72,7 +75,13 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
     ? freeCalls(board, { now })
     : full
       ? (recommended.length > 0 ? recommended : leadCalls(board, 3, { now }))
-      : leadCalls(board, HOME_MAX, { now });
+      : recommended.slice(0, HOME_MAX);
+  // Home: the picks lead on their own, and the leans sit below them under their own heading.
+  // Signed out, both come from the free calls; the rest is behind the wall.
+  const picksShown = full ? lead : lead.filter(isRecommended).slice(0, HOME_MAX);
+  const homeLeans = full ? [] : guest
+    ? lead.filter((p) => !isRecommended(p))
+    : leadCalls({ ...board, heroPicks: [] }, LEAN_MAX, { now }).filter((p) => !isRecommended(p));
   const gameCount = new Set((board?.fullSlatePicks || []).map((p) => p.gameId)).size;
   const shownLeans = lead.filter((p) => !isRecommended(p)).length;
   const total = recommended.length + leans.length;
@@ -95,9 +104,9 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
     </aside>
   );
 
-  const cards = lead.length > 0 && (
-    <div className={full ? ev.tickets : `${h.picks} ${lead.length === 1 ? h.picksOne : lead.length === 2 || lead.length === 4 ? h.picksTwo : ''}`} role="list">
-      {lead.map((p, i) => (
+  const cards = picksShown.length > 0 && (
+    <div className={full ? ev.tickets : `${h.picks} ${picksShown.length === 1 ? h.picksOne : picksShown.length === 2 || picksShown.length === 4 ? h.picksTwo : ''}`} role="list">
+      {picksShown.map((p, i) => (
         <NcaamPickCard
           key={p.id}
           pick={p}
@@ -111,6 +120,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
           ask={i === 0 ? cardAsk || null : null}
         >
           {full && !guest && <Numbers pick={p} detail={detailById.get(String(p.gameId))} open={i === 0} />}
+          {!full && <WhyList pick={p} skip={p.rationale?.headline} />}
           {full && (
             <AskChips
               sport="ncaam"
@@ -187,32 +197,58 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
     );
   }
 
-  const season = recordText(card?.season?.byPickRole?.hero);
-  const recent = recordText(card?.byPickRole?.hero);
-  const leanRecord = recordText(card?.season?.byPickRole?.tracking || card?.byPickRole?.tracking);
   const inPlayFirst = liveCount > 0;
+  const loaded = board !== undefined;
+  const hasLeanRecord = (recent?.leans?.won || 0) + (recent?.leans?.lost || 0) > 0;
+  const homeCount = [
+    recommended.length ? `${recommended.length} ${recommended.length === 1 ? 'pick' : 'picks'}` : null,
+    liveCount ? `${liveCount} live` : null,
+  ].filter(Boolean).join(', ') || null;
 
   return (
     <section className={h.section} aria-label={title}>
-      <SectionHead title={title} countBelow count={countText} to={INSIGHTS} moreLabel="All picks and results" />
-      {/* The record as one quiet line under the title, so the picks lead. */}
-      {(season || recent || leanRecord) && (
-        <Link to={INSIGHTS} className={h.recordInline}>
-          {season && <span><b>{season}</b> recommended, season</span>}
-          {recent && <span><b>{recent}</b> last 7 days</span>}
-          {leanRecord && <span><b>{leanRecord}</b> leans</span>}
-        </Link>
-      )}
+      <SectionHead title={title} countBelow count={homeCount} to={INSIGHTS} moreLabel="All picks and results" />
+      {/* The last seven days of recommended picks, whole, before anything is asked of the reader. */}
+      <WeekRecord recent={recent} to={INSIGHTS} />
       {inPlayFirst && <NcaamInPlay rows={inPlay} />}
-      {leanNote}
-      {board === undefined ? <div className={h.skeleton} aria-busy="true" /> : (cards || (inPlay.length > 0 ? null : nothingYet))}
+
+      <GroupHead
+        tone="pick"
+        title="Recommended picks"
+        count={loaded ? (recommended.length === 0 ? 'none right now' : `${recommended.length} to play`) : null}
+        note="What we would bet today. Each one beats the market’s number by enough to clear our bar, and its reasons are on the card."
+      />
+      {!loaded
+        ? <div className={h.skeleton} aria-busy="true" />
+        : (cards || (
+          <div className={h.empty}>
+            <b>{total === 0 ? 'No calls yet for today' : 'No pick clears the bar right now'}</b>
+            {total === 0
+              ? 'Calls appear once books have posted lines, usually the evening before for the bigger games and the morning of for the rest.'
+              : 'No number on the board is likely enough to win to recommend. The leans below are tracked and graded, not picks.'}
+          </div>
+        ))}
+      {recommended.length > picksShown.length && (
+        <p className={h.sectionNote}><Link to={INSIGHTS}>{`See all ${recommended.length} picks`}</Link></p>
+      )}
       {!inPlayFirst && <NcaamInPlay rows={inPlay} />}
 
-      {!(season || recent || leanRecord) && card !== undefined && total > 0 ? (
-        <p className={h.fine}>
-          No graded results yet. Every call locks before tip-off and is graded on the final score.
-        </p>
-      ) : null}
+      {(homeLeans.length > 0 || hasLeanRecord) && (
+        <GroupHead
+          tone="lean"
+          title="Leans"
+          count={leans.length > 0 ? `${leans.filter((p) => p.market?.type !== 'moneyline').length} today` : null}
+          note="The side our ratings prefer in the other games. Lower conviction, tracked and graded, not recommended bets."
+        />
+      )}
+      {homeLeans.length > 0 && (
+        <Rail label="Leans" cap={6}>
+          {homeLeans.map((p) => <LeanTileLite key={p.id} pick={p} to={INSIGHTS} when={tipShort} />)}
+        </Rail>
+      )}
+      <LeanHits recent={recent} />
+
+      {total > 0 && <ExploreLinks links={[{ to: INSIGHTS, label: 'Every game, pick by pick' }, { to: '/ncaam/games', label: 'Today’s games' }]} />}
     </section>
   );
 }

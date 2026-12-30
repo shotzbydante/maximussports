@@ -15,7 +15,7 @@
 
 import { getJson, setJson } from '../_globalCache.js';
 import { getSupabaseAdmin } from './supabaseAdmin.js';
-import { foldLines, earlyCall, gradeEarlyCall, summarizeEarly } from '../../src/features/picks/lineHistory.js';
+import { foldLines, earlyCall, gradeEarlyCall, summarizeEarly, earlyPicks, EARLY_MIN_GAP } from '../../src/features/picks/lineHistory.js';
 
 const KV_LAST = (sport) => `picks:lines:last:v1:${sport}`;
 const LAST_TTL_SEC = 12 * 24 * 3600;
@@ -131,4 +131,22 @@ export async function earlySummary({ since = '2026-12-30' } = {}) {
     }
     return summarizeEarly(rows);
   } catch { return null; }
+}
+
+/**
+ * The early picks to show on a board (src/features/picks/lineHistory.js
+ * earlyPicks). Reads only, so previews show them too. Never throws.
+ * @param {'nfl'|'nba'} sport
+ * @param {Array<object>} games  { gameId, startTime, spreadHome, total, home, away }
+ */
+export async function earlyPicksFor(sport, games = [], now = Date.now()) {
+  try {
+    const ids = [...new Set(games.map((g) => String(g.gameId)))];
+    if (!ids.length) return [];
+    const db = getSupabaseAdmin();
+    const { data, error } = await db.from('early_calls').select('game_id, market, side, open_line, proj, gap, start_time, created_at')
+      .eq('sport', sport).eq('status', 'pending').gte('gap', EARLY_MIN_GAP).in('game_id', ids).limit(500);
+    if (error) return [];
+    return earlyPicks(data || [], games, now);
+  } catch { return []; }
 }

@@ -165,7 +165,7 @@ function recentMargins(pick, away, home) {
   return `Lately, ${a} and ${h}.`;
 }
 
-function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGames }) {
+function spreadReasoning(pick, { tier, prob, record, rest, driver, fired, games: calGames }) {
   const m = pick.matchup || {};
   const away = nick(m.awayTeam, 'road team');
   const home = nick(m.homeTeam, 'home team');
@@ -186,6 +186,32 @@ function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGam
       S('rest', spot),
       S('record', `Since 2012, rested road teams against a home team on the second night of a back-to-back have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`),
       S('eras', 'By era it has covered 52.5% (2012 to 2015), 48.5% (2016 to 2019), 50.6% (2020 to 2023) and 53.1% since. A bet needs 52.4% to break even.'),
+      S('ratings', ratings),
+      S('margins', recent),
+      S('price', priceSentence(pick)),
+      S('injuries', NO_INJURIES),
+    ]);
+  }
+
+  if (driver === 'agree' && record && isNum(prob)) {
+    const rec = recordText(record);
+    const other = side === 'home' ? away : home;
+    const WHY = {
+      short: `The ${other} were the more short-handed team in their last game. Teams coming off a short-handed game have covered less often than the line expects.`,
+      luck: `Opponents have shot unusually well from three against the ${team} over the last ten games. That tends to even out, and the line has not fully caught up.`,
+      rest: `The ${home} played last night and the ${away} did not.`,
+    };
+    const list = (fired || []).filter((k) => WHY[k]);
+    const count = list.length === 3 ? 'All three' : 'Two';
+    const lead = `${count} of our three spread signals point to the ${team} ${lineText}, and none point the other way.`;
+    return done({
+      why: `${lead} Since 2012, sides like that have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`,
+      whyShort: tier ? `Signals agree, ${pct(prob, 0)} to cover` : 'Lean, signals agree',
+    }, [
+      S('agree', lead),
+      ...list.map((k) => S(k, WHY[k])),
+      S('record', `Since 2012, when two or more of these agree and none disagrees, that side has covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%. A bet needs 52.4% to break even.`),
+      S('eras', 'By era it has covered 57.3% (2012 to 2015), 53.6% (2016 to 2019), 53.0% (2020 to 2023) and 55.1% since. About 115 games a season qualify.'),
       S('ratings', ratings),
       S('margins', recent),
       S('price', priceSentence(pick)),

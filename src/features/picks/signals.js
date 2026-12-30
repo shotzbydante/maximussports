@@ -29,6 +29,7 @@ export const SIGNALS = Object.freeze({
   // 30, not 50: tier 2 is the signal closest to the line, so it is watched on a shorter leash.
   nba_total_tier2: { sport: 'nba', label: 'NBA recommended totals', window: 30 },
   // A lean since v3.4.0 (Dec 30, 2026): 805-764 against true closing spreads, under break-even.
+  nba_signal_agree: { sport: 'nba', label: 'NBA spreads: two or more signals agree', window: 50 },
   nba_rest_spot: { sport: 'nba', label: 'NBA rested road team (a lean since Dec 30)', window: 50, held: true },
   // 100, not 50: college posts dozens of picks a night, so 50 is one slate and one cold night
   // (Dec 15 2026 totals went 8-16) would sideline a signal that is winning over weeks.
