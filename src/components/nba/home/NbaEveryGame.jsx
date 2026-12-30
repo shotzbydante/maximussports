@@ -34,9 +34,9 @@ const TABS = [
 
 const NOTE = {
   overall: 'Our strongest call on each game, whichever market it is in.',
-  runline: 'A side against the spread for every game, ranked by win chance. A recommended side is a spot that has beaten the closing spread for 18 seasons; the rest are leans at about a coin flip.',
+  runline: 'A side against the spread for every game, from our ratings, rest and who sat out each team’s last game. Tested on every game since 2012, no side we project has beaten the closing spread, so these are leans at about a coin flip.',
   moneyline: 'The team most likely to win each game, from the books with the vig removed, likeliest first. Called for the record, never recommended.',
-  total: 'Over or under for every game. Each lean comes from the two teams’ recent scoring. Tested on the last 18 seasons, that side won about half the time, so treat these as a coin flip, not a pick.',
+  total: 'Over or under for every game. Each lean comes from the two teams’ season ratings and last week’s scores. Tested on every game since 2012, that side won about half the time against the closing total, so treat a lean as a coin flip, not a pick.',
 };
 
 function Row({ pick, rank, showMarket }) {

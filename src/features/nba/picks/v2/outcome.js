@@ -2,29 +2,32 @@
  * Outcome probabilities for the NBA. Pure.
  *
  * The question here is "how likely is this pick to win?", not "does one
- * input disagree with the price". Every number below comes from
- * `node scripts/nba/backtest.mjs`, which replays 23,611 games with closing
- * lines (2007-08 to Jan 2026), using only games already played, through the
- * same inputs the live engine has. Rerun it after changing an input and
- * paste its output here.
+ * input disagree with the price". The numbers below come from
+ * `node scripts/nba/replay.mjs`, which replays every game since 2009-10
+ * using only games already played and grades against TRUE closing lines
+ * (scripts/nba/data/lines.csv.gz; 16,583 games with a closing spread,
+ * 2011-12 to Dec 2026). Rerun it after changing an input and paste its
+ * output here.
  *
- * What it says, plainly:
+ * Until Dec 30, 2026 these records came from scripts/nba/backtest.mjs. Its
+ * history file turned out to hold OPENING lines through 2022-23, so what
+ * was written here as "against the close" was against the opener. Against
+ * the real close:
  *
- *   - The closing spread and total are right about half the time either
- *     way. The season ratings (shrunk scoring margin, seasonRatings.js)
- *     never beat the spread at any gap size (the 0-2 point bucket is
- *     5,112-5,270). The recent-scoring fair total the engine used for its
- *     top plays never beat the total either; since 2023 its biggest gaps
- *     went 413-492. Neither is a reason to recommend a bet, so both only
- *     rank leans at a coin flip.
+ *   - Nothing we project beats the closing spread or total. The model
+ *     (v2/model.js) misses the margin by 10.19 points a game against the
+ *     market's 9.90; its sides are 50 to 51% at every gap size and its
+ *     totals 49 to 50%. Both only rank leans at a coin flip.
+ *   - The rest spot, the road team when the home team played the night
+ *     before and the road team did not, is 805-764 (51.3%), by era 52.5%,
+ *     48.5%, 50.6%, 53.1%. That is under the 52.4% a bet needs, so it is a
+ *     lean again (it was a recommended pick from v3.0.0 to v3.3.0 on the
+ *     strength of 991-869 against openers).
  *   - Live is a different story for totals. Our recommended NBA totals
- *     (tiers 1 and 2 of the v2.7 conviction layer) went 34-17 graded live
- *     this season, and the record falls tier by tier (tier 3 13-17,
- *     tracked 4-14). v3.1.0 recommends those again and shrinks the live
- *     record toward 50% like everything else here.
- *   - One spot has held up in every era: the road team when the home team
- *     played the night before and the road team did not. 991-869 (53.3%)
- *     against the closing spread; 537-490 to 2019 and 454-379 since.
+ *     (tiers 1 and 2 of the v2.7 conviction layer) are 79-59-1 graded live
+ *     through Dec 28, 2026, and they beat the closing number 63% of the
+ *     time. They stay picks, on the calibration job's live record, shrunk
+ *     toward 50% and benched if the record or the closing line turns.
  *
  * Every record is shrunk toward 50% by SHRINK_GAMES imaginary coin flips,
  * so a small sample cannot claim a big number.
@@ -33,11 +36,11 @@
 export const SHRINK_GAMES = 100;
 
 export const CALIBRATION = Object.freeze({
-  asOf: '2026-12-09',
-  games: 23611,
-  seasons: '2007-08 to 2025-26',
-  /** Road team against the spread when the home team played yesterday and the road team did not. */
-  restSpot: Object.freeze({ won: 991, lost: 869 }),
+  asOf: '2026-12-30',
+  games: 16583,
+  seasons: '2011-12 to Dec 2026',
+  /** Road team against the CLOSING spread when the home team played yesterday and the road team did not. */
+  restSpot: Object.freeze({ won: 805, lost: 764 }),
   /**
    * v3.1.0: our own recommended NBA totals, graded live this season
    * (Nov 22 to Dec 7, 2026, one pick per game, pushes left out). The tiers
@@ -94,11 +97,11 @@ function etDate(iso) {
 /**
  * The spread side the data favours, and how often it has won.
  * @param {{ homePlayedYesterday?:boolean, awayPlayedYesterday?:boolean }|null} rest
- * @returns {{ side:'away', prob:number, record:{won,lost}, driver:'rest', strong:true }|null}
+ * @returns {{ side:'away', prob:number, record:{won,lost}, driver:'rest', strong:boolean }|null}
  */
 export function spreadOutcome(rest, cal = CALIBRATION) {
   if (rest?.homePlayedYesterday === true && rest?.awayPlayedYesterday === false) {
-    return { side: 'away', prob: shrunkProbability(cal.restSpot), record: { ...cal.restSpot }, driver: 'rest', strong: true };
+    return { side: 'away', prob: shrunkProbability(cal.restSpot), record: { ...cal.restSpot }, driver: 'rest', strong: tierForProb(shrunkProbability(cal.restSpot)) != null };
   }
   return null;
 }

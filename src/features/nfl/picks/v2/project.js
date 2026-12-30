@@ -2,8 +2,8 @@
  * Game projection from v2 ratings. Pure.
  *
  * Margin and total come from the two teams' offense and defense ratings,
- * home field, rest, this week's quarterbacks and, for totals, the playing
- * environment (roof, wind, cold).
+ * home field, rest, this week's quarterbacks, who else is out (v3.2.0,
+ * availability.js) and, for totals, the playing environment (roof, wind, cold).
  */
 
 import { RATING_PARAMS } from './ratings.js';
@@ -79,9 +79,10 @@ function restEdge(homeRest, awayRest, p) {
  * @param {{home?:number, away?:number}} [args.qb]   quarterback points for each side
  * @param {{home?:number, away?:number}} [args.rest] days since each side's last game
  * @param {object} [args.env]                   roof / temp / wind
+ * @param {number} [args.availability]          points of margin (home minus away) from starters out (availability.js)
  * @returns {object|null} margin is home minus away
  */
-export function projectGame({ home, away, ratings, neutral = false, qb = {}, rest = {}, env = {}, params = {} }) {
+export function projectGame({ home, away, ratings, neutral = false, qb = {}, rest = {}, env = {}, availability = 0, params = {} }) {
   const H = ratings?.teams?.[home];
   const A = ratings?.teams?.[away];
   if (!H || !A) return null;
@@ -99,6 +100,9 @@ export function projectGame({ home, away, ratings, neutral = false, qb = {}, res
   let awayPts = lg + A.offense - H.defense - hfa / 2 + qbAway - restPts / 2;
   homePts += environment.points / 2;
   awayPts += environment.points / 2;
+  const avail = isNum(availability) ? availability : 0;
+  homePts += avail / 2;
+  awayPts -= avail / 2;
 
   const r1 = (v) => Math.round(v * 10) / 10;
   return {
@@ -112,6 +116,7 @@ export function projectGame({ home, away, ratings, neutral = false, qb = {}, res
       homeField: hfa,
       quarterback: r1(qbHome - qbAway),
       rest: r1(restPts),
+      availability: r1(avail),
       environmentTotal: environment.points,
       quarterbackTotal: r1(qbHome + qbAway),
     },

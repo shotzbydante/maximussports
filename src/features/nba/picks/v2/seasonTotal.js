@@ -16,6 +16,9 @@
  * final scores and closing lines, not possessions, so pace and efficiency
  * cannot be separated and tested there. Scoring per game carries both.
  *
+ * (Dec 30, 2026: that history file holds OPENING lines through 2022-23, so the
+ * records below are against openers. See scripts/nba/replay.mjs for true closes.)
+ *
  * What scripts/nba/backtest.mjs says about it (23,611 games, 2007-08 to
  * Jan 2026, against the closing total), run Dec 27, 2026:
  *

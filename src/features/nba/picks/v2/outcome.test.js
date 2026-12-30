@@ -41,16 +41,18 @@ const REST_SPOT = { homePlayedYesterday: true, awayPlayedYesterday: false };
 const REST_ONLY = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
 
 describe('nba outcome', () => {
-  it('is engine 3.3.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.3.0');
+  it('is engine 3.4.0', () => {
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.4.0');
   });
 
   it('backs the rested road team against a home team on the second night, at its shrunk record', () => {
     const o = spreadOutcome(REST_SPOT);
     expect(o.side).toBe('away');
     expect(o.prob).toBeCloseTo(shrunkProbability(CALIBRATION.restSpot), 3);
-    expect(o.prob).toBeGreaterThan(PROB_BARS.tier3);
-    expect(o.prob).toBeLessThan(PROB_BARS.tier2);
+    // v3.4.0: against true closing lines the spot is 805-764, which no longer reaches a tier.
+    expect(CALIBRATION.restSpot).toEqual({ won: 805, lost: 764 });
+    expect(o.prob).toBeLessThan(PROB_BARS.tier3);
+    expect(o.strong).toBe(false);
     expect(spreadOutcome({ homePlayedYesterday: true, awayPlayedYesterday: true })).toBeNull();
     expect(spreadOutcome({ homePlayedYesterday: false, awayPlayedYesterday: true })).toBeNull();
     expect(spreadOutcome(null)).toBeNull();
@@ -105,18 +107,15 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
     }
   });
 
-  it('recommends the rested road team, whichever side the old engine took', () => {
+  it('takes the rested road team as a lean, whichever side the old engine took', () => {
     const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY, gameContext: { 'g-3': { rest: REST_SPOT } } });
-    expect(r.heroPicks).toHaveLength(1);
-    const p = r.heroPicks[0];
-    expect(p.gameId).toBe('g-3');
-    expect(p.market.type).toBe('runline');
+    expect(r.heroPicks).toHaveLength(0);
+    const p = r.fullSlatePicks.find((x) => x.gameId === 'g-3' && x.market.type === 'runline');
     expect(p.selection.side).toBe('away');
     expect(p.market.line).toBe(4.5);
-    expect(p.tier).toBe('tier3');
+    expect(p).toMatchObject({ tier: 'tracking', pickRole: 'tracking', lowSignalReason: 'no_strong_signal', signal: 'nba_rest_spot' });
     expect(p.modelProb).toBeCloseTo(shrunkProbability(CALIBRATION.restSpot), 3);
-    expect(p.conviction.score).toBeGreaterThanOrEqual(65);
-    expect(r.topPick.id).toBe(p.id);
+    expect(p.rationale.bullets.join(' ')).toMatch(/805-764 \(51\.3%\)/);
     expect(nbaPickSummary(p)).toMatch(/played last night/);
     // Still one spread call on the game.
     expect(r.fullSlatePicks.filter((x) => x.gameId === 'g-3' && x.market.type === 'runline')).toHaveLength(1);
@@ -166,16 +165,42 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
     }
   });
 
-  it('keeps the rest spot beside the recommended totals', () => {
+  it('recommends no spread, rest spot or not', () => {
     const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { rest: REST_SPOT } } });
-    const sides = maximusPicks(r).filter((p) => p.market.type === 'runline');
-    expect(sides).toHaveLength(1);
-    expect(sides[0].gameId).toBe('g-3');
+    expect(maximusPicks(r).filter((p) => p.market.type === 'runline')).toHaveLength(0);
   });
 
   it('writes a lean as the engine numbers plus how often reads like it win', () => {
     const r = buildNbaPicksV2({ games: SLATE, config: REST_ONLY });
     const total = r.fullSlatePicks.find((p) => p.market.type === 'total');
     expect(nbaPickSummary(total)).toMatch(/coin flip/);
+  });
+});
+
+describe('v3.4.0 model on the board', () => {
+  const model = {
+    margin: -1.5, total: 229.1,
+    parts: { ratings: -0.4, rest: -1.1, missed: 0, luck: 0, ratingsTotal: 228, recentTotal: 231 },
+    signals: { star: null, luck: 'away', short: null, rest: 'away', agree: 'away' },
+    notes: { home: { rest: 1, sat: [{ name: 'Home Star' }], best: null, oppThreeLuck: 0 }, away: { rest: 3, sat: [], best: null, oppThreeLuck: 0.04 } },
+  };
+
+  it('takes the spread side from the model margin and saves its parts and the shadow signals', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model, sharp: { spreadHome: -5, total: 225, book: 'circasports' } } } });
+    const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+    // Home is laying 4.5 and the model has the road team winning by 1.5.
+    expect(sp.selection.side).toBe('away');
+    expect(sp.spreadDebug.modelParts).toMatchObject({ ratings: -0.4, rest: -1.1 });
+    const m = sp.betScore.components.measure;
+    expect(m).toMatchObject({ proj: -1.5, sig: { luck: 'away', rest: 'away', agree: 'away' }, sharp: -5, sharpBk: 'circasports' });
+    expect(m.sharpEdge).toBe(-0.5);       // the sharp book has the home team laying more: it leans the other way
+    expect(sp.rationale.bullets.join(' ')).toMatch(/Home Star sat out/);
+  });
+
+  it('saves the model margin on a rest spot lean too', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model, rest: REST_SPOT } } });
+    const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+    expect(sp.signal).toBe('nba_rest_spot');
+    expect(sp.betScore.components.measure.proj).toBe(-1.5);
   });
 });

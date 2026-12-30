@@ -90,6 +90,36 @@ export function measureOf({ kind, side, proj = null, line = null, open = null, e
 }
 
 /**
+ * The number at the sharpest book in the feed, and how it compares with the
+ * number a call was made at. `sharpEdge` is in points toward the call's side:
+ * positive means the sharp book has already moved our way, so the consensus
+ * number we took is the better one; negative means the sharp book disagrees.
+ * Logged on NFL and NBA calls since Dec 30, 2026 (college logs `anchorEdge`).
+ * @returns {{ sharp?:number, sharpEdge?:number, sharpBk?:string }}
+ */
+export function sharpExtra({ kind, side, line, sharp, book = null }) {
+  if (!isNum(sharp) || !isNum(line)) return {};
+  const edge = moveToward({ kind, side, open: line, now: sharp });
+  return { sharp, ...(isNum(edge) ? { sharpEdge: edge } : {}), ...(book ? { sharpBk: book } : {}) };
+}
+
+/**
+ * The sharpest book's spread and total from a list of per-book lines.
+ * The first of SHARP_BOOKS that has a number wins, market by market.
+ * @param {Array<{ key:string, spreadHome?:number, total?:number }>} books
+ */
+export function sharpLines(books = [], sharp = SHARP_BOOKS) {
+  const out = { spreadHome: null, total: null, book: null };
+  for (const key of ['pinnacle', ...sharp.filter((k) => k !== 'pinnacle')]) {
+    const b = books.find((x) => x?.key === key);
+    if (!b) continue;
+    if (out.spreadHome == null && isNum(b.spreadHome)) { out.spreadHome = b.spreadHome; out.book = out.book || key; }
+    if (out.total == null && isNum(b.total)) { out.total = b.total; out.book = out.book || key; }
+  }
+  return out.spreadHome == null && out.total == null ? null : out;
+}
+
+/**
  * The opening number for one game and market from the store's map.
  * @param {Record<string, { spreadHome?:number, total?:number }>|null} opens
  */

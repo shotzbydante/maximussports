@@ -26,6 +26,7 @@
  * market's, and a pick has to earn its place on price.
  */
 
+import { startersOut, availabilityEdge } from './availability.js';
 import { projectGame } from './project.js';
 import { qbAdjustment, teamQbMix } from './qb.js';
 import { buildConsensus } from './market.js';
@@ -168,8 +169,17 @@ export function analyzeGame({ game, model, weather = null, config = ENGINE_DEFAU
   };
   env.label = environmentLabel(env);
 
+  // ── Who else is out (v3.2.0): Out and Doubtful players weighted by their snap share ──
+  const availability = { home: null, away: null, points: 0 };
+  if (modelOk && feedOk && model?.snapShares) {
+    availability.home = startersOut(game.injuries?.home?.sidelined || [], model.snapShares[h]);
+    availability.away = startersOut(game.injuries?.away?.sidelined || [], model.snapShares[a]);
+    availability.points = availabilityEdge(availability.home, availability.away);
+  }
+
   // ── Ratings projection ──
   const projection = modelOk ? projectGame({
+    availability: availability.points,
     home: h, away: a, ratings: model.ratings, neutral,
     qb: { home: quarterbacks.home.points, away: quarterbacks.away.points },
     rest: { home: sched?.homeRest ?? null, away: sched?.awayRest ?? null },
@@ -234,6 +244,7 @@ export function analyzeGame({ game, model, weather = null, config = ENGINE_DEFAU
     projection,
     ratings: modelOk ? { home: pickRating(model.ratings.teams[h]), away: pickRating(model.ratings.teams[a]) } : null,
     quarterbacks,
+    availability,
     env,
     consensus,
     fair: { margin: r2(fairMargin), total: r2(fairTotal), homeWin: fairHomeWin, adjustments },

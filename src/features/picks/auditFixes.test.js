@@ -173,7 +173,9 @@ describe('the NBA holds (v3.3.0)', () => {
     const cfg = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
     const star = [{ name: 'Road Star', status: 'out', statusLabel: 'Out' }];
     const home = buildNbaPicksV2({ games: slate(9), config: cfg, gameContext: { 'g-3': { rest, keyOut: { home: star } } } });
-    expect(home.heroPicks.map((p) => p.signal)).toEqual(['nba_rest_spot']);
+    // v3.4.0: the rest spot is a lean either way; the tag still says which kind.
+    expect(home.heroPicks).toHaveLength(0);
+    expect(home.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline')).toMatchObject({ signal: 'nba_rest_spot', lowSignalReason: 'no_strong_signal' });
     const away = buildNbaPicksV2({ games: slate(9), config: cfg, gameContext: { 'g-3': { rest, keyOut: { away: star } } } });
     expect(away.heroPicks).toHaveLength(0);
     const sp = away.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');

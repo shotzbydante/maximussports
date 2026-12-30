@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 /**
- * NBA picks engine backtest against closing lines.
+ * NBA picks engine backtest. SUPERSEDED by scripts/nba/replay.mjs (Dec 30, 2026).
+ *
+ * The history file this reads holds OPENING spreads and totals through 2022-23
+ * (they equal the Sportsbook Review archive's opener 99.9% of the time, its close
+ * 17%), so every record it prints for those seasons is against the opening line,
+ * not the close. Kept for reference; do not paste its output into outcome.js.
  *
  *   node scripts/nba/backtest.mjs --download          fetch the odds file into ./tmp/nba-odds
  *   node scripts/nba/backtest.mjs                     print the report

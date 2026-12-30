@@ -10,6 +10,7 @@
  * that carries one.
  */
 
+import { attachSharp, sharpOfEvent } from '../../_lib/sharpOdds.js';
 import { createCache, coalesce } from '../../_cache.js';
 import { getJson, setJson } from '../../_globalCache.js';
 import { resolveNflTeam } from '../../../src/sports/nfl/teams.js';
@@ -23,7 +24,8 @@ const FETCH_TIMEOUT_MS = 6000;
 // serverless instance share one pull, which matters now that a cron builds
 // the board around the clock: each pull costs three Odds API credits.
 const cache = createCache(5 * 60 * 1000);
-const KV_KEY = 'nfl:odds:week:v2';
+// v3: each event carries the sharp book's numbers (`sharp`).
+const KV_KEY = 'nfl:odds:week:v3';
 const KV_FRESH_MS = 4 * 60 * 1000;
 const KV_TTL_SEC = 6 * 3600;
 
@@ -73,7 +75,7 @@ async function fetchOddsApi() {
     };
     if (!r.ok) { console.warn(`[nfl/_odds] Odds API ${r.status}`); return null; }
     const data = await r.json();
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? attachSharp(ODDS_BASE, apiKey, data) : [];
   } catch (err) {
     console.warn('[nfl/_odds] fetch error:', err?.message);
     return null;
@@ -141,6 +143,8 @@ export function parseOddsEvent(ev) {
     moneyline: { home: medianAmerican(homeMls), away: medianAmerican(awayMls) },
     booksCount: bookmakers.length,
     books,
+    // The sharpest book's own numbers, when one is in the feed (api/_lib/sharpOdds.js).
+    sharp: sharpOfEvent(ev, (name) => resolveNflTeam(name)?.slug === home.slug),
   };
 }
 
@@ -187,6 +191,7 @@ export function mergeOdds(games, oddsEvents) {
         moneyline,
         booksCount: match.booksCount || 0,
         books: match.books || [],
+        sharp: match.sharp || null,
         source: 'consensus',
       },
       betting: { spreadDisplay, totalDisplay },

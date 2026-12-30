@@ -103,10 +103,15 @@ export function summarizeTeamInjuries(list = []) {
     // Every listed quarterback with a raw status key. The picks engine uses
     // this to tell a starter from a backup and "out" from "in doubt".
     quarterbackStatuses: [],
+    // Everyone else listed Out or Doubtful, for the starters-out adjustment (picks/v2/availability.js).
+    sidelined: [],
   };
   for (const p of list) {
     if (summary[p.status] != null) summary[p.status] += 1;
-    if (p.position !== 'QB') continue;
+    if (p.position !== 'QB') {
+      if (p.status === 'out' || p.status === 'doubtful') summary.sidelined.push({ name: p.name, position: p.position || null, status: p.status });
+      continue;
+    }
     summary.quarterbackStatuses.push({ name: p.name, status: p.status });
     if (p.status === 'out' || p.status === 'doubtful') {
       summary.quarterbacks.push({ name: p.name, status: p.statusLabel });

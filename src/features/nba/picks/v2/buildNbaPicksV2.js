@@ -48,7 +48,7 @@ import { projectHomeMarginFromRatings } from './seasonRatings.js';
 import { seriesContextPrior, isSeriesContextSupportingHero } from './seriesContextPrior.js';
 import { buildDisplayMetrics } from './displayMetrics.js';
 import { nbaReasoning } from './reasoning.js';
-import { measureOf } from '../../../picks/measure.js';
+import { measureOf, sharpExtra } from '../../../picks/measure.js';
 import { injuryText } from './injuryGuard.js';
 
 const COVERAGE_MIN_SCORE = 0.30;
@@ -65,7 +65,12 @@ const COVERAGE_MAX_PICKS = 15;
 // 3.3.0 (Dec 26, 2026 audit): a total 10+ points off the market is held as a lean (4-11 live, 413-492 replayed
 //        since 2023); a pick is held when a leading player is out or in doubt; every call saves its projection,
 //        gap, opening line and a second season-scoring total (betScore.components.measure).
-export const NBA_MODEL_VERSION = 'nba-picks-v3.3.0';
+// 3.4.0 (Dec 30, 2026 audit): the history file behind the calibration held OPENING lines. Against true closing
+//        lines the rest spot is 805-764 (51.3%), under break-even, so it is a lean again. Projections come from
+//        the model (v2/model.js): ratings from every game of the last 14 months, rest, who sat out each team's
+//        last game; totals blend those ratings with last week's scores. Five shadow signals are saved with
+//        every spread (measure.sig) and graded by the calibration job.
+export const NBA_MODEL_VERSION = 'nba-picks-v3.4.0';
 
 /**
  * A recommended total whose projection sits this many points or more from
@@ -419,6 +424,8 @@ function makePick(matchup, score, info, bs) {
       ratingsGap:          round3(info.ratingsGap),
       awayRating:          info.awayRating ?? null,
       homeRating:          info.homeRating ?? null,
+      // v3.4.0: what the model's margin is made of, and who sat out (v2/modelContext.js)
+      ...(info.modelParts ? { modelParts: info.modelParts, modelNotes: info.modelNotes ?? null } : {}),
     } : null,
     // Total-specific debug fields (null for non-total picks)
     totalDebug: info.marketType === 'total' ? {
@@ -473,10 +480,10 @@ function makePick(matchup, score, info, bs) {
  * v3.0.0 outcome stage (v2/outcome.js). Every game keeps one call per market,
  * now chosen and scored by how likely it is to win:
  *
- *   spread     the road team when the home team played yesterday and the road
- *              team did not (991-869 against the close since 2008), a
- *              recommended pick; otherwise the engine's side as a lean at a
- *              coin flip, because nothing else it reads has beaten the close.
+ *   spread     the engine's side as a lean at a coin flip, because nothing it
+ *              reads has beaten the close. The rested road team (home played
+ *              yesterday, road did not) was a recommended pick until v3.4.0;
+ *              against true closing lines it is 805-764, so it is a lean too.
  *   total      the engine's side as a lean at a coin flip.
  *   moneyline  the most likely winner, vig removed. Tracked, never recommended.
  *
@@ -485,6 +492,7 @@ function makePick(matchup, score, info, bs) {
 const MAX_OUTCOME = Object.freeze({ tier1: 2, tier2: 4, tier3: 6 });
 const WIDE_GAP_NOTE = `A lean, not a pick: our number is ${TOTAL_GAP_MAX} or more points from the market. Totals that far off have lost more than they have won, live this season and in three seasons of replays, so the gap is more likely something we are missing than an edge. Tracked and graded.`;
 const injuryNote = (text, kind) => `A lean for now, not a pick: ${text} ${/ and |, /.test(text) ? 'are' : 'is'} on the injury report. ${kind === 'total' ? 'Our total comes from the last week of scores and does not know who is playing tonight' : 'The record behind this spot does not know who is playing tonight'}; the market does. Tracked and graded.`;
+const REST_LEAN_NOTE = 'A lean, not a pick. Measured against true closing spreads since 2012, the rested road team has covered 805-764 (51.3%). A bet needs 52.4% to break even, so this spot is tracked and graded, not recommended.';
 const PROBATION_NOTE = 'A lean for now, not a pick: picks like this have lately either won less than 52.4%, which is break-even, or been beaten by the closing line, so they are tracked and graded until that recovers.';
 const pickText = (r) => ({ bullets: r.bullets, sections: r.sections });
 const pctText = (p, d = 1) => `${(p * 100).toFixed(d)}%`;
@@ -544,6 +552,13 @@ function liveRecord(signal, fallback) {
   return n >= fallback.won + fallback.lost ? { won: r.won, lost: r.lost } : { ...fallback };
 }
 const withSignal = (p, signal) => ({ ...p, signal, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), signal } } });
+/** Only the signals that fired, or null: { star:'away', agree:'away' }. */
+function compactSignals(sig) {
+  if (!sig) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(sig)) if (v === 'home' || v === 'away') out[k] = v;
+  return Object.keys(out).length ? out : null;
+}
 /** The numbers saved with every call (picks/measure.js). */
 const withMeasure = (p, measure) => (p && measure && Object.keys(measure).length
   ? { ...p, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), measure } } }
@@ -557,7 +572,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     byGame.get(k).push(p);
   }
   const picks = [];
-  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, wideGapHolds: 0, injuryHolds: 0, model: 'outcome-v1.3', bars: null };
+  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, wideGapHolds: 0, injuryHolds: 0, model: 'outcome-v1.4', bars: null };
   for (const [gameId, list] of byGame) {
     const info = gameInfo.get(gameId);
     const m = info?.matchup?.market || {};
@@ -590,21 +605,23 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
       const restHeld = restHurt || restSignal?.probation === true;
       if (restHurt) meta.injuryHolds += 1; else if (restHeld) meta.onProbation += 1;
       const restTier = restHeld ? null : tierForProb(so.prob);
+      // v3.4.0: against true closing lines the spot is under break-even, so its win chance no longer reaches a tier.
+      const restLean = !restHeld && !restTier;
       const restWhy = nbaReasoning(sp, { kind: 'spread', tier: restTier, prob: so.prob, record: so.record, rest, driver: 'rest' });
-      const restNote = restHurt ? injuryNote(injuryText(ctx.keyOut.away), 'spread') : PROBATION_NOTE;
+      const restNote = restHurt ? injuryNote(injuryText(ctx.keyOut.away), 'spread') : restLean ? `The ${name(home)} played last night and the ${name(away)} did not. ${REST_LEAN_NOTE}` : PROBATION_NOTE;
       picks.push(finalizeOutcome(withSignal({ ...sp, modelSource: 'rest_spot_v1' }, restHurt ? 'nba_injury_hold' : 'nba_rest_spot'), {
         prob: so.prob, tier: restTier, record: so.record, driver: 'rest',
-        ...(restHeld ? { reason: restHurt ? 'injury_watch' : 'signal_probation', note: restNote } : {}),
-        why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2008, road teams in that spot have covered ${outcomeRecord(so.record)}. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
-        whyShort: restHurt ? 'Lean, injury watch' : `Rested road team, ${pctText(so.prob, 0)} to cover`,
-        bullets: restHurt ? [...(restWhy.bullets || []), restNote] : restWhy.bullets, sections: restWhy.sections,
+        ...(restHeld ? { reason: restHurt ? 'injury_watch' : 'signal_probation', note: restNote } : restLean ? { reason: 'no_strong_signal', note: restNote } : {}),
+        why: `The ${name(home)} played last night and the ${name(away)} did not. Since 2012, road teams in that spot have covered ${outcomeRecord(so.record)} against the closing spread. Win chance ${pctText(so.prob)} on ${name(away)} ${lineText}, after shrinking that toward 50%.`,
+        whyShort: restHurt ? 'Lean, injury watch' : restLean ? 'Lean, rested road team' : `Rested road team, ${pctText(so.prob, 0)} to cover`,
+        bullets: restHurt || restLean ? [...(restWhy.bullets || []), restNote] : restWhy.bullets, sections: restWhy.sections,
       }));
     } else if (sp) {
       picks.push(finalizeOutcome(sp, {
         prob: 0.5, reason: 'no_strong_signal', driver: 'ratings',
         why: sp.rationale?.headline || `${sp.selection?.label}.`,
         whyShort: 'Lean, coin flip',
-        note: `A lean, not a pick. We tested this on ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games over the last 18 seasons, and the side our ratings favored won about half the time against the spread. That is a coin flip, so we track and grade it but do not recommend it.`,
+        note: `A lean, not a pick. We tested this on ${NBA_OUTCOME_CAL.games.toLocaleString('en-US')} games since 2012, and the side our ratings favored won about half the time against the closing spread. That is a coin flip, so we track and grade it but do not recommend it.`,
         ...pickText(nbaReasoning(sp, { kind: 'spread', rest, driver: 'ratings', games: NBA_OUTCOME_CAL.games })),
       }));
     }
@@ -655,7 +672,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         prob: 0.5, reason: 'no_strong_signal', driver: 'recent_scoring',
         why: tot.rationale?.headline || `${tot.selection?.label}.`,
         whyShort: 'Lean, coin flip',
-        note: 'A lean, not a pick. We tested this projection on every NBA game over the last 18 seasons, and the side it pointed to won about half the time. That is a coin flip, so we track and grade it but do not recommend it.',
+        note: 'A lean, not a pick. We tested this projection on every NBA game since 2012, and the side it pointed to won about half the time against the closing total. That is a coin flip, so we track and grade it but do not recommend it.',
         ...pickText(nbaReasoning(tot, { kind: 'total', rest })),
       }));
     }
@@ -692,12 +709,22 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
       if (kind === 'total') {
         picks[i] = withMeasure(p, measureOf({
           kind, side, proj: p.totalDebug?.fairTotal, line: p.totalDebug?.marketTotal ?? m.total?.points, open: ctx.open?.total,
-          extra: { alt: ctx.seasonTotal, inj: keyOut.length || null },
+          extra: {
+            alt: ctx.seasonTotal, inj: keyOut.length || null,
+            // v3.4.0: the old week-of-scores total, so the two can be compared, and the sharp book's number.
+            old: ctx.recentTotal ?? null,
+            ...sharpExtra({ kind, side, line: p.totalDebug?.marketTotal ?? m.total?.points, sharp: ctx.sharp?.total, book: ctx.sharp?.book }),
+          },
         }));
       } else if (kind === 'runline') {
         picks[i] = withMeasure(p, measureOf({
-          kind, side, proj: p.spreadDebug?.ratingsHomeMargin ?? p.spreadDebug?.projectedHomeMargin, line: m.spread?.homeLine, open: ctx.open?.runline,
-          extra: { inj: (ctx.keyOut?.[side] || []).length || null },
+          kind, side, proj: ctx.model?.margin ?? p.spreadDebug?.ratingsHomeMargin ?? p.spreadDebug?.projectedHomeMargin, line: m.spread?.homeLine, open: ctx.open?.runline,
+          extra: {
+            inj: (ctx.keyOut?.[side] || []).length || null,
+            // v3.4.0: which side each shadow signal points to (v2/model.js shadowSignals).
+            sig: compactSignals(ctx.model?.signals),
+            ...sharpExtra({ kind, side, line: m.spread?.homeLine, sharp: ctx.sharp?.spreadHome, book: ctx.sharp?.book }),
+          },
         }));
       }
     }
@@ -975,7 +1002,9 @@ export function buildNbaPicksV2({
     if (isNum(m.spread?.homeLine)) {
       const homeRating = teamRatings?.[g?.teams?.home?.slug] || null;
       const awayRating = teamRatings?.[g?.teams?.away?.slug] || null;
-      const ratingsHomeMargin = projectHomeMarginFromRatings({
+      // v3.4.0: the model's margin when it is on hand; season margins and home court otherwise.
+      const modelCtx = gameContext?.[g.gameId]?.model || null;
+      const ratingsHomeMargin = isNum(modelCtx?.margin) ? modelCtx.margin : projectHomeMarginFromRatings({
         home: homeRating, away: awayRating, neutralSite: g?.venue?.neutralSite === true,
       });
       const sp = pickSpreadSide({
@@ -1067,6 +1096,7 @@ export function buildNbaPicksV2({
             homeCoverEdge: sp.homeCoverEdge,
             // v2.6.0 season ratings behind the side (null on the cross-market path)
             ratingsHomeMargin: sp.ratingsHomeMargin ?? null,
+            ...(modelCtx ? { modelParts: modelCtx.parts, modelNotes: modelCtx.notes } : {}),
             ratingsGap: sp.ratingsGap ?? null,
             awayRating: sp.modelSource === 'season_ratings_v1' ? awayRating : null,
             homeRating: sp.modelSource === 'season_ratings_v1' ? homeRating : null,

@@ -32,6 +32,8 @@ import { getJson, setJson } from '../_globalCache.js';
 import { getLatestGradedScorecard } from './picksHistory.js';
 import { getLockedPicks, lockPicks, saveLineSnapshots } from './nflPicksStore.js';
 import { getOpeningLines, saveOpeningLines } from './openingLines.js';
+import { recordLines } from './lineHistory.js';
+import { calibratedMargin } from '../../src/features/nfl/picks/v2/outcome.js';
 import { saveGameContexts } from './nflReview.js';
 import { applyLocks, freezeLockedCards } from '../../src/features/nfl/picks/v2/locks.js';
 import {
@@ -172,6 +174,20 @@ export async function buildNflPicksBoard({ preferFresh = false, modelWaitMs = 25
     saveOpeningLines('nfl', (built.byGame || []).map((g) => ({
       gameId: g.gameId, startTime: g.startTime, spreadHome: g.market?.spreadHome, total: g.market?.total,
     })), opens).catch(() => {});
+    // Every change in a game's line, kept for good, and our call the first time we see a number
+    // (api/_lib/lineHistory.js). Production only.
+    const engineOf = new Map((slate.games || []).map((g) => [g.gameId, g]));
+    const lineHistory = recordLines('nfl', (built.byGame || []).map((g) => {
+      const src = engineOf.get(g.gameId) || {};
+      const e = src.engine || {};
+      return {
+        gameId: g.gameId, startTime: g.startTime, home: src.teams?.home?.abbrev, away: src.teams?.away?.abbrev,
+        spreadHome: e.consensus?.spreadHome ?? g.market?.spreadHome ?? null, total: e.consensus?.total ?? g.market?.total ?? null,
+        sharpSpreadHome: src.market?.sharp?.spreadHome ?? null, sharpTotal: src.market?.sharp?.total ?? null,
+        projMargin: calibratedMargin(e.projection?.margin), projTotal: e.projection?.total ?? null,
+        modelVersion: NFL_MODEL_VERSION,
+      };
+    })).catch(() => ({ ok: false }));
     const gameIds = (built.byGame || []).map((g) => g.gameId);
     const locks = await getLockedPicks(gameIds);
     freshBoard = {
@@ -187,6 +203,7 @@ export async function buildNflPicksBoard({ preferFresh = false, modelWaitMs = 25
       },
     };
 
+    freshBoard._debug.lineHistory = await Promise.race([lineHistory, new Promise((r) => setTimeout(() => r({ ok: false, reason: 'timed_out' }), 4000))]);
     const freshCount = countPicks(freshBoard);
     console.log(
       `[nflPicksBuilder] fresh build: week=${freshBoard.week} fullSlate=${freshCount} ` +

@@ -42,6 +42,9 @@ import { computeTeamForm } from '../../src/features/nba/picks/v2/teamForm.js';
 import { nbaPickSummary } from '../../src/features/nba/picks/pickSummary.js';
 import { getNbaSeasonRatings } from './nbaSeasonRatings.js';
 import { saveLineSnapshots, lockRecommended } from './nbaPicksStore.js';
+import { getNbaModel } from './nbaModel.js';
+import { gameModelContext, finalsForModel } from '../../src/features/nba/picks/v2/modelContext.js';
+import { recordLines } from './lineHistory.js';
 
 // v10: KV cache keys are namespaced by NBA_MODEL_VERSION. A model bump
 // (e.g., v2.0.0 → v2.1.0) automatically invalidates all prior cached
@@ -346,12 +349,46 @@ export async function buildNbaPicksBoard(opts = {}) {
     // discipline use those to label conviction honestly. v6 mirrored
     // market_total when no signal — that's gone; we always show a real
     // signal with honest data quality.
-    const totalsSourceCounts = { series_pace_v1: 0, team_recent_v1: 0, slate_baseline_v1: 0, none: 0 };
+    // v3.4.0: the model (ratings from every game of the last 14 months, rest, who sat out each
+    // team's last game). When it is on hand its total replaces the recent-scoring chain below and
+    // its margin replaces the season-margin ratings; the old total is kept as `recentTotal` and logged.
+    const [nbaModel, injuries] = await Promise.all([
+      getNbaModel({ buildIfMissing: true }),
+      getInjuries('nba').catch(() => null),
+    ]);
+    const modelFinals = finalsForModel(windowGames);
+    const modelByGame = {};
+    if (nbaModel) {
+      for (const g of enriched) {
+        const mc = gameModelContext({ game: g, model: nbaModel, finals: modelFinals, injuries: injuries?.ok !== false ? injuries?.teams : null });
+        if (mc) modelByGame[g.gameId] = mc;
+      }
+    }
+    const totalsSourceCounts = { ratings_blend_v1: 0, series_pace_v1: 0, team_recent_v1: 0, slate_baseline_v1: 0, none: 0 };
     let totalsTrendAdjusted = 0;
     enriched = enriched.map(g => {
       const a = g?.teams?.away?.slug;
       const h = g?.teams?.home?.slug;
       const sig = resolveFairTotalForGame({ awaySlug: a, homeSlug: h, windowGames });
+      const mc = modelByGame[g.gameId];
+      if (mc && Number.isFinite(mc.total)) {
+        totalsSourceCounts.ratings_blend_v1 += 1;
+        return {
+          ...g,
+          model: {
+            ...g.model,
+            fairTotal: Math.round(mc.total * 10) / 10,
+            fairTotalSample: nbaModel.ratings?.games ?? null,
+            fairTotalConfidence: 1,
+            fairTotalSource: 'ratings_blend_v1',
+            fairTotalLowSignal: false,
+            fairTotalAdjustment: 0,
+            recentTotal: sig.fairTotal ?? null,
+            awayTeamForm: computeTeamForm({ teamSlug: a, windowGames }),
+            homeTeamForm: computeTeamForm({ teamSlug: h, windowGames }),
+          },
+        };
+      }
       const key = sig.source || 'none';
       totalsSourceCounts[key] = (totalsSourceCounts[key] || 0) + 1;
       if (sig.fairTotal == null) return g;
@@ -457,10 +494,7 @@ export async function buildNbaPicksBoard(opts = {}) {
     //   keyOut      a leading player out or in doubt (the injury guard)
     //   open        the first line we saw for the game, to measure which way the market moved
     //   seasonTotal a second, slower total from season scoring, logged beside the engine's
-    const [opens, injuries] = await Promise.all([
-      getOpeningLines('nba'),
-      getInjuries('nba').catch(() => null),
-    ]);
+    const opens = await getOpeningLines('nba');
     const league = leagueAverage(teamRatings);
     for (const g of enriched) {
       const extra = {};
@@ -479,12 +513,25 @@ export async function buildNbaPicksBoard(opts = {}) {
         home: teamRatings[g.teams?.home?.slug], away: teamRatings[g.teams?.away?.slug], league,
       });
       if (seasonTotal != null) extra.seasonTotal = seasonTotal;
+      if (modelByGame[g.gameId]) extra.model = modelByGame[g.gameId];
+      if (Number.isFinite(g.model?.recentTotal)) extra.recentTotal = g.model.recentTotal;
+      if (Number.isFinite(g.market?.sharp?.spreadHome) || Number.isFinite(g.market?.sharp?.total)) extra.sharp = g.market.sharp;
       if (Object.keys(extra).length) gameContext[g.gameId] = { ...(gameContext[g.gameId] || {}), ...extra };
     }
     saveOpeningLines('nba', enriched.map((g) => ({
       gameId: g.gameId, startTime: g.startTime,
       spreadHome: g.market?.pregameSpread ?? null, total: g.market?.pregameTotal ?? null,
     })), opens).catch(() => {});
+    // Every change in a game's line, kept for good, and our call the first time we see a number
+    // (api/_lib/lineHistory.js). Production only; not waited on for the board.
+    const lineHistory = recordLines('nba', enriched.map((g) => ({
+      gameId: g.gameId, startTime: g.startTime, home: g.teams?.home?.slug, away: g.teams?.away?.slug,
+      spreadHome: g.market?.pregameSpread ?? null, total: g.market?.pregameTotal ?? null,
+      homeMl: g.market?.moneyline?.home ?? g.market?.homeMoneyline ?? null, awayMl: g.market?.moneyline?.away ?? g.market?.awayMoneyline ?? null,
+      sharpSpreadHome: g.market?.sharp?.spreadHome ?? null, sharpTotal: g.market?.sharp?.total ?? null,
+      projMargin: modelByGame[g.gameId]?.margin ?? null, projTotal: modelByGame[g.gameId]?.total ?? null,
+      modelVersion: NBA_MODEL_VERSION,
+    }))).catch(() => ({ ok: false }));
 
     const result = buildNbaPicksV2({
       games: enriched,
@@ -531,6 +578,8 @@ export async function buildNbaPicksBoard(opts = {}) {
       // busy night does not write a run on every rebuild.
       freshBoard._debug.persisted = await persistBoard(freshBoard);
       freshBoard._debug.lineSnapshots = (await snapshots).saved;
+      freshBoard._debug.lineHistory = await lineHistory;
+      freshBoard._debug.model = nbaModel ? { asOf: nbaModel.asOf, dataThrough: nbaModel.dataThrough, games: Object.keys(modelByGame).length } : null;
 
       return { board: freshBoard, source: 'fresh', counts: getCounts(freshBoard) };
     }
