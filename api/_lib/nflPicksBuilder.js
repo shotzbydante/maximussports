@@ -32,7 +32,7 @@ import { getJson, setJson } from '../_globalCache.js';
 import { getLatestGradedScorecard } from './picksHistory.js';
 import { getLockedPicks, lockPicks, saveLineSnapshots } from './nflPicksStore.js';
 import { getOpeningLines, saveOpeningLines } from './openingLines.js';
-import { recordLines } from './lineHistory.js';
+import { recordLines, earlyPicksFor } from './lineHistory.js';
 import { calibratedMargin } from '../../src/features/nfl/picks/v2/outcome.js';
 import { saveGameContexts } from './nflReview.js';
 import { applyLocks, freezeLockedCards } from '../../src/features/nfl/picks/v2/locks.js';
@@ -203,6 +203,19 @@ export async function buildNflPicksBoard({ preferFresh = false, modelWaitMs = 25
       },
     };
 
+    // Early picks, each with where it stands against the number on the board now.
+    const teamOf = (t) => (t ? { slug: t.slug || null, name: t.name || null, abbrev: t.abbrev || null, logo: t.logo || null } : null);
+    freshBoard.early = await Promise.race([
+      earlyPicksFor('nfl', (built.byGame || []).map((g) => {
+        const src = engineOf.get(g.gameId) || {};
+        return {
+          gameId: g.gameId, startTime: g.startTime,
+          spreadHome: src.engine?.consensus?.spreadHome ?? g.market?.spreadHome ?? null, total: src.engine?.consensus?.total ?? g.market?.total ?? null,
+          home: teamOf(src.teams?.home), away: teamOf(src.teams?.away),
+        };
+      })),
+      new Promise((r) => setTimeout(() => r([]), 3000)),
+    ]);
     freshBoard._debug.lineHistory = await Promise.race([lineHistory, new Promise((r) => setTimeout(() => r({ ok: false, reason: 'timed_out' }), 4000))]);
     const freshCount = countPicks(freshBoard);
     console.log(

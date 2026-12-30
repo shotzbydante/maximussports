@@ -20,7 +20,7 @@
  */
 
 import {
-  spreadOutcome, winnerOutcome, tierForProb, shrunkProbability, convictionFromProb, leanScore as outcomeLeanScore, recordText as outcomeRecord, CALIBRATION as NBA_OUTCOME_CAL,
+  spreadOutcome, agreeOutcome, winnerOutcome, tierForProb, shrunkProbability, convictionFromProb, leanScore as outcomeLeanScore, recordText as outcomeRecord, CALIBRATION as NBA_OUTCOME_CAL,
 } from './outcome.js';
 import { computeBetScore } from '../../../mlb/picks/v2/betScore.js';
 import { assignTiers } from '../../../mlb/picks/v2/tier.js';
@@ -70,7 +70,7 @@ const COVERAGE_MAX_PICKS = 15;
 //        the model (v2/model.js): ratings from every game of the last 14 months, rest, who sat out each team's
 //        last game; totals blend those ratings with last week's scores. Five shadow signals are saved with
 //        every spread (measure.sig) and graded by the calibration job.
-export const NBA_MODEL_VERSION = 'nba-picks-v3.4.0';
+export const NBA_MODEL_VERSION = 'nba-picks-v3.5.0';
 
 /**
  * A recommended total whose projection sits this many points or more from
@@ -564,7 +564,7 @@ const withMeasure = (p, measure) => (p && measure && Object.keys(measure).length
   ? { ...p, betScore: { ...(p.betScore || {}), components: { ...(p.betScore?.components || {}), measure } } }
   : p);
 
-function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map(), signals = null) {
+function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals = new Map(), signals = null, config = null) {
   const byGame = new Map();
   for (const p of candidates) {
     const k = String(p.gameId);
@@ -572,7 +572,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     byGame.get(k).push(p);
   }
   const picks = [];
-  const meta = { restSpots: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, wideGapHolds: 0, injuryHolds: 0, model: 'outcome-v1.4', bars: null };
+  const meta = { restSpots: 0, agreePicks: 0, flippedSides: 0, liveTotals: 0, onProbation: 0, wideGapHolds: 0, injuryHolds: 0, model: 'outcome-v1.4', bars: null };
   for (const [gameId, list] of byGame) {
     const info = gameInfo.get(gameId);
     const m = info?.matchup?.market || {};
@@ -589,7 +589,36 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
     const restSignal = signals?.nba_rest_spot || null;
     // The rest spot's live record never replaces its 1,860-game backtest; it can only put the spot on probation.
     const so = spreadOutcome(rest);
-    if (so && info && isNum(m.spread?.awayLine)) {
+    // v3.5.0: two or more spread signals on one side, none against, is a recommended pick.
+    const ao = config?.outcome?.agreePicks === false ? null : agreeOutcome(ctx.model?.signals?.agree);
+    const agreeLine = ao ? (ao.side === 'home' ? m.spread?.homeLine : m.spread?.awayLine) : null;
+    if (ao && info && isNum(agreeLine)) {
+      if (!sp || sp.selection?.side !== ao.side) {
+        sp = makePick(info.matchup, info.score, {
+          marketType: 'spread', side: ao.side, lineValue: agreeLine, priceAmerican: null,
+          modelSource: 'signal_agree_v1',
+        }, { total: 0.5, components: {} });
+        meta.flippedSides += 1;
+      }
+      meta.agreePicks += 1;
+      const team = ao.side === 'home' ? home : away;
+      const agreeSignal = signals?.nba_signal_agree || null;
+      const hurt = (ctx.keyOut?.[ao.side] || []).length > 0;
+      const held = hurt || agreeSignal?.probation === true;
+      if (hurt) meta.injuryHolds += 1; else if (held) meta.onProbation += 1;
+      const tier = held ? null : tierForProb(ao.prob);
+      const lineText = agreeLine > 0 ? `+${agreeLine}` : agreeLine < 0 ? `${agreeLine}` : 'at pick’em';
+      const fired = ['short', 'luck', 'rest'].filter((k) => ctx.model.signals[k] === ao.side);
+      const r = nbaReasoning({ ...sp, modelSource: 'signal_agree_v1' }, { kind: 'spread', tier, prob: ao.prob, record: ao.record, rest, driver: 'agree', fired });
+      const note = hurt ? injuryNote(injuryText(ctx.keyOut[ao.side]), 'spread') : held ? PROBATION_NOTE : null;
+      picks.push(finalizeOutcome(withSignal({ ...sp, modelSource: 'signal_agree_v1' }, hurt ? 'nba_injury_hold' : 'nba_signal_agree'), {
+        prob: ao.prob, tier, record: ao.record, driver: 'agree',
+        ...(held ? { reason: hurt ? 'injury_watch' : 'signal_probation', note } : {}),
+        why: `${r.why || `${fired.length} of our three spread signals point to the ${name(team)} ${lineText} and none point the other way.`}`,
+        whyShort: hurt ? 'Lean, injury watch' : held ? 'Lean, on probation' : `Signals agree, ${pctText(ao.prob, 0)} to cover`,
+        bullets: held ? [...(r.bullets || []), note] : r.bullets, sections: r.sections,
+      }));
+    } else if (so && info && isNum(m.spread?.awayLine)) {
       if (!sp || sp.selection?.side !== 'away') {
         sp = makePick(info.matchup, info.score, {
           marketType: 'spread', side: 'away', lineValue: m.spread.awayLine, priceAmerican: null,
@@ -1205,7 +1234,7 @@ export function buildNbaPicksV2({
   // v3.0.0: every call gets a calibrated win chance and is tiered on it.
   // `config.outcome.enabled === false` keeps the v2.7 conviction layer (tests only).
   const staged = config?.outcome?.enabled === false ? null
-    : outcomeStage(legacyClean, gameInfo, gameContext, legacyRecommendedTotals(legacyClean, config), signals);
+    : outcomeStage(legacyClean, gameInfo, gameContext, legacyRecommendedTotals(legacyClean, config), signals, config);
   const clean = staged ? staged.picks : legacyClean;
   const assigned = staged ? staged.assigned : assignTiers(clean, config);
   if (staged) meta.outcome = staged.meta;

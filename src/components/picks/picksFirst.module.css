@@ -1,0 +1,100 @@
+/* Picks-first home layout (PicksFirst.jsx). Uses the home page's tokens (--ink, --up, --hair ...). */
+
+/* ── Group headings ─────────────────────────────────────────────────── */
+.group { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.groupTitle {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink);
+}
+.groupCount { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.groupNote { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--ink-3); max-width: 68ch; }
+.mark { width: 10px; height: 10px; border-radius: 3px; background: var(--ink-3); flex-shrink: 0; }
+.tonePick .mark { background: var(--up); }
+.tonePick .groupTitle { color: var(--up); }
+.toneEarly .mark { background: var(--color-primary, #1668e3); }
+.toneEarly .groupTitle { color: var(--color-primary, #1668e3); }
+.toneLean .mark { background: var(--market, #b6c0d2); }
+
+/* ── Seven day record ───────────────────────────────────────────────── */
+.record {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+  border: 1px solid var(--hair); border-left: 4px solid var(--up); border-radius: 12px;
+  background: var(--surface); color: var(--ink); text-decoration: none;
+}
+a.record:hover { border-color: rgba(11, 27, 51, 0.24); border-left-color: var(--up); color: var(--ink); }
+.recordLead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.recordKicker { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-2); }
+.recordRange { font-size: 0.75rem; color: var(--ink-3); }
+.recordRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.recordBig { font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.recordUnits { font-size: 0.9375rem; font-weight: 700; color: var(--ink-2); }
+.recordPart { font-size: 0.8125rem; color: var(--ink-3); }
+.recordPart b { color: var(--ink); font-weight: 700; }
+.recordNone { margin: 0; font-size: 0.8125rem; color: var(--ink-3); }
+.up { color: var(--up); }
+.down { color: var(--live, #c0392b); }
+.recordSkeleton { min-height: 64px; border-radius: 12px; background: var(--wash); }
+
+/* ── Reasons on a pick ──────────────────────────────────────────────── */
+.why { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hair-soft, rgba(11, 27, 51, 0.06)); }
+.whyTitle { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--up); }
+.why ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.why li { position: relative; padding-left: 14px; font-size: 0.8125rem; line-height: 1.5; color: var(--ink-2); }
+.why li::before { content: ''; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--up); }
+
+/* ── Leans that hit ─────────────────────────────────────────────────── */
+.hits { display: flex; flex-direction: column; gap: 8px; }
+.hitsLead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hitsLead b { color: var(--ink); }
+.hitBadge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; color: var(--up); background: var(--up-soft);
+}
+.hitList {
+  margin: 0 calc(var(--bleed, 8px) * -1); padding: 2px var(--bleed, 8px) 6px; list-style: none;
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(72%, 250px); gap: 8px;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+}
+.hitList::-webkit-scrollbar { display: none; }
+.hitList > * { scroll-snap-align: start; min-width: 0; }
+@media (min-width: 900px) {
+  .hitList { margin: 0; padding: 0; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+}
+.hit {
+  display: flex; flex-direction: column; gap: 2px; padding: 9px 12px;
+  border: 1px solid rgba(15, 122, 79, 0.28); border-radius: 12px; background: var(--up-soft);
+}
+.hitPick { font-size: 0.9375rem; font-weight: 700; color: var(--up); }
+.hitGame { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hitTeam { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); }
+.hitDate { margin-left: auto; color: var(--ink-3); font-size: 0.75rem; }
+.hitWhy { font-size: 0.75rem; color: var(--ink-3); }
+
+/* ── Early picks ────────────────────────────────────────────────────── */
+.earlyList { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.early {
+  display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 12px 14px;
+  border: 1px solid rgba(22, 104, 227, 0.3); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none;
+}
+a.early:hover { border-color: var(--color-primary, #1668e3); color: var(--ink); }
+.earlyGone { border-color: var(--hair); border-style: dashed; }
+.earlyGone .earlyPick { color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 1px; }
+.earlyTop { display: flex; flex-wrap: wrap; gap: 6px; }
+.earlyChip { padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.chipOpen { color: var(--color-primary, #1668e3); background: rgba(22, 104, 227, 0.1); }
+.chipGone { color: var(--warn); background: var(--warn-soft); }
+.earlyPick { font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.01em; }
+.earlyGame { font-size: 0.8125rem; color: var(--ink-3); }
+.earlyNums { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.8125rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.earlyNums b { color: var(--ink); font-weight: 700; }
+.earlyNote { font-size: 0.8125rem; line-height: 1.45; color: var(--ink-2); }
+
+/* ── Explore ────────────────────────────────────────────────────────── */
+.explore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 4px; }
+.exploreLead { font-size: 0.8125rem; color: var(--ink-3); }
+.exploreLink {
+  padding: 7px 14px; border: 1px solid var(--hair); border-radius: 999px; background: var(--surface);
+  font-size: 0.8125rem; font-weight: 600; color: var(--ink); text-decoration: none;
+}
+.exploreLink:hover { border-color: rgba(11, 27, 51, 0.3); color: var(--ink); }
+.exploreLink:focus-visible, .record:focus-visible, .early:focus-visible { outline: 2px solid var(--color-primary, #1668e3); outline-offset: 2px; }

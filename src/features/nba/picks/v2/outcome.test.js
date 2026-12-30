@@ -42,7 +42,7 @@ const REST_ONLY = { ...NBA_DEFAULT_CONFIG, outcome: { liveTotals: false } };
 
 describe('nba outcome', () => {
   it('is engine 3.4.0', () => {
-    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.4.0');
+    expect(NBA_MODEL_VERSION).toBe('nba-picks-v3.5.0');
   });
 
   it('backs the rested road team against a home team on the second night, at its shrunk record', () => {
@@ -198,9 +198,52 @@ describe('v3.4.0 model on the board', () => {
   });
 
   it('saves the model margin on a rest spot lean too', () => {
-    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model, rest: REST_SPOT } } });
+    const alone = { ...model, signals: { star: null, luck: null, short: null, rest: 'away', agree: null } };
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model: alone, rest: REST_SPOT } } });
     const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
     expect(sp.signal).toBe('nba_rest_spot');
+    expect(sp.tier).toBe('tracking');
     expect(sp.betScore.components.measure.proj).toBe(-1.5);
+  });
+});
+
+describe('v3.5.0 signal agreement is a recommended spread', () => {
+  const model = {
+    margin: 6, total: 229.1,
+    parts: { ratings: 6, rest: 0, missed: 0, luck: 0, ratingsTotal: 228, recentTotal: 231 },
+    signals: { star: null, luck: 'away', short: 'away', rest: null, agree: 'away' },
+    notes: { home: { rest: 2, sat: [], best: null, oppThreeLuck: 0 }, away: { rest: 2, sat: [], best: null, oppThreeLuck: 0.04 } },
+  };
+  const spreadOf = (ctx, signals) => buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': ctx }, signals })
+    .fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+
+  it('takes the side the signals agree on, even against the ratings, as a tier 2 pick', () => {
+    const sp = spreadOf({ model });
+    expect(sp.selection.side).toBe('away');
+    expect(sp.signal).toBe('nba_signal_agree');
+    expect(sp.tier).toBe('tier2');
+    expect(sp.modelProb).toBe(shrunkProbability(CALIBRATION.agree));
+    expect(sp.outcome.record).toEqual({ won: 539, lost: 446 });
+    expect(sp.rationale.bullets.join(' ')).toMatch(/Two of our three spread signals/);
+    expect(sp.rationale.bullets.join(' ')).toMatch(/539-446/);
+  });
+
+  it('is a lean while its own record is on probation', () => {
+    const sp = spreadOf({ model }, { nba_signal_agree: { probation: true } });
+    expect(sp.tier).toBe('tracking');
+    expect(sp.lowSignalReason).toBe('signal_probation');
+    expect(sp.signal).toBe('nba_signal_agree');
+  });
+
+  it('is held when a leader on the picked side is on the injury report', () => {
+    const sp = spreadOf({ model, keyOut: { away: [{ name: 'Road Star', status: 'questionable' }], home: [] } });
+    expect(sp.tier).toBe('tracking');
+    expect(sp.signal).toBe('nba_injury_hold');
+  });
+
+  it('can be switched off', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: { ...NBA_DEFAULT_CONFIG, outcome: { ...(NBA_DEFAULT_CONFIG.outcome || {}), agreePicks: false } }, gameContext: { 'g-3': { model } } });
+    const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+    expect(sp.tier).toBe('tracking');
   });
 });

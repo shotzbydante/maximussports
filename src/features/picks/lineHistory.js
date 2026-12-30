@@ -15,9 +15,15 @@
  *   early_calls    the side our projection takes the first time we see a
  *                  number, with the number, the projection and the hours to go
  *
- * Early calls are a shadow test. They are never shown or recommended. Each
- * is graded against the number it was made at and against the close, and
- * the calibration job reports the record by sport, market and gap.
+ * Every early call is graded against the number it was made at and against
+ * the close, and the calibration job reports the record by sport, market
+ * and gap.
+ *
+ * Since Dec 30, 2026 the ones at 3+ points are shown on the board as
+ * "Early picks" (earlyStatus, earlyPicks): a designation of their own, not
+ * a recommended pick, and only while the number holds. The replays lose
+ * most of the edge half a point from the opener, so once the line has moved
+ * that far toward our side the early pick is marked as gone.
  */
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -138,4 +144,66 @@ export function summarizeEarly(calls = []) {
     delete b.clvSum; delete b.clvN;
   }
   return out;
+}
+
+/** Points the line can move toward an early call before the early number counts as gone. */
+export const EARLY_GONE_AT = 0.5;
+
+/**
+ * Where an early call stands against the number on the board now.
+ *   open    the opening number, or within reach of it, is still there
+ *   better  the line has moved away from our side: a better number than the opener
+ *   gone    the line has moved EARLY_GONE_AT or more toward our side
+ * @param {{ market:'runline'|'total', side:string, open_line:number }} call   spread numbers are the home line
+ * @param {number|null} nowLine
+ * @returns {{ state:'open'|'better'|'gone', moved:number|null }}  moved: points toward our side since the opener
+ */
+export function earlyStatus(call, nowLine) {
+  const open = Number(call?.open_line);
+  if (!isNum(nowLine) || !isNum(open)) return { state: 'open', moved: null };
+  const moved = call.market === 'total'
+    ? r1(call.side === 'over' ? nowLine - open : open - nowLine)
+    : r1(call.side === 'home' ? open - nowLine : nowLine - open);
+  return { state: moved >= EARLY_GONE_AT ? 'gone' : moved < 0 ? 'better' : 'open', moved };
+}
+
+const lineText = (v) => (v === 0 ? 'PK' : v > 0 ? `+${v}` : `${v}`);
+/** "Under 224.5" or "Celtics -4.5": the call at a number (home line for spreads). */
+export function earlyLabel(call, line, names = {}) {
+  if (!isNum(line)) return null;
+  if (call.market === 'total') return `${call.side === 'over' ? 'Over' : 'Under'} ${line}`;
+  const team = call.side === 'home' ? names.home : names.away;
+  return `${team || (call.side === 'home' ? 'Home' : 'Away')} ${lineText(call.side === 'home' ? line : -line)}`;
+}
+
+/**
+ * The early picks for a board: stored early calls at EARLY_MIN_GAP or more
+ * on games that have not started, each with where it stands now.
+ * @param {Array<object>} calls   early_calls rows
+ * @param {Array<object>} games   { gameId, startTime, spreadHome, total, home:{name,slug,abbrev}, away:{...} }
+ */
+export function earlyPicks(calls = [], games = [], now = Date.now()) {
+  const byId = new Map(games.map((g) => [String(g.gameId), g]));
+  const out = [];
+  for (const c of calls) {
+    const g = byId.get(String(c.game_id));
+    const start = Date.parse(g?.startTime || c.start_time || '');
+    if (!g || !Number.isFinite(start) || start <= now) continue;
+    const gap = Number(c.gap);
+    if (!(gap >= EARLY_MIN_GAP)) continue;
+    const call = { market: c.market, side: c.side, open_line: Number(c.open_line) };
+    const nowLine = c.market === 'total' ? g.total : g.spreadHome;
+    const st = earlyStatus(call, isNum(nowLine) ? nowLine : null);
+    const names = { home: g.home?.name, away: g.away?.name };
+    out.push({
+      gameId: String(c.game_id), market: c.market, side: c.side, startTime: g.startTime,
+      openLine: call.open_line, nowLine: isNum(nowLine) ? nowLine : null, proj: c.proj == null ? null : Number(c.proj), gap,
+      calledAt: c.created_at || null, state: st.state, moved: st.moved,
+      label: earlyLabel(call, call.open_line, names), nowLabel: isNum(nowLine) ? earlyLabel(call, nowLine, names) : null,
+      home: g.home || null, away: g.away || null,
+    });
+  }
+  // What can still be taken first, the widest gap first, then the ones that are gone.
+  const rank = { open: 0, better: 0, gone: 1 };
+  return out.sort((a, b) => rank[a.state] - rank[b.state] || b.gap - a.gap || Date.parse(a.startTime) - Date.parse(b.startTime));
 }

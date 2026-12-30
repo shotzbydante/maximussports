@@ -72,6 +72,7 @@
     "api/cron/nba/model.js": {
       "maxDuration": 60
     },
+    "api/cron/odds/early-backfill.js": { "maxDuration": 60 },
     "api/cron/picks/early-calls.js": {
       "maxDuration": 60
     },
