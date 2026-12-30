@@ -115,6 +115,9 @@ function teaseCover(deck, a, cfg) {
  * pick the most likely outcome, so the fair price is close to the market's.
  */
 function teaseWhy(deck, a, cfg) {
+  // The tested record when the engine gave one, else its read: why this spot is a pick at all.
+  const rs = deck.reasons ?? [];
+  const why = rs[rs.length - 1] ?? null;
   const facts = [
     [pct(deck.winChance), 'Our win chance'],
     [pct(deck.breakEven), deck.price != null ? `What ${american(deck.price)} implies` : 'What the price implies'],
@@ -127,12 +130,13 @@ function teaseWhy(deck, a, cfg) {
     <div style="font-size:23px;color:var(--muted);margin-top:4px">${esc(deck.tipEt)}${deck.conviction ? ` · ${esc(deck.conviction.label)}` : ''}</div></div>
   </div>
   <div style="margin-top:26px;display:grid;gap:16px">
-    ${facts.map(([n, t], i) => `<div class="card row" style="padding:30px 36px;justify-content:space-between">
+    ${facts.map(([n, t], i) => `<div class="card row" style="padding:${why ? 20 : 30}px 36px;justify-content:space-between">
       <div class="m" style="font-size:34px;line-height:1.15;max-width:520px">${esc(t)}</div>
       <div class="m ${i === 0 ? 'hc' : ''}" style="font-size:84px;line-height:1;letter-spacing:-.03em;${i === 0 ? '' : 'color:#0b1b33'}">${esc(n)}</div></div>`).join('')}
     <div class="card row" style="padding:26px 36px;justify-content:space-between">
       <div><div class="lab">Locked at</div><div class="m" style="font-size:56px;line-height:1.1">${esc(deck.lockedPt)}</div></div>
       ${deck.price != null ? `<div style="text-align:right"><div class="lab">Price</div><div class="m hc" style="font-size:56px;line-height:1.1">${esc(american(deck.price))}</div></div>` : ''}</div>
+    ${why ? `<div class="glass row" style="padding:18px 26px;gap:16px;align-items:flex-start"><span class="m hot" style="font-size:26px;line-height:1.3">→</span><span style="font-size:${why.length > 120 ? 21 : 24}px;line-height:1.36">${esc(why)}</span></div>` : ''}
   </div>
   <div style="position:absolute;left:68px;right:68px;top:1160px;font-size:24px;color:var(--muted);line-height:1.45">A win chance is not a promise: this one loses ${esc(pct(1 - deck.winChance))} of the time. Graded in public either way.</div>
   ${foot(a, 'Swipe for the board', true)}`);
@@ -479,7 +483,9 @@ function previewNumbers(deck, a, cfg) {
       <div class="row" style="justify-content:space-between;align-items:flex-end;gap:20px;margin-top:10px">
         <div class="m ${c.lean ? '' : 'hc'} num" style="font-size:${fitCall(c.call, 64, 430)}px;line-height:1;letter-spacing:-.03em;white-space:nowrap">${esc(c.call)}</div>
         <div style="text-align:right;font-size:24px;line-height:1.35;color:#6b7b93;white-space:nowrap">${c.ours ? `We make it <b style="color:#0b1b33">${esc(c.ours)}</b><br>` : ''}${c.line ? `The line is <b style="color:#0b1b33">${esc(c.line)}</b>` : ''}</div>
-      </div></div>`;
+      </div>${c.recommended && c.why ? `<div style="font-size:22px;line-height:1.35;color:#6b7b93;margin-top:12px;padding-top:12px;border-top:1.5px solid #edf1f6">Why: <b style="color:#0b1b33">${esc(c.why)}</b></div>` : ''}</div>`;
+  const e = (deck.early ?? [])[0];
+  const early = e ? `<div class="glass row" style="margin-top:16px;padding:16px 26px;gap:14px;justify-content:space-between"><span style="font-size:23px;line-height:1.3"><b>Early pick</b> at the opening number: <b>${esc(e.call)}</b></span><span class="lab" style="flex-shrink:0">${esc(e.state === 'gone' ? 'Number gone' : e.state === 'better' ? 'Better now' : 'Still open')}</span></div>` : '';
   return page(a, cfg.field, `${header('Our numbers', deck.headline)}
   <div class="m" style="font-size:64px;line-height:1.02;letter-spacing:-.02em;margin-top:40px">Our projection<br><span class="gt">against the market.</span></div>
   ${p ? `<div class="card" style="margin-top:28px;padding:26px 30px 28px">
@@ -487,8 +493,8 @@ function previewNumbers(deck, a, cfg) {
     <div class="row" style="margin-top:14px">${side(deck.away, p.away)}<span class="m" style="font-size:40px;color:#a3b0c2">–</span>${side(deck.home, p.home)}</div>
     ${deck.winner ? `<div style="text-align:center;font-size:24px;color:#6b7b93;margin-top:14px;padding-top:14px;border-top:1.5px solid #edf1f6">Most likely winner: <b style="color:#0b1b33">${esc(deck.winner.team.name)}, ${pct(deck.winner.prob)}</b></div>` : ''}
   </div>` : matchupLine(deck, a)}
-  <div style="margin-top:18px;display:grid;gap:16px">${deck.calls.map(card).join('')}</div>
-  <div style="position:absolute;left:68px;right:68px;top:1150px;font-size:23px;color:var(--muted);line-height:1.42">${deck.calls.some((c) => c.lean) ? 'A lean is the side our projection sits on when it is too close to the line to recommend. It is tracked and graded, not a recommended pick.' : 'Top Play is our highest conviction, then Recommended. Every call is locked before kickoff and graded in public.'}</div>
+  <div style="margin-top:18px;display:grid;gap:16px">${deck.calls.map(card).join('')}</div>${early}
+  <div style="position:absolute;left:68px;right:68px;top:1150px;font-size:23px;color:var(--muted);line-height:1.42">${deck.calls.some((c) => c.lean) ? 'A lean is the side our projection points to. Against the closing line that has been a coin flip, so it is tracked and graded, not a recommended pick.' : 'Top Play is our highest conviction, then Recommended. Every call is locked before kickoff and graded in public.'}</div>
   ${foot(a, 'Swipe: winning vs covering', true)}`);
 }
 

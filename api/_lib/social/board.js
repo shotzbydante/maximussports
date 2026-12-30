@@ -18,6 +18,7 @@
 import { ensureResponsibleLine } from '../../../src/features/contentStudio/voice.js';
 import { SITE, SPORTS, SPORT_KEYS, X_RESPONSIBLE, dedupe, record, unitsText } from './calledIt.js';
 import { CONVICTION, callLabel, teaseTeam } from './formats.js';
+import { driverTag, whyLines } from './why.js';
 import { X_TEXT_TARGET, xLength } from './x.js';
 
 export const BOARD_TIERS = ['tier1', 'tier2'];
@@ -49,7 +50,7 @@ const dayBefore = (date) => {
 export async function loadBoardPicks(db, date) {
   const { data, error } = await db
     .from('picks')
-    .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, model_prob, implied_prob, book, locked_at, created_at, top_signals, rationale, pick_results(status, units)')
+    .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, model_prob, implied_prob, book, locked_at, created_at, top_signals, rationale, payload, pick_results(status, units)')
     .in('sport', SPORT_KEYS)
     .gte('slate_date', dayBefore(date))
     .lte('slate_date', date)
@@ -120,11 +121,6 @@ export function boardProof(week) {
   return null;
 }
 
-/** Up to three plain reasons from the pick's own signals; the price line stays on the site. */
-function reasons(pick) {
-  return (pick.top_signals ?? []).map(String).filter((s) => s && !/^Price\b/i.test(s) && !/injur/i.test(s)).slice(0, 3);
-}
-
 /**
  * The deck, or { skip } when the board is too thin. `picks` is chooseBoard's
  * answer; `teamsBySport` holds ESPN's names and logos by sport and game.
@@ -146,7 +142,10 @@ export function buildBoardDeck({ date, picks, teamsBySport = {}, proof = null, s
       tipAt: p.start_time, tipEt: clockIn(p.start_time, 'America/New_York', 'ET'),
       lockedAt: p.locked_at ?? p.created_at ?? null,
       lockedPt: p.locked_at || p.created_at ? `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(new Date(p.locked_at ?? p.created_at))} ${clockIn(p.locked_at ?? p.created_at, 'America/Los_Angeles', 'PT')}` : null,
-      reasons: i === 0 ? reasons(p) : [],
+      // The engine's own reasons: the read, and how that kind of spot has done. The price line stays on the site.
+      reasons: i === 0 ? whyLines(p, 3) : [],
+      why: i === 0 ? whyLines(p, 2).join(' ') : null,
+      tag: driverTag(p),
     };
   });
   const top = rows[0];
@@ -177,7 +176,7 @@ export function buildBoardDeck({ date, picks, teamsBySport = {}, proof = null, s
 /** A total names no team, so it carries its game: "Under 228.5 (Clippers at Heat)". */
 export const callInGame = (r) => (r.market === 'total' ? `${r.call} (${r.away.name} at ${r.home.name})` : r.call);
 const shortGame = (r) => (r.away.abbr && r.home.abbr ? `${r.away.abbr}-${r.home.abbr}` : `${r.away.name}-${r.home.name}`);
-const rowLine = (r) => `${r.rank}. ${SPORTS[r.sport].emoji} ${r.short} · ${r.call} (${r.away.name} at ${r.home.name}, ${r.tipEt}) · ${r.conviction.label}${r.winChance ? `, ${pct(r.winChance)} win chance` : ''}`;
+const rowLine = (r) => `${r.rank}. ${SPORTS[r.sport].emoji} ${r.short} · ${r.call} (${r.away.name} at ${r.home.name}, ${r.tipEt}) · ${r.conviction.label}${r.tag ? `, ${r.tag.toLowerCase()}` : ''}${r.winChance ? `, ${pct(r.winChance)} win chance` : ''}`;
 const proofLine = (p) => `${p.record} on ${p.label}, ${p.span} (${unitsText(p.units)})`;
 const tagOf = (s) => `#${String(s).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '')}`;
 
@@ -191,6 +190,7 @@ export function buildBoardCaption(deck) {
   const lines = [];
   lines.push(`🎯 ${callInGame(t)} leads today's ${deck.name}.`);
   lines.push(`${SPORTS[t.sport].emoji} ${t.away.name} at ${t.home.name}, ${t.tipEt}. ${t.conviction.label}: ${t.conviction.word.toLowerCase()}${t.winChance ? `, ${pct(t.winChance)} win chance` : ''}.`);
+  if (t.why) lines.push(`🧠 Why it leads: ${t.why}`);
   lines.push([`📋 The board for ${deck.day}, ranked:`, ...deck.rows.map(rowLine)].join('\n'));
   lines.push('🔒 Every pick is locked before the start with its time and price, then graded in public, win or lose. A win chance is not a promise.');
   if (deck.proof) lines.push(`🧾 ${proofLine(deck.proof)}.`);

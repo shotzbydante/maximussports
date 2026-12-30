@@ -13,19 +13,21 @@ import { SITE } from './calledIt.js';
 export const EXPLAINERS = {
   // Replaced the Dec 2026 "beat the fair price" topic: the engines now pick the most likely outcome.
   how_we_pick: {
-    label: 'How we pick: the most likely outcome',
+    label: 'How we pick: tested against the closing line',
     kicker: 'How we pick',
-    title: ['The likely', 'outcome.'],
-    hook: 'We pick what is most likely to happen, then show you the price.',
+    title: ['Tested,', 'then picked.'],
+    hook: 'A pick has to come from something that has beaten the closing line.',
     pages: [
-      { h: 'Outcomes, not price gaps.', body: 'Each sport has its own engine. It looks for the result most likely to happen, from ratings, rest, weather and the market itself.', stat: ['1', 'question: what happens?'] },
-      { h: 'Every call has a win chance.', body: 'It comes from how the same kind of spot has done over past seasons, held back toward 50% until the evidence is strong.', stat: ['%', 'on every call'] },
-      { h: 'No strong spot, no pick.', body: 'A pick is recommended only when that win chance clears our bar. Some nights the board is short. That is the point.', stat: ['0', 'picks forced onto a slate'] },
+      { h: 'The closing line is the test.', body: 'The line at the start of a game is the market\'s best number. We replay every idea against it over past seasons before it can make a pick.', stat: ['1', 'test: beat the close'] },
+      { h: 'Most ideas fail it.', body: 'Our own projections land on the right side of the closing line about half the time. That is a coin flip, so they are leans, not picks.', stat: ['50%', 'is a lean, not a pick'] },
+      { h: 'What passed becomes a pick.', body: 'NBA spread signals that agree. NFL unders in strong wind while the total holds. In college, a number at least a point and a half better than the market.', stat: ['3', 'kinds of spot that passed'] },
+      { h: 'No strong spot, no pick.', body: 'Every pick carries a win chance from that tested record, held back toward 50%. Some nights the board is short. That is the point.', stat: ['0', 'picks forced onto a slate'] },
     ],
     thread: [
-      'How we pick: the most likely outcome, not a price gap 🧵',
-      'Each sport has its own engine. It looks for the result most likely to happen, from ratings, rest, weather and the market itself.',
-      'Every call carries a win chance, from how the same spot has done over past seasons. A pick is recommended only when that clears our bar. Some nights the board is short on purpose.',
+      'How we pick: an idea has to beat the closing line before it can make a pick 🧵',
+      'The line at the start of a game is the market\'s best number. We replay every idea against it over past seasons. Our own projections land on the right side about half the time, so they are leans, not picks.',
+      'What passed: NBA spread signals that agree, NFL unders in strong wind while the total holds, and in college a number at least a point and a half better than the market.',
+      'Every pick carries a win chance from that tested record, held back toward 50%. Some nights the board is short on purpose.',
     ],
   },
   graded_public: {
@@ -48,17 +50,19 @@ export const EXPLAINERS = {
   tiers: {
     label: 'Top Play, recommended and lean',
     kicker: 'How to read the board',
-    title: ['Three', 'tiers.'],
-    hook: 'Not every pick on the board is a bet.',
+    title: ['Picks first.', 'Leans below.'],
+    hook: 'Not every call on the board is a bet.',
     pages: [
-      { h: 'Top Play.', body: 'The highest-confidence tier. There are only a few on a slate, and some slates have none.', stat: ['Tier 1', 'highest confidence'] },
-      { h: 'Recommended.', body: 'Our win chance clears the bar to act on. These are the picks we stand behind.', stat: ['Tier 2', 'win chance clears the bar'] },
-      { h: 'Lean.', body: 'The side we would take if we had to pick. It is tracked and graded like everything else, and it is not a recommendation.', stat: ['Tier 3', 'a side, not a bet'] },
+      { h: 'Top Play.', body: 'The highest-confidence pick. There are only a few on a slate, and some slates have none.', stat: ['Top Play', 'highest confidence'] },
+      { h: 'Recommended.', body: 'A spot that has beaten the closing line over past seasons, with a win chance that clears our bar. These are the picks we stand behind.', stat: ['Pick', 'tested and over the bar'] },
+      { h: 'Lean.', body: 'The side our projection points to. Against the closing line that has been a coin flip, so it sits below the picks. It is tracked and graded, and it is not a recommendation.', stat: ['Lean', 'a side, not a bet'] },
+      { h: 'The record keeps them apart.', body: 'Recommended picks have their own record for the last 7 days. Leans are graded beside it, and the ones that hit are marked.', stat: ['7', 'day record, picks only'] },
     ],
     thread: [
-      'Top Play, recommended, lean: what the three tiers on our board mean 🧵',
-      'Top Play is the highest-confidence tier. A slate has only a few, and some have none.\n\nRecommended means our win chance clears the bar to act on.',
-      'A lean is the side we would take if we had to pick. It is tracked and graded like everything else. It is not a recommendation.',
+      'Top Play, recommended, lean: how to read our board 🧵',
+      'Top Play is the highest-confidence pick. A slate has only a few, and some have none.\n\nRecommended means a spot that has beaten the closing line over past seasons, with a win chance that clears our bar.',
+      'A lean is the side our projection points to. Against the closing line that has been a coin flip, so it sits below the picks. It is tracked and graded. It is not a recommendation.',
+      'Recommended picks keep their own 7 day record. Leans are graded beside it, and the ones that hit are marked.',
     ],
   },
   variance: {
@@ -91,6 +95,43 @@ export const EXPLAINERS = {
       'Why we count units, not just wins 🧵',
       'Every pick is graded as the same size bet, one unit, at the price we locked. No bigger bets on the ones that won.',
       'Price changes everything: 6-4 laying -200 each time loses money, and 5-5 at +150 makes it. So every record we post carries units next to the wins and losses.',
+    ],
+  },
+  // Added Dec 30 2026 with the engines rebuilt on the closing line (new topics go last: the cycle runs in this order).
+  signals_agree: {
+    label: 'NBA spreads: when the signals agree',
+    kicker: 'How we pick',
+    title: ['When signals', 'agree.'],
+    hook: 'One signal is a lean. Two that agree is a pick.',
+    pages: [
+      { h: 'Three NBA spread signals.', body: 'A team coming off a short-handed game. A team whose opponents have shot unusually well from three. A rested team against one that played last night.', stat: ['3', 'signals, each tested'] },
+      { h: 'Alone, each is a lean.', body: 'Each one has covered a little more than half the time against the closing spread. That is not enough to recommend on its own.', stat: ['1', 'signal is not enough'] },
+      { h: 'Together, a pick.', body: 'When two or more point to the same side and none points the other way, that side has covered the closing spread 539-446 since 2012.', stat: ['539-446', 'vs the closing spread'] },
+      { h: 'Rare on purpose.', body: 'About 115 games a season qualify. The win chance is held back toward 50%, and the pick is graded in public like every other.', stat: ['115', 'games a season'] },
+    ],
+    thread: [
+      'NBA spreads: one signal is a lean, two that agree is a pick 🧵',
+      'We track three NBA spread signals: a team coming off a short-handed game, a team whose opponents have shot unusually well from three, and a rested team against one that played last night.',
+      'Alone, each has covered a little more than half the time against the closing spread. Not enough to recommend.',
+      'When two or more point to the same side and none the other way, that side has covered the closing spread 539-446 since 2012. About 115 games a season qualify. That is the pick.',
+    ],
+  },
+  early_picks: {
+    label: 'Early picks: the opening number',
+    kicker: 'How to read the board',
+    title: ['Early', 'picks.'],
+    hook: 'The best number is often the first one.',
+    pages: [
+      { h: 'Lines move toward the close.', body: 'A game opens at one number and closes at another. In our replays the line moved toward our projection about twice as often as away from it.', stat: ['2x', 'as often our way'] },
+      { h: 'An early pick is a call at the opener.', body: 'When our projection is 3 or more points from the opening number, the board marks that side as an early pick, with the number it was made at.', stat: ['3+', 'points from the opener'] },
+      { h: 'It changes when the line does.', body: 'Still open, a better number available, or gone. Once the line has moved half a point our way, the early pick is closed.', stat: ['0.5', 'points and it is gone'] },
+      { h: 'Graded on its own.', body: 'An early pick is not a recommended pick. It has its own record, against the number it was made at and against the close.', stat: ['Own', 'record, graded in public'] },
+    ],
+    thread: [
+      'Early picks: why the first number is often the best one 🧵',
+      'A game opens at one number and closes at another. In our replays the line moved toward our projection about twice as often as away from it.',
+      'So when our projection is 3 or more points from the opening number, the board marks that side as an early pick, with the number it was made at.',
+      'It changes with the line: still open, a better number, or gone once the line has moved half a point our way. It is not a recommended pick, and it keeps its own public record.',
     ],
   },
 };

@@ -79,7 +79,7 @@ describe('buildPreviewDeck', () => {
   it('writes a caption inside the copy rules', () => {
     const caption = buildPreviewCaption(deck);
     expect(caption.split('\n')[0]).toBe('🏈 Lions at Vikings: our leans are Lions +4.5 and Over 45.');
-    expect(caption).toContain('A lean is tracked and graded, but it is not a recommended pick.');
+    expect(caption).toContain('it is tracked and graded, not recommended.');
     expect(caption).toContain('Locked Fri 9 AM PT');
     expect(caption.match(/👇/g)).toHaveLength(1);
     expect(caption.match(/#\w+/g).length).toBeLessThanOrEqual(5);
