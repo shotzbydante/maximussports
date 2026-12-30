@@ -35,6 +35,11 @@ export const RATING_PARAMS = Object.freeze({
   /** Games a team needs before a projection is made from its rating. */
   minGamesToProject: 5,
   iterations: 60,
+  /**
+   * Share of last season's offense and defense numbers a team starts this season with, when a
+   * `prior` is passed to buildRatings. Without a prior every team starts from average (0).
+   */
+  priorCarry: 0.9,
 });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
@@ -58,11 +63,19 @@ function median(a) {
 /**
  * @param {Array<{home:string, away:string, homeScore:number, awayScore:number, neutral?:boolean}>} results
  *        finals, each team named by a stable key (our slug)
+ * @param {object} [params]  overrides for RATING_PARAMS
+ * @param {Record<string, {off:number, def:number}>|null} [prior]  last season's final numbers by team key.
+ *        A team is pulled toward `priorCarry` x these instead of toward average, so a team that was
+ *        20 points better than average last season does not start this one as an average team.
  * @returns {{ teams: Record<string, {off:number, def:number, rating:number, games:number, rank:number, offRank:number, defRank:number}>,
  *             average:number, homeCourt:number, games:number, teamCount:number }}
  */
-export function buildRatings(results = [], params = RATING_PARAMS) {
+export function buildRatings(results = [], params = RATING_PARAMS, prior = null) {
   const p = { ...RATING_PARAMS, ...params };
+  const start = (team, key) => {
+    const v = prior?.[team]?.[key];
+    return isNum(v) ? v * p.priorCarry : 0;
+  };
   let games = (results || []).filter((g) => g && g.home && g.away && g.home !== g.away
     && isNum(g.homeScore) && isNum(g.awayScore) && (g.homeScore > 0 || g.awayScore > 0));
 
@@ -87,7 +100,11 @@ export function buildRatings(results = [], params = RATING_PARAMS) {
   const average = rows.reduce((s, r) => s + r.h + r.a, 0) / (rows.length * 2);
 
   const off = new Map(), def = new Map();
-  for (const k of played.keys()) { off.set(k, 0); def.set(k, 0); }
+  const offStart = new Map(), defStart = new Map();
+  for (const k of played.keys()) {
+    offStart.set(k, start(k, 'off')); defStart.set(k, start(k, 'def'));
+    off.set(k, offStart.get(k)); def.set(k, defStart.get(k));
+  }
   const byTeam = new Map([...played.keys()].map((k) => [k, []]));
   for (const r of rows) { byTeam.get(r.home).push(r); byTeam.get(r.away).push(r); }
 
@@ -103,8 +120,8 @@ export function buildRatings(results = [], params = RATING_PARAMS) {
           sumDef += r.h - average - off.get(r.home) - r.hc;
         }
       }
-      off.set(team, sumOff / (list.length + p.ridge));
-      def.set(team, sumDef / (list.length + p.ridge));
+      off.set(team, (sumOff + p.ridge * offStart.get(team)) / (list.length + p.ridge));
+      def.set(team, (sumDef + p.ridge * defStart.get(team)) / (list.length + p.ridge));
     }
   }
 

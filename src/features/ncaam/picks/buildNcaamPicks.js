@@ -29,6 +29,7 @@
 import { buildConsensus, priceOffers, bestOffer, priceAtLine, MARKET_PARAMS } from './market.js';
 import { impliedProb, probToAmerican } from './distribution.js';
 import { projectGame } from './ratings.js';
+import { winModelFor, winModelForSide } from './winModel.js';
 import { ratingsSideOutcome, winChance, recordText, CALIBRATION } from './outcome.js';
 import { measureOf, openFor, anchorLine, SHARP_BOOKS } from '../../picks/measure.js';
 
@@ -211,7 +212,7 @@ export function tierForEdge(edge, kind, cfg = NCAAM_DEFAULT_CONFIG) {
 }
 const pct = (p, d = 1) => (isNum(p) ? `${(p * 100).toFixed(d)}%` : '');
 
-function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null, signal = null, edge = null, confirmed = null, open = null, extra = null }) {
+function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null, signal = null, edge = null, confirmed = null, open = null, extra = null, winModel = null }) {
   const away = teamShape(game.teams.away);
   const home = teamShape(game.teams.home);
   const team = side === 'away' ? away : side === 'home' ? home : null;
@@ -254,6 +255,8 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
           proj: kind === 'total' ? projection?.total : kind === 'runline' ? projection?.margin : null,
           line: kind === 'total' ? consensus?.total : kind === 'runline' ? consensus?.spreadHome : null,
         }),
+        // Shadow (winModel.js): our own ratings' chance that this side wins, beside the market's `winChance`.
+        ...(winModel ? { winModel } : {}),
       },
       weights: null,
     },
@@ -343,6 +346,9 @@ export function buildNcaamPicks({
    * A candidate on a market that is already locked is that same pick again, so it is not counted twice.
    */
   lockedHeroes = null,
+  /** Ratings that start from last season's, and the prior they were built with (winModel.js). Shadow. */
+  winRatings = null,
+  winPrior = null,
 } = {}) {
   const cfg = { ...NCAAM_DEFAULT_CONFIG, ...(config || {}) };
   const probBars = { ...NCAAM_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
@@ -374,6 +380,7 @@ export function buildNcaamPicks({
     const away = game.teams.away;
     const neutral = !!game.venue?.neutralSite;
     const projection = projectGame({ home: home.slug, away: away.slug, neutral }, ratings);
+    const ours = winRatings ? winModelFor({ home: home.slug, away: away.slug, neutral }, winRatings, winPrior) : null;
     const hoursOut = (Date.parse(game.startTime || '') - nowMs) / 3_600_000;
     const fair = { margin: consensus.fairMargin, total: consensus.fairTotal, homeWin: consensus.fairHomeWin };
     const priced = (market, side) => priceOffers({ market, side, books, fair, consensus, params: cfg.market });
@@ -544,6 +551,7 @@ export function buildNcaamPicks({
           role: 'tracking', reason: extreme ? 'price_guard' : 'winner_only', score: leanScore(0, Math.min(0.6, prob)),
           why: `Most likely winner: ${name}, ${pct(prob, 0)} to win by the consensus of ${count(consensus.counts?.moneyline ?? consensus.books)} books. Called for the record; our picks are spreads and totals.`,
           whyShort: `${name} to win, ${pct(prob, 0)}`, modelSource: 'market', projection, consensus,
+          winModel: winModelForSide(ours, side),
         });
       }
       if (noRatings) hold('early_ratings');
@@ -569,6 +577,7 @@ export function buildNcaamPicks({
         venue: game.venue || null,
         network: game.broadcast?.network || null,
         projection,
+        winModel: ours,
         ratings: { away: rate(away), home: rate(home), teams: ratings?.teamCount ?? null },
         market: {
           spreadHome: consensus.spreadHome,

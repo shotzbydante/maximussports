@@ -13,6 +13,8 @@
 import { getJson, setJson, isKvAvailable } from '../_globalCache.js';
 import { fetchScoreboard } from '../ncaam/live/_normalize.js';
 import { buildRatings } from '../../src/features/ncaam/picks/ratings.js';
+import { WIN_RATING_PARAMS, priorFromPairs } from '../../src/features/ncaam/picks/winModel.js';
+import { PRIOR_RATINGS } from '../../src/features/ncaam/picks/priorRatings2026.js';
 import { todayET, etDateCompact } from './dateWindows.js';
 import { shiftDay } from './ncaamSlate.js';
 
@@ -25,7 +27,10 @@ const BATCH = 6;
 const BUDGET_MS = 6000;
 const NO_KV_DAYS = 21;
 
-let memo = { at: 0, ratings: null, days: 0, missing: 0 };
+/** Last season's final ratings: where the shadow win model starts each team. */
+export const WIN_PRIOR = priorFromPairs(PRIOR_RATINGS);
+
+let memo = { at: 0, ratings: null, winRatings: null, days: 0, missing: 0 };
 let memoryStore = null;
 
 const slim = (g) => ({
@@ -84,10 +89,13 @@ export async function getNcaamRatings({ now = new Date(), force = false } = {}) 
   try {
     const { results, days, missing } = await loadSeasonResults({ now });
     const ratings = buildRatings(results);
-    memo = { at: Date.now(), ratings: { ...ratings, daysLoaded: days, daysMissing: missing, asOf: new Date().toISOString() }, days, missing };
+    // Shadow: the same finals, each team starting from last season. Never fails the build.
+    let winRatings = null;
+    try { winRatings = buildRatings(results, WIN_RATING_PARAMS, WIN_PRIOR); } catch (err) { console.warn('[ncaamResults] win ratings failed:', err?.message); }
+    memo = { at: Date.now(), ratings: { ...ratings, daysLoaded: days, daysMissing: missing, asOf: new Date().toISOString() }, winRatings, days, missing };
   } catch (err) {
     console.warn('[ncaamResults] ratings failed:', err?.message);
-    if (!memo.ratings) memo = { at: Date.now(), ratings: null, days: 0, missing: 0 };
+    if (!memo.ratings) memo = { at: Date.now(), ratings: null, winRatings: null, days: 0, missing: 0 };
   }
   return memo;
 }
