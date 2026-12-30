@@ -13,7 +13,7 @@ Holds, each shown with its reason: a stale price (30 minutes behind the freshest
 
 ## What is not verified
 
-- **The score spreads are assumed, not fitted.** `DIST.marginSd = 11.0` and `DIST.totalSd = 13.5` in `src/features/ncaam/picks/distribution.js` decide what half a point is worth. There is no closing-line history for college basketball in the app to fit them on. They are set wide, which recommends fewer bets. With them, a book one point off the market at -110 is worth +2.4% on a spread and +1.1% on a total; 1.5 points is +6.0% and +4.0%. Refit once `ncaam_line_snapshots` has a few hundred closed games.
+- **Superseded Dec 30, 2026: measured at 11.0 and 16.8, see `ncaam-spreads-totals.md`.** The score spreads are assumed, not fitted. `DIST.marginSd = 11.0` and `DIST.totalSd = 13.5` in `src/features/ncaam/picks/distribution.js` decide what half a point is worth. There is no closing-line history for college basketball in the app to fit them on. They are set wide, which recommends fewer bets. With them, a book one point off the market at -110 is worth +2.4% on a spread and +1.1% on a total; 1.5 points is +6.0% and +4.0%. Refit once `ncaam_line_snapshots` has a few hundred closed games.
 - **The ratings have not been backtested.** They are an opponent-adjusted scoring margin from this season's finals (ridge regression, blowouts capped at 28, 3.0 points of home court). No possessions, no injuries, no rosters, no prior from last season. In November they run on six to nine games a team. That is why they only make leans and never move the fair number.
 - Nothing here has run against live feeds except on a preview deployment. The tests use made-up scoreboards and odds.
 

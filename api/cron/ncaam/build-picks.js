@@ -5,7 +5,8 @@
  * captured whether or not anyone has the page open. The handler decides
  * whether this run should build:
  *
- *   - a featured game tips off within 3 hours: every run
+ *   - a featured game tips off within 3 hours, or any game within 40 minutes: every run
+ *     (the last build before a tip is what the closing line is taken from)
  *   - games still to play today: every 30 minutes
  *   - nothing left today: once an hour (tomorrow's lines post overnight)
  *
@@ -22,7 +23,7 @@ const KV_LAST = 'ncaam:picks:cron:last';
 export function dueInterval(games, now = Date.now(), base = 30) {
   const upcoming = (games || []).filter((g) => g.status === 'upcoming');
   if (upcoming.length === 0) return 60;
-  const soon = upcoming.some((g) => g.featured && Date.parse(g.startTime) - now <= 3 * 3_600_000);
+  const soon = upcoming.some((g) => Date.parse(g.startTime) - now <= (g.featured ? 3 * 3_600_000 : 40 * 60_000));
   return soon ? 10 : base;
 }
 

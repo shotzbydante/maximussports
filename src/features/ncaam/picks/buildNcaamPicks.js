@@ -33,8 +33,10 @@ import { buildConsensus, priceOffers, bestOffer, priceAtLine, MARKET_PARAMS } fr
 import { impliedProb, probToAmerican } from './distribution.js';
 import { projectGame } from './ratings.js';
 import { winModelFor, winModelForSide, winProjection, DISAGREE_RECORD } from './winModel.js';
-import { ratingsSideOutcome, winChance, recordText, CALIBRATION, SIDE_SCALE, SIDE_SCALE_PLAIN } from './outcome.js';
+import { ratingsSideOutcome, winChance, shrunkProbability, recordText, CALIBRATION, SIDE_SCALE, SIDE_SCALE_PLAIN } from './outcome.js';
 import { measureOf, openFor, anchorLine, SHARP_BOOKS } from '../../picks/measure.js';
+import { boxEdge, BOX_RECORD } from './boxSignals.js';
+import { dayOf } from '../../nba/picks/v2/model.js';
 
 // 2.0.0: recommended and ranked by win chance at the number on offer; no moneyline recommendations.
 // 2.1.0: tiered by how many points better than the market the number is; spreads need 1.5,
@@ -46,13 +48,19 @@ import { measureOf, openFor, anchorLine, SHARP_BOOKS } from '../../picks/measure
 //        recalibrated on seven seasons of spreads: no ratings gap counts as strong any more (8+ went 63-55).
 //        A featured game no book has posted gets a winner call from the ratings, and a winner call the
 //        ratings disagree with is flagged and graded apart.
-export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.3.0';
+// 2.4.0: a game with a locked pick stays on the board until it tips (picks off the featured slate used
+//        to vanish when the edge faded); win chances on totals use the measured spread of results (16.8
+//        points, was 13.5); a pick has to be worth its own price; the ratings total loses its 1.4-point
+//        lean toward overs; box score signals run as a graded shadow lean (boxSignals.js).
+export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.4.0';
 
 /** The two signals this engine recommends on, as the calibration job names them. */
 export const NCAAM_SIGNALS = Object.freeze({ runline: 'ncaam_spread', total: 'ncaam_total' });
+/** The shadow signal (boxSignals.js): graded beside them, never recommended. */
+export const NCAAM_BOX_SIGNAL = 'ncaam_box';
 
 export const NCAAM_DEFAULT_CONFIG = Object.freeze({
-  version: 'ncaam-picks-v2-2026-12-29a',
+  version: 'ncaam-picks-v2-2026-12-30a',
   sport: 'ncaam',
   /**
    * Minimum expected value per unit staked for each tier. Higher than the
@@ -67,6 +75,16 @@ export const NCAAM_DEFAULT_CONFIG = Object.freeze({
    * won 57.1% (Nov 30 to Dec 7, 2026, 224 graded).
    */
   probThresholds: Object.freeze({ tier1: 0.555, tier2: 0.545, tier3: 0.535 }),
+  /**
+   * v2.4.0. The same floor for a total. It sits lower because the chance is now measured honestly:
+   * a total that used to read 53.5% reads 52.8% with the spread of results at 16.8 points.
+   */
+  totalFloor: 0.528,
+  /**
+   * v2.4.0. Expected value a recommended ticket needs at its own price. A point and a half on a total
+   * wins 53.6%, which beats -110 (52.4%) and not -120 (54.5%).
+   */
+  minEv: 0,
   /**
    * v2.1.0. Points better than the consensus line a number has to be. Graded
    * Dec 9 to 14, 2026: numbers 1.5 to 2 points better went 42-28 (60%), one
@@ -125,6 +143,7 @@ export const HOLD_REASONS = Object.freeze({
   unconfirmed_line: 'This number is two points or more off the market and no second book is near it, so it is more likely an old line than a gift. Tracked, not recommended.',
   signal_probation: 'Over their last 100, picks like this have either won less than 52.4%, which is break-even, or been beaten by the closing line. They are tracked, not recommended, until that recovers.',
   winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
+  box_shadow: 'This side comes from recent box scores: shooting luck, and who sat out the last game. It is on trial: tracked and graded, not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
   model_winner: 'No sportsbook has a price on the winner yet, so this is the team Maximus ratings make likelier to win. Called for the record, not recommended.',
 });
@@ -143,6 +162,7 @@ const HOLD_SHORT = Object.freeze({
   juice: 'Tracked, steep price',
   thin_edge: 'Tracked, thin edge',
   card_full: 'Tracked, card full',
+  box_shadow: 'On trial, recent form',
   unconfirmed_line: 'Held, one book alone',
   signal_probation: 'Tracked, on probation',
 });
@@ -294,6 +314,8 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
         ? (modelSource === 'ratings'
           ? 'Chance this team wins the game, from Maximus ratings. No book has a price on the winner yet.'
           : 'Chance this team wins the game, from every book with the vig removed.')
+        : modelSource === 'box'
+          ? `How often sides like this have covered since 2023-24 (${recordText(BOX_RECORD.recent)}), shrunk toward 50%.`
         : modelSource === 'ratings'
           ? `How often the ratings' side has covered in games like this (${CALIBRATION.games.toLocaleString('en-US')} games, ${CALIBRATION.seasons}), shrunk toward 50%.`
           : 'Chance this ticket wins at this number, from the consensus of every book with the vig removed. Pushes set aside.',
@@ -364,6 +386,8 @@ export function buildNcaamPicks({
   /** Ratings that start from last season's, and the prior they were built with (winModel.js). Shadow. */
   winRatings = null,
   winPrior = null,
+  /** Box score notes by ESPN team id (api/_lib/ncaamBox.js): { asOf, notes }. Shadow. */
+  box = null,
 } = {}) {
   const cfg = { ...NCAAM_DEFAULT_CONFIG, ...(config || {}) };
   const probBars = { ...NCAAM_DEFAULT_CONFIG.probThresholds, ...(cfg.probThresholds || {}) };
@@ -378,6 +402,10 @@ export function buildNcaamPicks({
 
   // Leans are written for the featured games, soonest first.
   const leanGames = new Set(upcoming.filter((g) => g.featured).slice(0, cfg.maxLeanGames).map((g) => String(g.gameId)));
+  // v2.4.0: a game with a locked recommended pick stays on the board until it tips, whatever its lines do.
+  const lockedGames = new Set((lockedHeroes?.keys || []).map((k) => String(k).split('|')[0]));
+  // The box score notes are as of one morning, so they describe that day's games only.
+  const boxDay = box?.notes ? dayOf(etDay(box.asOf)) : null;
   const bookSet = new Set();
   const heroCandidates = [];
   const all = [];
@@ -388,7 +416,8 @@ export function buildNcaamPicks({
     for (const b of books) bookSet.add(b.key);
     const consensus = buildConsensus(books, cfg.market);
     const wantLeans = leanGames.has(String(game.gameId));
-    if (consensus.books === 0 && !wantLeans) { meta.skippedGames += 1; continue; }
+    const hasLock = lockedGames.has(String(game.gameId));
+    if (consensus.books === 0 && !wantLeans && !hasLock) { meta.skippedGames += 1; continue; }
     meta.qualifiedGames += 1;
 
     const home = game.teams.home;
@@ -402,6 +431,12 @@ export function buildNcaamPicks({
     const sideScale = carried ? SIDE_SCALE : SIDE_SCALE_PLAIN;
     const shown = carried ? winRatings : ratings;
     const ours = winRatings ? winModelFor(matchup, winRatings, winPrior) : null;
+    const gameDay = dayOf(etDay(game.startTime));
+    const boxNotes = boxDay != null && boxDay === gameDay ? { home: box.notes[home.espnId] || null, away: box.notes[away.espnId] || null } : null;
+    const boxCall = boxNotes && carried && isNum(consensus.fairMargin)
+      ? boxEdge({ ...boxNotes, day: gameDay, projMargin: carried.margin, spreadHome: consensus.spreadHome }) : null;
+    /** Saved on every spread call: the side the box score signals take and by how much. */
+    const boxTag = (kind) => (kind === 'runline' && boxCall ? { box: { side: boxCall.side, pts: boxCall.pts } } : null);
     const hoursOut = (Date.parse(game.startTime || '') - nowMs) / 3_600_000;
     const fair = { margin: consensus.fairMargin, total: consensus.fairTotal, homeWin: consensus.fairHomeWin };
     const priced = (market, side) => priceOffers({ market, side, books, fair, consensus, params: cfg.market });
@@ -432,14 +467,14 @@ export function buildNcaamPicks({
     // Ranked by win chance at the book's number, from the consensus of every
     // book. A moneyline is never recommended: a better price on the same team
     // does not make it likelier to win (12-13 as recommended picks, v1).
-    const okPrice = (o) => isNum(o?.price) && o.price >= cfg.maxJuice;
+    const okPrice = (o) => isNum(o?.price) && o.price >= cfg.maxJuice && !(o.ev < cfg.minEv);
     const gameHeroes = [];
     for (const kind of ['runline', 'total']) {
       for (const side of Object.keys(offers[kind])) {
         const list = offers[kind][side];
         const byChance = (x, y) => (winChance(y.probs) - winChance(x.probs)) || (y.ev - x.ev);
         const usable = (o) => !o.flags.stale && !o.flags.implausible && !o.flags.unconfirmed && okPrice(o);
-        const clears = (o) => !!o && !!tierForProb(winChance(o.probs), probBars);
+        const clears = (o) => !!o && (kind === 'total' ? winChance(o.probs) >= cfg.totalFloor : !!tierForProb(winChance(o.probs), probBars));
         const clean = list.filter(usable).sort(byChance)[0] || null;
         let offer = clears(clean) ? clean : null;
         let reason = null;
@@ -475,7 +510,7 @@ export function buildNcaamPicks({
             why: `${words.why} ${HOLD_REASONS[reason].replace(' Tracked, not recommended.', '')}`,
             whyShort: HOLD_SHORT[reason], modelSource: 'market', projection, consensus,
             ...(shadow ? { signal, edge: offer.edge, confirmed: offer.confirmed } : {}),
-            open: open(kind), extra: bookTest(kind, side, offer),
+            open: open(kind), extra: { ...bookTest(kind, side, offer), ...boxTag(kind) },
           });
           if (!picks[kind] || (picks[kind].modelProb ?? 0) < held.modelProb) picks[kind] = held;
           continue;
@@ -485,7 +520,7 @@ export function buildNcaamPicks({
           game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
           tier, role: 'hero', score: convictionFromProb(prob), ...words,
           signal, edge: offer.edge, confirmed: offer.confirmed,
-          open: open(kind), extra: bookTest(kind, side, offer),
+          open: open(kind), extra: { ...bookTest(kind, side, offer), ...boxTag(kind) },
           bullets: [
             `${offer.edge} ${offer.edge === 1 ? 'point' : 'points'} better than the market’s number${offer.confirmed ? ', and a second book is within half a point of it' : ''}. A spread or a total needs a point and a half.`,
             `Win chance ${pct(prob)} at ${fmtLine(kind === 'total' ? null : offer.line) || offer.line}, from the consensus of ${consensus.books} books with the vig removed.`,
@@ -504,6 +539,45 @@ export function buildNcaamPicks({
     const totals = gameHeroes.filter((p) => p.market.type === 'total').sort(byProb);
     const sideHero = sides[0] || null;
     for (const p of [sideHero, totals[0]].filter(Boolean)) { heroCandidates.push(p); picks[p.market.type] = p; }
+
+    // ── On trial: the box score signals (boxSignals.js), on every game they are clear about ──
+    // Written as a lean so it is graded; it takes the place of the ratings' lean, which is a coin flip.
+    if (boxCall?.call && !sideHero && !picks.runline && Math.abs(consensus.spreadHome) <= guards.maxSpread) {
+      const { side } = boxCall;
+      const offer = bestOffer(offers.runline[side]);
+      if (offer) {
+        const us = teamOf(side).name;
+        const other = side === 'home' ? 'away' : 'home';
+        const them = teamOf(other).name;
+        const out = boxNotes[other]?.out?.[0];
+        const says = {
+          luck: `three-point shooting over the last ten games has run against ${us} and for ${them}, and that evens out`,
+          ft: `free throws have run against ${us} lately`,
+          star: out ? `${them} played its last game without ${out.name} (${r1(out.ppg)} points a game), which the line tends to underrate` : null,
+          outPts: out ? `${them} played its last game without ${out.name} (${r1(out.ppg)} points a game), which the line tends to underrate` : null,
+          lastMar: `${us} had the better last result`,
+          b2b: `${them} played yesterday`,
+          gap: `our ratings like ${us} more than the line does`,
+        };
+        const reasons = [...new Set(boxCall.reasons.map((k) => says[k]).filter(Boolean))];
+        const prob = shrunkProbability(BOX_RECORD.recent);
+        const first = reasons[0] ? `${reasons[0][0].toUpperCase()}${reasons[0].slice(1)}.` : 'Recent box scores favour this side.';
+        const pick = makePick({
+          game, kind: 'runline', side, line: offer.line, price: offer.price,
+          book: { key: offer.book, title: offer.title, updated: offer.updated }, probs: offer.probs, ev: null, prob,
+          role: 'tracking', reason: 'box_shadow', score: leanScore(boxCall.pts, prob),
+          why: `${first} Sides like this have covered ${recordText(BOX_RECORD.recent)} against the closing spread since 2023-24. On trial, so it is tracked and not recommended.`,
+          whyShort: HOLD_SHORT.box_shadow,
+          bullets: reasons.map((t) => `${t[0].toUpperCase()}${t.slice(1)}.`),
+          modelSource: 'box', projection, consensus, signal: NCAAM_BOX_SIGNAL, edge: boxCall.pts,
+          open: open('runline'), extra: boxTag('runline'),
+        });
+        // `marketEdge` means points better than the market; this is not that.
+        pick.marketEdge = null;
+        hold('box_shadow');
+        picks.runline = pick;
+      }
+    }
 
     // ── Leans, on featured games: the ratings against the market line ──
     if (wantLeans) {
@@ -536,7 +610,7 @@ export function buildNcaamPicks({
               : ro.strong ? `${why} With the ratings' flatness undone that is ${Math.abs(ro.gap)} points off the line; sides like this have covered ${recordText(ro.record)}.`
                 : `${why} Against the spread, the side the ratings like has covered about half the time (${bigRecord(ro.record)}).`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings: ${fav} by ${by}`,
-            modelSource: 'ratings', projection, consensus, gap: ro.gap, open: open('runline'),
+            modelSource: 'ratings', projection, consensus, gap: ro.gap, open: open('runline'), extra: boxTag('runline'),
           });
         }
       }
@@ -550,7 +624,7 @@ export function buildNcaamPicks({
             game, kind: 'total', side, line: consensus.total, price: offer?.price ?? null,
             book: offer ? { key: offer.book, title: offer.title, updated: offer.updated } : null,
             probs: offer?.probs ?? null, ev: offer?.ev ?? null, role: 'tracking', reason: reason || 'no_price_edge',
-            // Ratings totals are untested against closing totals: a coin flip until they are.
+            // Against closing totals the ratings' side is a coin flip at any gap under 12 points (winModel.js, TOTAL_BIAS).
             prob: 0.5, score: reason ? 0.25 : leanScore(gap * 0.5, 0.5),
             why: `Maximus ratings project ${projection.total} points (${away.name} ${projection.awayPoints}, ${home.name} ${projection.homePoints}); the total is ${consensus.total}.`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings project ${projection.total}`,
@@ -600,15 +674,16 @@ export function buildNcaamPicks({
       for (const p of Object.values(picks)) if (p && p.pickRole !== 'hero') all.push(p);
     }
 
-    // Off the featured slate, the only calls kept are picks held on probation, so they can be graded.
-    const shadows = wantLeans ? [] : Object.values(picks).filter((p) => p && p.pickRole !== 'hero' && p.lowSignalReason === 'signal_probation');
+    // Off the featured slate, the only calls kept are the ones being graded for a decision: picks held on
+    // probation and the box score trial.
+    const shadows = wantLeans ? [] : Object.values(picks).filter((p) => p && p.pickRole !== 'hero' && ['signal_probation', 'box_shadow'].includes(p.lowSignalReason));
     all.push(...shadows);
 
     const rate = (t) => {
       const r = shown?.teams?.[t.slug];
       return r ? { rating: r.rating, rank: r.rank, off: r.off, offRank: r.offRank, def: r.def, defRank: r.defRank, games: r.games } : null;
     };
-    if (wantLeans || gameHeroes.length > 0 || shadows.length > 0) {
+    if (wantLeans || hasLock || gameHeroes.length > 0 || shadows.length > 0) {
       byGame.push({
         gameId: String(game.gameId),
         startTime: game.startTime,

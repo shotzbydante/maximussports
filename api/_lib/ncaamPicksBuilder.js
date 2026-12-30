@@ -25,6 +25,11 @@ import { getSignals } from './pickSignals.js';
 import { getOpeningLines, saveOpeningLines } from './openingLines.js';
 import { etDayFromISO } from './dateWindows.js';
 import { buildConsensus } from '../../src/features/ncaam/picks/market.js';
+import { calibratedMargin } from '../../src/features/ncaam/picks/outcome.js';
+import { winProjection } from '../../src/features/ncaam/picks/winModel.js';
+import { getNcaamBox } from './ncaamBox.js';
+import { recordLines } from './lineHistory.js';
+import { sharpLines } from '../../src/features/picks/measure.js';
 
 const KV_LATEST = `ncaam:picks:latest:${NCAAM_MODEL_VERSION}`;
 const KV_LASTKNOWN = `ncaam:picks:lastknown:${NCAAM_MODEL_VERSION}`;
@@ -33,6 +38,7 @@ const LASTKNOWN_TTL_SEC = 48 * 3600;
 /** Hours before tip-off at which the leans on a game are locked for grading. */
 export const LEAN_LOCK_HOURS = 6;
 const PERSIST_WAIT_MS = 9000;
+const HISTORY_WAIT_MS = 4000;
 const SNAPSHOT_THROTTLE_MS = 9 * 60_000;
 let lastSnapshotAt = 0;
 
@@ -74,7 +80,38 @@ function slimBooks(books = []) {
   }));
 }
 
-async function persist(board, locked, now) {
+/**
+ * Every upcoming game with its consensus, featured or not. The closing snapshots, the opening
+ * numbers and the line history all read this list. Until v2.4.0 snapshots were taken from the
+ * board, so a game that left it kept a line from hours before tip-off as its "close".
+ * Pure; exported for tests.
+ */
+export function consensusRows(games = []) {
+  return games.filter((g) => g?.status === 'upcoming')
+    .map((g) => ({ game: g, gameId: g.gameId, startTime: g.startTime, market: buildConsensus(g.market?.books || []) }))
+    .filter((r) => r.market.books > 0);
+}
+
+/** Books that must have a number before it counts as the first one seen: a single early book is not a market. */
+const EARLY_MIN_BOOKS = 3;
+
+/** One game for the line history: its numbers and our projection of them (api/_lib/lineHistory.js). Pure; exported for tests. */
+export function lineHistoryRow({ game: g, market: m }, winRatings, prior) {
+  const p = winRatings ? winProjection({ home: g.teams.home.slug, away: g.teams.away.slug, neutral: !!g.venue?.neutralSite }, winRatings, prior) : null;
+  const sharp = sharpLines((g.market?.books || []).map((b) => ({ key: b.key, spreadHome: b.spread?.homeLine, total: b.total?.line })));
+  return {
+    gameId: g.gameId, startTime: g.startTime, home: g.teams.home.slug, away: g.teams.away.slug,
+    spreadHome: m.counts.spread >= EARLY_MIN_BOOKS ? m.spreadHome : null,
+    total: m.counts.total >= EARLY_MIN_BOOKS ? m.total : null,
+    homeMl: g.market?.moneyline?.home ?? null, awayMl: g.market?.moneyline?.away ?? null,
+    sharpSpreadHome: sharp?.spreadHome ?? null, sharpTotal: sharp?.total ?? null,
+    // The ratings run flat, so the margin is stretched to the line's scale before the two are compared.
+    projMargin: p ? calibratedMargin(p.margin) : null, projTotal: p?.total ?? null,
+    modelVersion: NCAAM_MODEL_VERSION,
+  };
+}
+
+async function persist(board, locked, now, lines) {
   const upcoming = (board.fullSlatePicks || []).filter((p) => Date.parse(p.matchup?.startTime || '') > now.getTime());
   const heroes = upcoming.filter((p) => p.pickRole === 'hero' && !p.lock);
   const soon = now.getTime() + LEAN_LOCK_HOURS * 3_600_000;
@@ -86,7 +123,7 @@ async function persist(board, locked, now) {
   if (leans.length) out.leans = (await lockPicks({ picks: leans, role: 'tracking', board, existing: locked, now })).locked.length;
   if (Date.now() - lastSnapshotAt > SNAPSHOT_THROTTLE_MS) {
     lastSnapshotAt = Date.now();
-    out.snapshots = (await saveLineSnapshots(board.byGame, { now })).saved;
+    out.snapshots = (await saveLineSnapshots(lines, { now })).saved;
   }
   return out;
 }
@@ -99,7 +136,7 @@ async function persist(board, locked, now) {
 export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
   try {
     const today = todayET(now);
-    const [slate, next, rated, signals, opens] = await Promise.all([
+    const [slate, next, rated, signals, opens, box] = await Promise.all([
       getNcaamSlate({ date: today }),
       getNcaamSlate({ date: shiftDay(today, 1) }).catch(() => ({ games: [] })),
       getNcaamRatings({ now }),
@@ -107,6 +144,8 @@ export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
       getSignals(),
       // First numbers seen for each game, so every call is saved with the line move since.
       getOpeningLines('ncaam'),
+      // Shadow: shooting luck and who sat out the last game, rebuilt each morning. Null when missing or old.
+      getNcaamBox({ now: now.getTime() }),
     ]);
     const games = [...slate.games, ...next.games.filter((g) => g.status === 'upcoming')];
     if (games.length === 0) throw new Error('no games from the scoreboard');
@@ -114,7 +153,7 @@ export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
     // Locks first: the nightly cap counts the picks already locked for each night.
     const startedGames = slate.games.filter((g) => g.status !== 'upcoming');
     const locks = await getLockedPicks(games.map((g) => g.gameId));
-    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals, opens, lockedHeroes: lockedHeroCounts(locks.rows), winRatings: rated.winRatings || null, winPrior: WIN_PRIOR });
+    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals, opens, lockedHeroes: lockedHeroCounts(locks.rows), winRatings: rated.winRatings || null, winPrior: WIN_PRIOR, box });
     const byId = new Map(games.map((g) => [String(g.gameId), g]));
     for (const g of board.byGame) g.books = slimBooks(byId.get(String(g.gameId))?.market?.books);
     board.oddsAsOf = slate.oddsAsOf ? new Date(slate.oddsAsOf).toISOString() : null;
@@ -122,10 +161,10 @@ export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
     // Locks: for the games on the board, and for today's games already under way.
     applyLocks(board, locks.rows);
     // Best effort, off the response path: remember the first number seen for games that have none yet.
-    saveOpeningLines('ncaam', games.filter((g) => g.status === 'upcoming').map((g) => {
-      const c = buildConsensus(g.market?.books || []);
-      return { gameId: g.gameId, startTime: g.startTime, spreadHome: c.spreadHome, total: c.total };
-    }), opens, now.getTime()).catch(() => {});
+    const lines = consensusRows(games);
+    saveOpeningLines('ncaam', lines.map((r) => ({ gameId: r.gameId, startTime: r.startTime, spreadHome: r.market.spreadHome, total: r.market.total })), opens, now.getTime()).catch(() => {});
+    // Every line change kept for good, and our side at the first number we see (shadow). Production only.
+    const history = recordLines('ncaam', lines.map((r) => lineHistoryRow(r, rated.winRatings, WIN_PRIOR)), now.getTime()).catch(() => ({ ok: false }));
 
     // Picks whose games have tipped off: one per game and market, a recommended pick ahead of a lean.
     const started = new Map();
@@ -144,12 +183,13 @@ export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
 
     let persisted = null;
     if (canPersist() && locks.ok) {
-      persisted = await withTimeout(persist(board, locks.rows, now).catch((e) => { console.error('[ncaamPicksBuilder] persist failed:', e?.message); return null; }), PERSIST_WAIT_MS);
+      persisted = await withTimeout(persist(board, locks.rows, now, lines).catch((e) => { console.error('[ncaamPicksBuilder] persist failed:', e?.message); return null; }), PERSIST_WAIT_MS);
     }
+    const lineHistory = await withTimeout(history, HISTORY_WAIT_MS);
 
     await setJson(KV_LATEST, board, { exSeconds: LATEST_TTL_SEC }).catch(() => {});
     if (board.fullSlatePicks.length > 0) await setJson(KV_LASTKNOWN, board, { exSeconds: LASTKNOWN_TTL_SEC }).catch(() => {});
-    return { board, source: 'fresh', persisted };
+    return { board, source: 'fresh', persisted: persisted ? { ...persisted, lineHistory } : null };
   } catch (err) {
     console.warn('[ncaamPicksBuilder] fresh build failed:', err?.message);
     const latest = await getJson(KV_LATEST).catch(() => null);

@@ -12,12 +12,20 @@ import { requireAdminOrCron } from '../../_lib/requireAuth.js';
 import { gradeEarlyCalls } from '../../_lib/lineHistory.js';
 import { fetchYesterdayFinals as nbaFinals } from '../../nba/live/_normalize.js';
 import { fetchYesterdayFinals as nflFinals } from '../../nfl/live/_normalize.js';
+import { fetchScoreboard as ncaamScoreboard } from '../../ncaam/live/_normalize.js';
+import { etDateCompact } from '../../_lib/dateWindows.js';
+
+const FINALS = {
+  nfl: (ymd) => nflFinals({ slateDate: ymd }),
+  nba: (ymd) => nbaFinals({ slateDate: ymd }),
+  ncaam: (ymd) => ncaamScoreboard({ dateStr: etDateCompact(ymd) }),
+};
 
 export default async function handler(req, res) {
   if (!(await requireAdminOrCron(req, res))) return;
   try {
     const out = await gradeEarlyCalls({
-      finalsFor: (sport, ymd) => (sport === 'nfl' ? nflFinals({ slateDate: ymd }) : nbaFinals({ slateDate: ymd })),
+      finalsFor: (sport, ymd) => (FINALS[sport] ? FINALS[sport](ymd) : []),
     });
     console.log(`[cron/picks/early-calls] ${JSON.stringify(out)}`);
     return res.status(200).json(out);

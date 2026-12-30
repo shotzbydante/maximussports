@@ -30,6 +30,7 @@ export const HELD_BACK = {
   big_spread: 'Mismatch',
   thin_market: 'Few books',
   data_gap: 'Ratings out of line',
+  box_shadow: 'On trial',
 };
 const isHeld = (p) => Boolean(HELD_BACK[p?.lowSignalReason]);
 

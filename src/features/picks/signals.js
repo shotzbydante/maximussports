@@ -34,6 +34,8 @@ export const SIGNALS = Object.freeze({
   // (Dec 15 2026 totals went 8-16) would sideline a signal that is winning over weeks.
   ncaam_spread: { sport: 'ncaam', label: 'College spreads, 1.5+ points better than the market', window: 100 },
   ncaam_total: { sport: 'ncaam', label: 'College totals, 1.5+ points better than the market (1+ before Dec 27)', window: 100 },
+  // On trial since ncaam-picks-v2.4.0: 575-508 (53.1%) against the close since 2023-24 in replay (ncaam/picks/boxSignals.js).
+  ncaam_box: { sport: 'ncaam', label: 'College spreads from recent box scores: shooting luck, who sat out (on trial)', window: 100, held: true },
   nfl_wind_under: { sport: 'nfl', label: 'NFL unders in 10+ mph wind (total not yet dropped, since Dec 30)', window: 50 },
   nfl_spread_gap: { sport: 'nfl', label: 'NFL spreads 5+ points off our projection', window: 50 },
   // A lean since v3.2.0 (Dec 30, 2026): 31-32 since 2020 at 5+ points.
@@ -166,6 +168,7 @@ export function buildSignalScorecard(rows = [], { now = new Date(), since = SIGN
  *   moved_against   the market had moved a point or more against the pick when we made it
  *   sharp_book      the pick's number came from a market-leading book (college)
  *   anchor          the pick still had an edge against a consensus that weights those books up (college)
+ *   box_signals     college: recommended spreads the box score signals were with, or against
  *   season_total    NBA: the season-scoring total is on the same side as the pick
  *   nba_signals     NBA spreads: the side each of the five shadow signals named (star, luck, short, rest, agree)
  *   sharp_line      NFL and NBA: calls the sharpest book's number agreed with, against the rest
@@ -198,6 +201,7 @@ export function buildShadowTests(rows = [], { since = SIGNALS_SINCE } = {}) {
     const hero = HERO.has(row.tier);
     if (hero && typeof m.move === 'number') add('moved_against', row.sport, m.against ? 'flagged' : 'rest', row);
     if (hero && row.sport === 'ncaam') {
+      if (m.box?.side) add('box_signals', row.sport, m.box.side === row.selection_side ? 'agree' : 'disagree', row);
       add('sharp_book', row.sport, m.sharpBook ? 'flagged' : 'rest', row);
       if (typeof m.anchorEdge === 'number') add('anchor', row.sport, m.anchorEdge > 0 ? 'rest' : 'flagged', row);
     }
