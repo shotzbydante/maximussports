@@ -67,3 +67,18 @@ describe('line history', () => {
     expect(Object.values(s).reduce((n, b) => n + b.won + b.lost, 0)).toBe(5);   // each call in its own bucket, plus the 3+ roll-up
   });
 });
+
+describe('early pick markets', () => {
+  it('shows NFL early picks for totals only, and every market elsewhere', async () => {
+    const { earlyPicks, EARLY_MARKETS } = await import('./lineHistory.js');
+    const games = [{ gameId: 'g1', startTime: '2027-01-03T18:00:00Z', spreadHome: -6.5, total: 44, home: { name: 'Jaguars' }, away: { name: 'Commanders' } }];
+    const calls = [
+      { game_id: 'g1', market: 'runline', side: 'home', open_line: -6.5, gap: 5, proj: 11.5 },
+      { game_id: 'g1', market: 'total', side: 'under', open_line: 44, gap: 3.5, proj: 40.5 },
+    ];
+    const now = Date.parse('2026-12-30T18:00:00Z');
+    expect(EARLY_MARKETS.nfl).toEqual(['total']);
+    expect(earlyPicks(calls, games, now, EARLY_MARKETS.nfl).map((e) => e.market)).toEqual(['total']);
+    expect(earlyPicks(calls, games, now, EARLY_MARKETS.nba ?? null).map((e) => e.market)).toEqual(['runline', 'total']);
+  });
+});

@@ -150,6 +150,16 @@ export function summarizeEarly(calls = []) {
 export const EARLY_GONE_AT = 0.5;
 
 /**
+ * Markets whose early calls are shown as early picks, by sport (a sport not
+ * listed shows every market). The Dec 30, 2026 replay on 2022 to 2026
+ * Tuesday numbers (1,377 NFL games): total gaps of 3+ went 146-122 (54.5%),
+ * spread gaps of 3+ went 175-185 (48.6%). The 2011 to 2021 spread edge did
+ * not hold, so NFL early picks are totals only. Spread calls are still
+ * stored and graded.
+ */
+export const EARLY_MARKETS = { nfl: ['total'] };
+
+/**
  * Where an early call stands against the number on the board now.
  *   open    the opening number, or within reach of it, is still there
  *   better  the line has moved away from our side: a better number than the opener
@@ -182,7 +192,7 @@ export function earlyLabel(call, line, names = {}) {
  * @param {Array<object>} calls   early_calls rows
  * @param {Array<object>} games   { gameId, startTime, spreadHome, total, home:{name,slug,abbrev}, away:{...} }
  */
-export function earlyPicks(calls = [], games = [], now = Date.now()) {
+export function earlyPicks(calls = [], games = [], now = Date.now(), markets = null) {
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
   const out = [];
   for (const c of calls) {
@@ -191,6 +201,7 @@ export function earlyPicks(calls = [], games = [], now = Date.now()) {
     if (!g || !Number.isFinite(start) || start <= now) continue;
     const gap = Number(c.gap);
     if (!(gap >= EARLY_MIN_GAP)) continue;
+    if (markets && !markets.includes(c.market)) continue;
     const call = { market: c.market, side: c.side, open_line: Number(c.open_line) };
     const nowLine = c.market === 'total' ? g.total : g.spreadHome;
     const st = earlyStatus(call, isNum(nowLine) ? nowLine : null);
