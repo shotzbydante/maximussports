@@ -447,7 +447,7 @@ export function buildNflPicksV2({
     const projText = (m) => (!isNum(m) ? '' : Math.abs(m) < 0.5 ? 'a pick’em'
       : `${m > 0 ? homeAbbr : game.teams.away.abbrev} by ${Math.abs(m).toFixed(1)}`);
 
-    const outcomePick = ({ kind, side, line, prob, gap, record, strong, driver, wind = null, tier: fixedTier, bullets: lead, why, whyShort, headline, modelSource, components }) => {
+    const outcomePick = ({ kind, side, line, prob, gap, record, strong, driver, wind = null, tier: fixedTier, leanNote = null, bullets: lead, why, whyShort, headline, modelSource, components }) => {
       const at = priceAtConsensus(offers[kind][side], kind === 'moneyline' ? null : line);
       const price = at?.price ?? (kind === 'moneyline' ? null : -110);
       const push = kind === 'runline' && isNum(fair.margin) ? spreadProbs(fair.margin, e.consensus.spreadHome, side).push
@@ -466,7 +466,7 @@ export function buildNflPicksV2({
         whyText = `Lean only, not a recommended pick: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
         shortText = `Lean: ${whyShort.charAt(0).toLowerCase()}${whyShort.slice(1)}`;
       }
-      const bullets = [hold || (role !== 'hero' && reason) ? HOLD_REASONS[reason] : null, ...lead, ...context()].filter(Boolean);
+      const bullets = [hold || (role !== 'hero' && reason) ? ((!hold && leanNote) || HOLD_REASONS[reason]) : null, ...lead, ...context()].filter(Boolean);
       const score = role === 'hero' ? convictionFromProb(prob) : leanScore(gap, prob);
       return Object.assign(makePick({
         game, e, kind, side, line: kind === 'moneyline' ? null : line, price,
@@ -549,6 +549,12 @@ export function buildNflPicksV2({
         wind: wind ? to.wind : null,
         // v3.2.0: a wind under is a pick only while the total has not already dropped (outcome.js).
         ...(to.strong && !(to.driver === 'wind' ? (allow.windUnder && (to.moved === 'steady' || allow.windAnyMove === true)) : allow.totalGap) ? { tier: null } : {}),
+        // Why a wind under is not a pick, in place of the generic "too close" line.
+        ...(wind && to.moved !== 'steady' ? {
+          leanNote: to.moved === 'dropped'
+            ? 'The total has already dropped for this wind, so the under is a lean: tracked and graded, not recommended.'
+            : 'There is no opening total on file for this game, so this wind under is a lean: tracked and graded, not recommended.',
+        } : {}),
         headline: wind
           ? `${what}: ${Math.round(to.wind)} mph wind forecast${where}`
           : `${what}: our projection is ${proj} points`,

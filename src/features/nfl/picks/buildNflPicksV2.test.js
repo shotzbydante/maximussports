@@ -367,5 +367,7 @@ describe('v3.2.0 defaults (Dec 30, 2026 audit)', () => {
     expect(at(39)).toMatchObject({ selection: { side: 'under' }, pickRole: 'tracking' });   // already down a point: priced in
     expect(at(null)).toMatchObject({ selection: { side: 'under' }, pickRole: 'tracking' }); // no opener on file: cannot tell
     expect(at(39).rationale.bullets.join(' ')).toMatch(/opened at 39/i);
+    expect(at(39).rationale.bullets[0]).toMatch(/already dropped for this wind/);
+    expect(at(null).rationale.bullets[0]).toMatch(/no opening total on file/);
   });
 });
