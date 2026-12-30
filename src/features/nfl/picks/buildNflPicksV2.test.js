@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildNflPicksV2, NFL_MODEL_VERSION, NFL_DEFAULT_CONFIG, convictionFromProb } from './buildNflPicksV2.js';
 import { analyzeGame } from './v2/engine.js';
+import { CALIBRATION } from './v2/outcome.js';
 import { buildRatings } from './v2/ratings.js';
 import { buildQbTable, indexQbWeeks } from './v2/qb.js';
 import { buildUnitGrades } from './v2/units.js';
@@ -32,7 +33,9 @@ function withEngine(g, { weather = null, config, m = model } = {}) {
 }
 // v3.1.0 made the 5+ point spread gap a lean. Most of this file tests what a recommended
 // pick looks like, so `build` switches that rule back on; `live` is the engine as it ships.
-const build = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts, config: { ...(opts.config || {}), recommend: { spreadGap: true, ...(opts.config?.recommend || {}) } } });
+// The retired rules, switched back on with records that clear the bar, so the recommended path stays tested.
+const OLD_CAL = { ...CALIBRATION, side: [{ min: 5, won: 123, lost: 106 }, { min: 0, won: 1868, lost: 1895 }], total: [{ min: 5, won: 59, lost: 40 }, { min: 4, won: 88, lost: 79 }, { min: 0, won: 1858, lost: 1859 }] };
+const build = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts, config: { calibration: OLD_CAL, ...(opts.config || {}), recommend: { spreadGap: true, totalGap: true, windAnyMove: true, ...(opts.config?.recommend || {}) } } });
 const live = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts });
 
 // The ratings make KC much stronger than LV: the projection, with its flatness
@@ -52,7 +55,7 @@ describe('buildNflPicksV2', () => {
     }
     expect(out.byGame).toHaveLength(2);
     expect(out.fullSlatePicks).toHaveLength(6);      // three markets on each game
-    expect(NFL_MODEL_VERSION).toBe('nfl-picks-v3.1.0');
+    expect(NFL_MODEL_VERSION).toBe('nfl-picks-v3.2.0');
   });
 
   it('as shipped, writes the 5+ point spread gap as a tagged lean, not a pick (v3.1.0)', () => {
@@ -168,7 +171,7 @@ describe('buildNflPicksV2', () => {
     const total = build([g], {}).byGame[0].picks.total;
     expect(total).toMatchObject({ pickRole: 'hero', tier: 'tier2', selection: { side: 'under' }, modelSource: 'nfl_v2_outcome' });
     expect(total.modelProb).toBeCloseTo(0.548, 3);
-    expect(total.why).toMatch(/^Our projection is \d+\.\d points against a total of 50\. Totals that far off have gone our way 59-40 \(59\.6%\) since 2011\.$/);
+    expect(total.why).toMatch(/^Our projection is \d+\.\d points against a total of 50\. Totals that far off have gone our way 59-40 \(59\.6%\) since 2006\.$/);
   });
 
   it('does not recommend a game more than a week out', () => {
@@ -268,13 +271,13 @@ describe('the reason on every pick', () => {
 
   it('explains a spread pick by the projection, the line and the record behind it', () => {
     const p = build([strong(), flat()]).heroPicks[0];
-    expect(p.why).toMatch(/^Our projection makes it KC by \d+\.\d against a line of KC -3\. Gaps of 5\+ points have covered 123-106 \(53\.7%\) since 2011\.$/);
+    expect(p.why).toMatch(/^Our projection makes it KC by \d+\.\d against a line of KC -3\. Gaps of 5\+ points have covered 123-106 \(53\.7%\) since 2006\.$/);
     expect(p.whyShort).toMatch(/^Projection KC by \d+\.\d, line KC -3$/);
   });
 
   it('explains a wind under by the wind, where it is, and the record behind it', () => {
     const p = build([withEngine(game('g1', SF, BUF), wx)]).heroPicks.find((x) => x.market.type === 'total');
-    expect(p.why).toMatch(/^21 mph wind is forecast at Highmark Stadium\. Unders in wind like that have won \d+-\d+ \(\d+\.\d%\) since 2011/);
+    expect(p.why).toMatch(/^21 mph wind is forecast at Highmark Stadium\. Unders in wind like that have won \d+-\d+ \(\d+\.\d%\) since 2006/);
     expect(p.whyShort).toContain('21 mph wind');
     expect(p.environment).toMatchObject({ indoor: false });
     expect(p.environment.label).toMatch(/^Outdoors.*21 mph wind, 34°F/);
@@ -287,7 +290,7 @@ describe('the reason on every pick', () => {
     // … but in 11 mph wind the Under is the likelier outcome, whatever the projection says.
     const windy = at({ tempF: 50, windMph: 11, hoursOut: 20, source: 'google' });
     expect(windy).toMatchObject({ selection: { side: 'under' }, pickRole: 'hero', modelSource: 'nfl_v2_wind' });
-    expect(windy.modelProb).toBeCloseTo(0.539, 3);    // the projection disagrees, so the weaker record
+    expect(windy.modelProb).toBeCloseTo(0.529, 3);    // the projection disagrees, so the weaker record
     const unknown = at(null);
     expect(unknown).toMatchObject({ selection: { side: 'over' }, pickRole: 'tracking', lowSignalReason: 'no_forecast' });
   });
@@ -345,5 +348,24 @@ describe('the reason on every pick', () => {
         rationale: { headline: 'Under 40.5: 15 mph wind and -105 at DraftKings', bullets: [], pickRole: 'hero' } } };
     const windLegacy = applyLocks(out, [windOld]).heroPicks[0];
     expect(windLegacy.why).toBe('15 mph wind was forecast when this pick was locked, and unders have won 57% of the time in wind that strong since 2003. DraftKings’s -105 on Under 40.5 was +4.7% expected value.');
+  });
+});
+
+describe('v3.2.0 defaults (Dec 30, 2026 audit)', () => {
+  const live = (games, opts = {}) => buildNflPicksV2({ games, now: NOW, ...opts });
+  const windy = () => withEngine(game('g1', SF, BUF, { market: { books: books({}, { total: 38 }) } }), { weather: { tempF: 50, windMph: 14, hoursOut: 20, source: 'google' } });
+
+  it('posts a total 5+ points off the market as a lean, not a pick', () => {
+    const total = live([withEngine(game('g1', SF, BUF, { market: { books: books({}, { total: 38 }) } }), { weather: { tempF: 50, windMph: 4, hoursOut: 20, source: 'google' } })]).byGame[0].picks.total;
+    expect(total).toMatchObject({ pickRole: 'tracking', lowSignalReason: 'no_strong_signal' });
+    expect(total.tier).toBe('tracking');
+  });
+
+  it('recommends a wind under only while the total has not dropped a point from its opener', () => {
+    const at = (open) => live([windy()], open == null ? {} : { opens: { g1: { total: open } } }).byGame[0].picks.total;
+    expect(at(38.5)).toMatchObject({ selection: { side: 'under' }, pickRole: 'hero', modelSource: 'nfl_v2_wind' });
+    expect(at(39)).toMatchObject({ selection: { side: 'under' }, pickRole: 'tracking' });   // already down a point: priced in
+    expect(at(null)).toMatchObject({ selection: { side: 'under' }, pickRole: 'tracking' }); // no opener on file: cannot tell
+    expect(at(39).rationale.bullets.join(' ')).toMatch(/opened at 39/i);
   });
 });

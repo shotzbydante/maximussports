@@ -20,8 +20,9 @@ import { createCache, coalesce } from '../_cache.js';
 import { buildAtsTable } from '../../src/features/nfl/picks/v2/atsForm.js';
 import { getJson, setJson } from '../_globalCache.js';
 import {
-  NFLVERSE_BASE, parseGames, parseTeamWeeks, parseQbWeeks, parseCoachGames,
+  NFLVERSE_BASE, parseGames, parseTeamWeeks, parseQbWeeks, parseCoachGames, parseSnapCounts,
 } from '../../src/features/nfl/data/nflverse.js';
+import { buildSnapShares } from '../../src/features/nfl/picks/v2/availability.js';
 import { buildRatings, RATING_PARAMS } from '../../src/features/nfl/picks/v2/ratings.js';
 import { buildQbTable, indexQbWeeks, QB_PARAMS } from '../../src/features/nfl/picks/v2/qb.js';
 import { buildUnitGrades } from '../../src/features/nfl/picks/v2/units.js';
@@ -108,6 +109,27 @@ async function loadRows(season) {
 }
 
 /**
+ * Each player's recent snap share by team, for the starters-out adjustment
+ * (picks/v2/availability.js). Best effort: null when the file cannot be read,
+ * and the projection then goes without the adjustment.
+ */
+async function loadSnapShares(season, week) {
+  const key = `nfl:nflverse:${NFL_ENGINE_DATA_VERSION}:snapshares:${season}:${week}`;
+  try {
+    const hit = await getJson(key).catch(() => null);
+    if (hit?.shares && Date.now() - (hit.at || 0) < CURRENT_TTL_SEC * 1000) return hit.shares;
+    const text = await fetchText(`${NFLVERSE_BASE}/snap_counts/snap_counts_${season}.csv`);
+    const shares = buildSnapShares(parseSnapCounts(text), { week });
+    if (Object.keys(shares).length < 28) return hit?.shares || null;
+    setJson(key, { at: Date.now(), shares }, { exSeconds: LASTKNOWN_TTL_SEC }).catch(() => {});
+    return shares;
+  } catch (err) {
+    console.warn(`[nflModelData] snap counts unavailable: ${err?.message}`);
+    return null;
+  }
+}
+
+/**
  * Build the model for a week from already-loaded rows. Exported for tests
  * and the backtest; no I/O.
  */
@@ -172,8 +194,9 @@ export async function getNflModelData({ seasonYear, seasonType = 2, week, force 
   }
   try {
     const model = await coalesce(key, async () => {
-      const rows = await loadRows(season);
+      const [rows, snapShares] = await Promise.all([loadRows(season), loadSnapShares(season, asOf.week)]);
       const built = buildModelFromRows({ ...rows, asOf });
+      built.snapShares = snapShares;
       const ageHours = Math.round((Date.now() - rows.fetchedAt) / 360_000) / 10;
       if (rows.stale) built.reasons.push(`nflverse could not be refreshed; using a copy ${ageHours} hours old`);
       if (built.behind > 0) built.reasons.push(`nflverse is ${built.behind} week${built.behind === 1 ? '' : 's'} behind the schedule`);

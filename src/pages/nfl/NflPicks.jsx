@@ -59,11 +59,14 @@ export default function NflPicks() {
             margin or total it implies, and the middle of those is the consensus. A pick is recommended when one
             book is posting a line and price that beat that consensus by at least 1.5% of expected value, counting
             pushes and the extra weight of 3 and 7. The one thing allowed to move the fair number is strong wind,
-            where unders have beaten the closing total 57% of the time since 2003.
+            where unders have beaten the closing total 55% of the time since 2006. Since Dec 30, 2026 a wind under is
+            recommended only while the total has not already dropped a point from its opening number; once it has,
+            the market has priced the wind.
           </p>
           <p className={h.prose}>
             Maximus also rates every team from points and play-by-play efficiency, adjusts for who starts at
-            quarterback, and projects each game. Over 4,096 games since 2011 those projections have not beaten the
+            quarterback and for other starters listed out, and projects each game. Over 5,671 games since 2006 those
+            projections have not beaten the
             closing line, so they are shown as leans and graded, never recommended. A moneyline is judged on value
             alone, and is shown only when a book’s price pays more than the fair price. Schedule spots, coaching
             matchups and unit grades appear with their historical record against the spread.

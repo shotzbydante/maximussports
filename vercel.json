@@ -66,6 +66,15 @@
     "api/cron/nfl/build-picks.js": {
       "maxDuration": 60
     },
+    "api/cron/nba/build-picks.js": {
+      "maxDuration": 60
+    },
+    "api/cron/nba/model.js": {
+      "maxDuration": 60
+    },
+    "api/cron/picks/early-calls.js": {
+      "maxDuration": 60
+    },
     "api/ncaam/picks/built.js": {
       "maxDuration": 60
     },
@@ -259,6 +268,9 @@
     {"path": "/api/cron/nba/build-scorecard",                      "schedule": "45 8 * * *"},
     {"path": "/api/cron/nba/run-audit",                            "schedule": "0 9 * * *"},
     {"path": "/api/cron/nba/close-lines",                          "schedule": "6-59/10 * * * *"},
+    {"path": "/api/cron/nba/model",                                "schedule": "10 10,15 * * *"},
+    {"path": "/api/cron/nba/build-picks",                          "schedule": "26 * * * *"},
+    {"path": "/api/cron/picks/early-calls",                        "schedule": "50 10 * * *"},
     {"path": "/api/cron/nfl/settle-yesterday",                     "schedule": "30 9 * * *"},
     {"path": "/api/cron/nfl/build-scorecard",                      "schedule": "45 9 * * *"},
     {"path": "/api/cron/nfl/build-picks",                          "schedule": "*/10 * * * *"},

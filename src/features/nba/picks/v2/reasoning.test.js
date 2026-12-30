@@ -40,7 +40,7 @@ describe('nba reasoning', () => {
     expect(text).toMatch(new RegExp(`Win chance ${(prob * 100).toFixed(1)}%`));
     expect(text).toMatch(/The Celtics played last night and the Knicks did not\./);
     expect(text).toMatch(/Price -110, the consensus of 4 books/);
-    expect(text).toMatch(/does not adjust for injuries/);
+    expect(text).toMatch(/not tonight’s injury report/);
     expect(r.why).toMatch(/Our projection is 231\.2 points against a total of 224\.5, and both teams’ recent games have run over it\./);
     expect(r.whyShort).toBe('Projection 231.2, total 224.5');
   });
@@ -66,13 +66,13 @@ describe('nba reasoning', () => {
     expect(restSentence({ homePlayedYesterday: false, awayPlayedYesterday: true }, 'Knicks', 'Celtics')).toBe('The Knicks played last night and the Celtics did not.');
   });
 
-  it('explains the rest spot with its record in both eras', () => {
+  it('explains the rest spot with its record against the close, era by era', () => {
     const rec = CALIBRATION.restSpot;
     const pick = { ...TOTAL_PICK, market: { type: 'runline', line: 4.5, priceAmerican: -108 }, selection: { side: 'away', label: 'NYK +4.5' } };
-    const r = nbaReasoning(pick, { kind: 'spread', tier: 'tier3', prob: shrunkProbability(rec), record: rec, driver: 'rest', rest: { homePlayedYesterday: true, awayPlayedYesterday: false } });
+    const r = nbaReasoning(pick, { kind: 'spread', tier: null, prob: shrunkProbability(rec), record: rec, driver: 'rest', rest: { homePlayedYesterday: true, awayPlayedYesterday: false } });
     const text = r.bullets.join(' ');
-    expect(text).toMatch(/991-869/);
-    expect(text).toMatch(/537-490 through 2019 and 454-379 since/);
+    expect(text).toMatch(/805-764/);
+    expect(text).toMatch(/52\.5% \(2012 to 2015\), 48\.5% \(2016 to 2019\), 50\.6% \(2020 to 2023\) and 53\.1% since/);
     expect(text).toMatch(/Lately, the Knicks are plus 4 a game over their last 5 and the Celtics are plus 9 a game over their last 5\./);
   });
 });

@@ -15,6 +15,7 @@ import { createCache } from '../_cache.js';
 import { getJson, setJson } from '../_globalCache.js';
 import { getSupabaseAdmin } from './supabaseAdmin.js';
 import { buildSignalScorecard, SIGNALS_SINCE } from '../../src/features/picks/signals.js';
+import { earlySummary } from './lineHistory.js';
 
 export const KV_SIGNALS = 'picks:signals:v1';
 /** The job runs daily; a scorecard this old is from a job that stopped, and is ignored. */
@@ -72,6 +73,9 @@ export async function runCalibration({ dry = false, now = new Date() } = {}) {
   const db = getSupabaseAdmin();
   const rows = await loadGradedPicks(db);
   const card = buildSignalScorecard(rows, { now });
+  // The early-call shadow test (api/_lib/lineHistory.js): our side at the first number we saw, by sport, market and gap.
+  const early = await earlySummary();
+  if (early && Object.keys(early).length) card.tests.early = early;
   const before = await getJson(KV_SIGNALS).catch(() => null);
   // What changed since the last run: the reason to read the cron's log.
   const changes = [];

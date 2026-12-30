@@ -10,6 +10,7 @@
  * that carries one.
  */
 
+import { attachSharp, sharpOfEvent } from '../../_lib/sharpOdds.js';
 import { createCache, coalesce } from '../../_cache.js';
 import { getJson, setJson } from '../../_globalCache.js';
 import { resolveNflTeam } from '../../../src/sports/nfl/teams.js';
@@ -73,7 +74,7 @@ async function fetchOddsApi() {
     };
     if (!r.ok) { console.warn(`[nfl/_odds] Odds API ${r.status}`); return null; }
     const data = await r.json();
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? attachSharp(ODDS_BASE, apiKey, data) : [];
   } catch (err) {
     console.warn('[nfl/_odds] fetch error:', err?.message);
     return null;
@@ -141,6 +142,8 @@ export function parseOddsEvent(ev) {
     moneyline: { home: medianAmerican(homeMls), away: medianAmerican(awayMls) },
     booksCount: bookmakers.length,
     books,
+    // The sharpest book's own numbers, when one is in the feed (api/_lib/sharpOdds.js).
+    sharp: sharpOfEvent(ev, (name) => resolveNflTeam(name)?.slug === home.slug),
   };
 }
 
@@ -187,6 +190,7 @@ export function mergeOdds(games, oddsEvents) {
         moneyline,
         booksCount: match.booksCount || 0,
         books: match.books || [],
+        sharp: match.sharp || null,
         source: 'consensus',
       },
       betting: { spreadDisplay, totalDisplay },

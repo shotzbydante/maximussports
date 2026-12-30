@@ -4,20 +4,26 @@
  * The question this module answers is "how likely is this outcome?", not
  * "is one book's price better than the others". Each spread and total gets
  * the side the data favours and a calibrated chance that it wins: how often
- * games like it have gone that way against the closing line, 2011 to 2025.
+ * games like it have gone that way against the closing line.
  *
  * The inputs are the ratings projection (team strength, quarterbacks, rest,
  * home field, roof, wind and cold) and the forecast wind. The records below
- * come from `node scripts/nfl/backtest.mjs --calibrate`, which replays 4,096
- * games, rating each week only on games already played. Rerun it after any
- * change to the ratings and paste its output here.
+ * come from `node scripts/nfl/backtest.mjs --from 2006 --to 2026 --calibrate`,
+ * which replays 5,671 games, rating each week only on games already played.
+ * Rerun it after any change to the ratings and paste its output here.
  *
- * What the backtest says, plainly: when the ratings and the line are within
- * a few points of each other, the line is right about half the time either
- * way. The edges are at the extremes: a projection 5+ points off the spread,
- * a projection 4+ points off the total, and 10+ mph of wind outdoors. Every
- * record is shrunk toward 50% by SHRINK_GAMES of imaginary coin flips, so a
- * small sample cannot claim a big number.
+ * What the replay says, plainly (Dec 30, 2026 audit): the closing line is
+ * more accurate than the projection (it misses the margin by 10.19 points a
+ * game, we miss by 10.39) and no projection gap of any size beats it.
+ * Spread gaps of 5+ points are 159-149, and 64-62 since 2020. Total gaps of
+ * 5+ points are 93-77, but 31-32 since 2020 and 6-15 in 2026. Both are
+ * leans. The one record that holds is the Under outdoors in 10+ mph of
+ * wind, and only while the market has not already moved: 236-167 when the
+ * total had not dropped a point from its opener, 170-156 when it had
+ * (2011 to 2021, the seasons with opening lines on file).
+ *
+ * Every record is shrunk toward 50% by SHRINK_GAMES of imaginary coin
+ * flips, so a small sample cannot claim a big number.
  */
 
 /** Imaginary 50/50 games added to every record before it becomes a probability. */
@@ -30,46 +36,53 @@ export const SHRINK_GAMES = 100;
  * with a spread of 9 or more. Undoing that slope before measuring the gap
  * brings the underdog share to about half and keeps the signal.
  */
-export const SIDE_SCALE = Object.freeze({ intercept: 0.33, slope: 0.741 });
+export const SIDE_SCALE = Object.freeze({ intercept: 0.22, slope: 0.748 });
 
 /**
- * Records of the side the data favours, against the closing line, 2011-2025.
+ * Records of the side the data favours, against the closing line, 2006-2026.
  * `min` is the smallest gap in points for the bucket; buckets are checked
  * largest first.
  */
 export const CALIBRATION = Object.freeze({
-  asOf: '2026-12-06',
-  games: 4096,
+  asOf: '2026-12-30',
+  games: 5671,
   side: Object.freeze([
-    { min: 5, won: 123, lost: 106 },
-    { min: 0, won: 1868, lost: 1895 },
+    { min: 5, won: 159, lost: 149 },
+    { min: 0, won: 2623, lost: 2595 },
   ]),
   total: Object.freeze([
-    { min: 5, won: 59, lost: 40 },
-    { min: 4, won: 88, lost: 79 },
-    { min: 0, won: 1858, lost: 1859 },
+    { min: 5, won: 93, lost: 77 },
+    { min: 4, won: 127, lost: 111 },
+    { min: 0, won: 2568, lost: 2514 },
   ]),
   /** Unders in 10+ mph sustained wind, outdoors, split by whether the projection also says under. */
   windUnder: Object.freeze({
     minMph: 10,
-    modelAgrees: { won: 341, lost: 253 },
-    modelDisagrees: { won: 192, lost: 157 },
+    modelAgrees: { won: 452, lost: 347 },
+    modelDisagrees: { won: 283, lost: 246 },
+    /**
+     * The same unders split by what the market had already done (2011-2021, opening lines
+     * from the Sportsbook Review archive): `steady` is a total that had not dropped
+     * `dropPoints` from its opener, `dropped` is one that had.
+     */
+    dropPoints: 1,
+    steady: { won: 236, lost: 167 },
+    dropped: { won: 170, lost: 156 },
   }),
 });
 
 /**
  * Which of the records above are strong enough to recommend a bet on.
  *
- * v3.1.0 (Dec 26, 2026 audit): the 5+ point spread gap is 123-106. A coin
- * produces a record that good about one time in seven, so it is not evidence
- * of an edge, and its first two live picks were both big home underdogs that
- * lost by three scores. A 6 or 7 point disagreement with the NFL market is
- * far more often something the ratings are missing than a market mistake.
- * The spread gap is now a lean: tagged, saved and graded every week, and it
- * can come back when its record says so. Wind unders (z about 3.6 over 900+
- * games, and steady in every era) and the 5+ point totals gap stay picks.
+ * v3.1.0 (Dec 26, 2026 audit): the 5+ point spread gap became a lean.
+ * v3.2.0 (Dec 30, 2026 audit): so did the 5+ point totals gap. Over 21
+ * seasons it is 93-77, which a coin does about one time in nine, and it is
+ * 31-32 since 2020. Wind unders stay picks, but only when the total has not
+ * already dropped a point from its opening number (see windUnder above):
+ * once it has, the market has priced the wind and the under is a coin flip.
+ * Each is still tagged, saved and graded, and can come back when its record says so.
  */
-export const RECOMMEND = Object.freeze({ spreadGap: false, totalGap: true, windUnder: true });
+export const RECOMMEND = Object.freeze({ spreadGap: false, totalGap: false, windUnder: true });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -118,9 +131,10 @@ export function spreadOutcome(e, cal = CALIBRATION) {
  * The total side the data favours. Outdoors in 10+ mph wind that is the
  * Under, whatever the projection says; the projection agreeing makes it
  * likelier.
+ * @param {{ open?:number|null }} [ctx]  the game's opening total, when we have one
  * @returns {{ side:'over'|'under', prob:number, gap:number, record:{won,lost}, driver:'wind'|'ratings' }|null}
  */
-export function totalOutcome(e, cal = CALIBRATION) {
+export function totalOutcome(e, cal = CALIBRATION, { open = null } = {}) {
   const total = e?.projection?.total;
   const market = isNum(e?.consensus?.fairTotal) ? e.consensus.fairTotal : e?.consensus?.total;
   if (!isNum(total) || !isNum(market)) return null;
@@ -128,7 +142,16 @@ export function totalOutcome(e, cal = CALIBRATION) {
   const wind = e?.env?.indoor === false && isNum(e?.env?.wind) ? e.env.wind : null;
   if (isNum(wind) && wind >= cal.windUnder.minMph) {
     const rec = gap < 0 ? cal.windUnder.modelAgrees : cal.windUnder.modelDisagrees;
-    return { side: 'under', prob: shrunkProbability(rec), gap, record: { ...rec }, driver: 'wind', wind, strong: true, recommend: RECOMMEND.windUnder, modelAgrees: gap < 0 };
+    // v3.2.0: has the market already priced the wind? Measured on the posted total against its opener.
+    const posted = isNum(e?.consensus?.total) ? e.consensus.total : market;
+    const drop = isNum(open) ? r1(open - posted) : null;
+    const moved = drop == null ? 'unknown' : drop >= cal.windUnder.dropPoints ? 'dropped' : 'steady';
+    return {
+      side: 'under', prob: shrunkProbability(rec), gap, record: { ...rec }, driver: 'wind', wind, strong: true,
+      recommend: RECOMMEND.windUnder && moved === 'steady', modelAgrees: gap < 0,
+      moved, drop, open: isNum(open) ? open : null,
+      moveRecord: moved === 'dropped' ? { ...cal.windUnder.dropped } : moved === 'steady' ? { ...cal.windUnder.steady } : null,
+    };
   }
   const bucket = bucketFor(cal.total, gap);
   return {

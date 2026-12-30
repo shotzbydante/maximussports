@@ -12,6 +12,10 @@ import { buildQbTable, indexQbWeeks } from '../../../src/features/nfl/picks/v2/q
 import { buildUnitGrades } from '../../../src/features/nfl/picks/v2/units.js';
 import { league, game, books, KC, LV, BUF, SF, CHI, DET } from '../../../src/features/nfl/picks/v2/fixtures.js';
 import { limitsFor } from './policy.js';
+import { CALIBRATION } from '../../../src/features/nfl/picks/v2/outcome.js';
+
+// The retired NFL rules with records that clear the bar, so the fixture board carries recommended picks.
+const OLD_CAL = { ...CALIBRATION, side: [{ min: 5, won: 123, lost: 106 }, { min: 0, won: 1868, lost: 1895 }], total: [{ min: 5, won: 59, lost: 40 }, { min: 4, won: 88, lost: 79 }, { min: 0, won: 1858, lost: 1859 }] };
 
 export const NOW = new Date('2026-11-22T12:00:00Z');
 const asOf = { season: 2026, week: 9 };
@@ -57,7 +61,7 @@ export function sampleWeek() {
   const games = pairs.slice(0, 3).map(([away, home], i) =>
     withEngine(game(`g${i + 1}`, away, home, { market: { books: books(OFF_MARKET[i]), pregameSpread: -3, pregameTotal: 44.5, moneyline: { home: -160, away: 140 }, booksCount: 6 } }), model));
   // The 5+ point spread rule is a lean since v3.1.0; it is switched back on here so the week has picks to quote.
-  const board = { ...buildNflPicksV2({ games, now: NOW, config: { recommend: { spreadGap: true } } }), generatedAt: NOW.toISOString() };
+  const board = { ...buildNflPicksV2({ games, now: NOW, config: { calibration: OLD_CAL, recommend: { spreadGap: true, totalGap: true, windAnyMove: true } } }), generatedAt: NOW.toISOString() };
   return { games, board };
 }
 

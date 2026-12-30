@@ -73,7 +73,7 @@ export function nbaEvidence(pick) {
     stats.push(stat(`${fav?.shortName || ''} by ${r1(Math.abs(d))}`.trim(), 'Season margins', 'with home court'));
   }
   if (recommended) {
-    stats.push(stat(`${record.won}-${record.lost}`, rest ? 'This spot since 2008' : pick.tier === 'tier1' ? 'Top Play totals' : 'Recommended totals', rest ? 'against the close' : 'this season, graded live'));
+    stats.push(stat(`${record.won}-${record.lost}`, rest ? 'This spot since 2012' : pick.tier === 'tier1' ? 'Top Play totals' : 'Recommended totals', rest ? 'against the close' : 'this season, graded live'));
     if (isNum(prob)) stats.push(stat(pct1(prob), 'Win chance', 'shrunk toward 50%', 'up'));
   } else if (type === 'moneyline') {
     if (isNum(prob)) stats.push(stat(pct0(prob), 'Chance to win', 'vig removed'));

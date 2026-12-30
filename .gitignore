@@ -29,3 +29,6 @@ dist-ssr
 
 # Claude Code worktrees (local only)
 .claude/worktrees/
+
+# Purchased odds snapshots (scripts/odds/early-lines.mjs cache)
+scripts/odds/data/snapshots/

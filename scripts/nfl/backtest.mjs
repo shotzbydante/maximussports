@@ -6,6 +6,7 @@
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --from 2011 --to 2025
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --situations
  *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --calibrate
+ *   node scripts/nfl/backtest.mjs --data ./tmp/nflverse --from 2022 --to 2026 --early scripts/odds/data/early_nfl.csv
  *
  * Replays every game in the range, rating each week only on games already
  * played, and asks one question: when the ratings disagree with the
@@ -222,5 +223,29 @@ function calibrate() {
   console.log('');
 }
 
-if (flag('calibrate')) calibrate();
+/** The projection's side at an early number bought from The Odds API (scripts/odds/early-lines.mjs). */
+async function early(file) {
+  const { readEarly, findEarly, earlyRecord, recText } = await import('../odds/early.mjs');
+  const { NFL_TEAMS } = await import('../../src/sports/nfl/teams.js');
+  const { calibratedMargin } = await import('../../src/features/nfl/picks/v2/outcome.js');
+  // nflverse abbreviations for the two teams ours spells differently.
+  const nameOf = Object.fromEntries(NFL_TEAMS.map((t) => [{ LAR: 'LA', WSH: 'WAS' }[t.abbrev] || t.abbrev, t.name]));
+  const dayOf = new Map(parseCsv(fs.readFileSync(path.join(dir, 'games.csv'), 'utf8'), { filter: (r) => Number(r.season) >= from && Number(r.season) <= to }).map((r) => [r.game_id, r.gameday]));
+  const lines = readEarly(file);
+  const data = loadData(dir, { fromSeason: from - lookback, toSeason: to });
+  const E = replay(data, { fromSeason: from, toSeason: to })
+    .map((r) => ({ r, e: findEarly(lines, dayOf.get(r.id) || '', nameOf[r.home], nameOf[r.away]) })).filter((x) => x.e);
+  console.log(`\nEarly numbers, Tuesday noon Eastern, ${from} to ${to} (${E.length} games matched from ${file}).\n`);
+  for (const min of [2, 3, 4, 5]) {
+    // Spread numbers are home lines (-4.5 = home lays 4.5); the home margin they imply is the negative.
+    const M = earlyRecord(E.filter((x) => x.e.spreadHome != null).map((x) => ({ proj: calibratedMargin(x.r.modelMargin), early: -x.e.spreadHome, close: x.r.closeMargin, actual: x.r.margin })), min, 0.5);
+    const T = earlyRecord(E.filter((x) => x.e.total != null).map((x) => ({ proj: x.r.modelTotal, early: x.e.total, close: x.r.closeTotal, actual: x.r.total })), min, 0.5);
+    console.log(`  spread gap ${min}+  early ${recText(M.early)} | half a point worse ${recText(M.shaded)} | same picks at the close ${recText(M.close)} | line moved our way ${M.movedFor}, against ${M.movedAgainst}`);
+    console.log(`  total gap ${min}+   early ${recText(T.early)} | half a point worse ${recText(T.shaded)} | same picks at the close ${recText(T.close)} | line moved our way ${T.movedFor}, against ${T.movedAgainst}`);
+  }
+  console.log('');
+}
+
+if (opt('early', null)) await early(opt('early'));
+else if (flag('calibrate')) calibrate();
 else if (flag('situations')) situations(); else report();

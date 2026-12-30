@@ -156,3 +156,16 @@ export function parseCoachGames(text) {
   }
   return out;
 }
+
+/**
+ * snap_counts_Y.csv reduced to what the starters-out adjustment reads
+ * (src/features/nfl/picks/v2/availability.js). Regular season and playoffs.
+ */
+export function parseSnapCounts(text) {
+  return parseCsv(text, {
+    pick: ['season', 'game_type', 'week', 'player', 'position', 'team', 'offense_pct', 'defense_pct'],
+  }).map((r) => ({
+    season: csvNum(r.season), week: csvNum(r.week), player: r.player, position: r.position, team: r.team,
+    offPct: csvNum(r.offense_pct) || 0, defPct: csvNum(r.defense_pct) || 0,
+  })).filter((r) => r.player && r.team && Number.isFinite(r.week) && Math.max(r.offPct, r.defPct) > 0);
+}

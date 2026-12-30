@@ -28,14 +28,16 @@ export const SIGNALS = Object.freeze({
   nba_total_tier1: { sport: 'nba', label: 'NBA Top Play totals', window: 50 },
   // 30, not 50: tier 2 is the signal closest to the line, so it is watched on a shorter leash.
   nba_total_tier2: { sport: 'nba', label: 'NBA recommended totals', window: 30 },
-  nba_rest_spot: { sport: 'nba', label: 'NBA rested road team', window: 50 },
+  // A lean since v3.4.0 (Dec 30, 2026): 805-764 against true closing spreads, under break-even.
+  nba_rest_spot: { sport: 'nba', label: 'NBA rested road team (a lean since Dec 30)', window: 50, held: true },
   // 100, not 50: college posts dozens of picks a night, so 50 is one slate and one cold night
   // (Dec 15 2026 totals went 8-16) would sideline a signal that is winning over weeks.
   ncaam_spread: { sport: 'ncaam', label: 'College spreads, 1.5+ points better than the market', window: 100 },
   ncaam_total: { sport: 'ncaam', label: 'College totals, 1.5+ points better than the market (1+ before Dec 27)', window: 100 },
-  nfl_wind_under: { sport: 'nfl', label: 'NFL unders in 10+ mph wind', window: 50 },
+  nfl_wind_under: { sport: 'nfl', label: 'NFL unders in 10+ mph wind (total not yet dropped, since Dec 30)', window: 50 },
   nfl_spread_gap: { sport: 'nfl', label: 'NFL spreads 5+ points off our projection', window: 50 },
-  nfl_total_gap: { sport: 'nfl', label: 'NFL totals 4+ points off our projection', window: 50 },
+  // A lean since v3.2.0 (Dec 30, 2026): 31-32 since 2020 at 5+ points.
+  nfl_total_gap: { sport: 'nfl', label: 'NFL totals 4+ points off our projection (a lean since Dec 30)', window: 50, held: true },
   // Held on purpose and graded apart, so the record says whether the hold is right (a losing record here means it is).
   nba_total_wide_gap: { sport: 'nba', label: 'NBA totals held: 10+ points off the market', window: 50, held: true },
   nba_injury_hold: { sport: 'nba', label: 'NBA picks held: a leading player in doubt', window: 50, held: true },
@@ -165,6 +167,10 @@ export function buildSignalScorecard(rows = [], { now = new Date(), since = SIGN
  *   sharp_book      the pick's number came from a market-leading book (college)
  *   anchor          the pick still had an edge against a consensus that weights those books up (college)
  *   season_total    NBA: the season-scoring total is on the same side as the pick
+ *   nba_signals     NBA spreads: the side each of the five shadow signals named (star, luck, short, rest, agree)
+ *   sharp_line      NFL and NBA: calls the sharpest book's number agreed with, against the rest
+ *   recent_total    NBA totals: the old week-of-scores projection on the same side as the call, or not
+ *   early           our side at the first number we saw for a game (added by the calibration job from early_calls)
  *   model_disagrees college winner calls: our own ratings made the other team likelier (`flagged`),
  *                   and calls made from the ratings because no book had the game (`no_line`)
  *
@@ -194,6 +200,24 @@ export function buildShadowTests(rows = [], { since = SIGNALS_SINCE } = {}) {
     if (hero && row.sport === 'ncaam') {
       add('sharp_book', row.sport, m.sharpBook ? 'flagged' : 'rest', row);
       if (typeof m.anchorEdge === 'number') add('anchor', row.sport, m.anchorEdge > 0 ? 'rest' : 'flagged', row);
+    }
+    // Dec 30, 2026 audit. The five NBA shadow signals: each names a side of the spread; the row's
+    // own result is turned around when the signal's side is the other one.
+    if (row.sport === 'nba' && row.market_type === 'runline' && m.sig && typeof m.sig === 'object') {
+      for (const [key, side] of Object.entries(m.sig)) {
+        if (side !== 'home' && side !== 'away') continue;
+        const same = side === row.selection_side;
+        add('nba_signals', 'nba', key, same ? row : { ...row, status: row.status === 'won' ? 'lost' : 'won', units: null });
+      }
+    }
+    // The sharp book's number against ours: did calls the sharp book had already moved toward do better?
+    if ((row.sport === 'nba' || row.sport === 'nfl') && typeof m.sharpEdge === 'number') {
+      add('sharp_line', row.sport, `${hero ? 'picks' : 'leans'}_${m.sharpEdge > 0 ? 'sharp_agrees' : m.sharpEdge < 0 ? 'sharp_disagrees' : 'level'}`, row);
+    }
+    // NBA totals: the old week-of-scores number, now logged beside the model's.
+    if (row.sport === 'nba' && row.market_type === 'total' && typeof m.old === 'number' && typeof m.line === 'number' && m.old !== m.line) {
+      const oldSide = m.old > m.line ? 'over' : 'under';
+      add('recent_total', row.sport, `${hero ? 'picks' : 'leans'}_${oldSide === row.selection_side ? 'agree' : 'disagree'}`, row);
     }
     if (row.sport === 'nba' && row.market_type === 'total' && typeof m.alt === 'number' && typeof m.line === 'number' && m.alt !== m.line) {
       const altSide = m.alt > m.line ? 'over' : 'under';

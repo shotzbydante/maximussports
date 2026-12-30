@@ -45,12 +45,13 @@ export default function NbaPicks() {
             spread, the team most likely to win, and over or under. Lines are the consensus across sportsbooks.
           </p>
           <p className={h.prose}>
-            We replayed 23,611 NBA games since 2008 against their closing lines, feeding the model only what it
-            would have known that morning. The closing spread and total were right about half the time either way,
-            and neither season scoring margins nor recent scoring beat them. One spot did, in every era: the road
-            team when the home team played the night before and the road team did not, 991-869 against the spread.
-            That is a recommended pick, with its win chance shrunk toward 50% so a sample cannot claim more than
-            it has earned.
+            We replayed 16,583 NBA games since 2012 against their true closing lines, feeding the model only what
+            it would have known that morning. The closing spread and total were more accurate than anything we
+            project, and no gap between our number and the line won more than about half the time. The one spot
+            we used to recommend, the rested road team against a home team that played the night before, is
+            805-764 (51.3%) against the closing spread. That is under break-even, so since Dec 30, 2026 it is a
+            lean. Our projections now come from ratings built on every game of the last 14 months, rest, and who
+            sat out each team's last game.
           </p>
           <p className={h.prose}>
             The flagship is the Top Play total. Over and under calls the engine ranks at its top level are graded

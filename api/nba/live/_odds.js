@@ -4,6 +4,7 @@
  */
 
 import { createCache, coalesce } from '../../_cache.js';
+import { attachSharp, sharpOfEvent } from '../../_lib/sharpOdds.js';
 
 const ODDS_SPORT = 'basketball_nba';
 const ODDS_BASE = `https://api.the-odds-api.com/v4/sports/${ODDS_SPORT}/odds`;
@@ -74,7 +75,7 @@ async function fetchOddsApi() {
     const r = await fetch(`${ODDS_BASE}?${params}`, { signal: controller.signal });
     if (!r.ok) { console.warn(`[nba/_odds] Odds API ${r.status}`); return null; }
     const data = await r.json();
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? attachSharp(ODDS_BASE, apiKey, data) : [];
   } catch (err) {
     console.warn('[nba/_odds] fetch error:', err?.message);
     return null;
@@ -183,6 +184,8 @@ export function parseOddsEvent(ev) {
     spreadPrices: pricesAtLine(spreadQuotes, spread, 'home', 'away'),
     totalPrices: pricesAtLine(totalQuotes, total, 'over', 'under'),
     booksCount: bookmakers.length,
+    // The sharpest book's own numbers, when one is in the feed (api/_lib/sharpOdds.js). Home line, like `spread`.
+    sharp: sharpOfEvent(ev, (name) => resolveSlug(name) === homeSlug),
   };
 }
 
@@ -266,7 +269,7 @@ export async function enrichGamesWithOdds(games) {
 
     return {
       ...game,
-      market: { ...game.market, pregameSpread: spread ?? game.market?.pregameSpread, pregameTotal: total ?? game.market?.pregameTotal, moneyline: moneyline ?? game.market?.moneyline, booksCount: match.booksCount || null, spreadPrices, totalPrices },
+      market: { ...game.market, pregameSpread: spread ?? game.market?.pregameSpread, pregameTotal: total ?? game.market?.pregameTotal, moneyline: moneyline ?? game.market?.moneyline, booksCount: match.booksCount || null, spreadPrices, totalPrices, sharp: match.sharp ? { ...match.sharp, spreadHome: match.sharp.spreadHome == null ? null : (reversed ? -match.sharp.spreadHome : match.sharp.spreadHome) } : null },
       // `model.fairTotal` is intentionally NOT populated from the market
       // total. There is no fair-total model in the NBA pipeline today
       // (see docs/nba-home-picks-ui-categories-history-and-improvement-audit-v4.md);

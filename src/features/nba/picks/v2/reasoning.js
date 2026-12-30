@@ -31,10 +31,11 @@ const done = (out, sections) => {
   return { ...out, sections: list, bullets: list.map((x) => x.text) };
 };
 
-const NO_INJURIES = 'The model does not adjust for injuries, so check the injury report on this game before tip.';
+const NO_INJURIES = 'The model counts who sat out each team’s last game, not tonight’s injury report, so check the report on this game before tip.';
 
 /** Where the projected total came from, in plain words. */
 const TOTAL_SOURCE = {
+  ratings_blend_v1: 'each team’s scoring and defense over the season, weighted to recent games, and last week’s scores',
   series_pace_v1: 'the scoring pace of this series',
   team_recent_v1: 'each team’s recent scoring',
   slate_baseline_v1: 'the league’s scoring this week',
@@ -122,7 +123,7 @@ function totalReasoning(pick, { tier, prob, record, rest }) {
     }, [...lead, S('record', track), S('rest', restLine), S('price', priceSentence(pick)), S('injuries', NO_INJURIES)]);
   }
 
-  const note = 'A lean, not a pick. We tested this projection on every NBA game over the last 18 seasons, and the side it pointed to won about half the time. That is a coin flip, so we track and grade it but do not recommend it.';
+  const note = 'A lean, not a pick. We tested this projection on every NBA game since 2012, and the side it pointed to won about half the time against the closing total. That is a coin flip, so we track and grade it but do not recommend it.';
   const read = f.projection || f.recent || `${label}.`;
   return done({ why: read, whyShort: 'Lean, coin flip', note },
     [S('lean', note), ...lead, S('rest', restLine), S('injuries', NO_INJURIES)]);
@@ -144,6 +145,14 @@ function ratingsSentence(pick, away, home) {
   if (!a || !h) return null;
   const by = r1(Math.abs(d.ratingsHomeMargin));
   const fav = d.ratingsHomeMargin >= 0 ? home : away;
+  if (d.modelParts) {
+    // v3.4.0: the model's number, and what moved it.
+    const bits = [];
+    const sat = (team, n) => (n?.sat?.length ? `${n.sat.slice(0, 2).map((p) => p.name).join(' and ')} sat out the ${poss(team)} last game` : null);
+    for (const x of [sat(away, d.modelNotes?.away), sat(home, d.modelNotes?.home)]) if (x) bits.push(x);
+    const lead = by === 0 ? 'Our ratings make this a toss-up' : `Our ratings, with home court and rest, make the ${fav} ${by} better here`;
+    return `${cap(a)} and ${h}. ${lead}${bits.length ? `, counting that ${bits.join(' and ')}` : ''}.`;
+  }
   const read = by === 0 ? 'Season margins and home court make this a toss-up.' : `Season margins and home court make the ${fav} ${by} better here.`;
   return `${cap(a)} and ${h}. ${read}`;
 }
@@ -166,16 +175,16 @@ function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGam
   const ratings = ratingsSentence(pick, away, home);
   const recent = recentMargins(pick, away, home);
 
-  if (driver === 'rest' && tier && record && isNum(prob)) {
+  if (driver === 'rest' && record && isNum(prob)) {
     const rec = recordText(record);
     const spot = `The ${home} played last night and the ${away} did not.`;
     return done({
-      why: `${spot} Since 2008, road teams in that spot have covered ${rec}. Win chance ${pct(prob)} on ${away} ${lineText}, after shrinking that toward 50%.`,
-      whyShort: `Rested road team, ${pct(prob, 0)} to cover`,
+      why: `${spot} Since 2012, road teams in that spot have covered ${rec} against the closing spread. Win chance ${pct(prob)} on ${away} ${lineText}, after shrinking that toward 50%.`,
+      whyShort: tier ? `Rested road team, ${pct(prob, 0)} to cover` : 'Lean, rested road team',
     }, [
       S('rest', spot),
-      S('record', `Since 2008, rested road teams against a home team on the second night of a back-to-back have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`),
-      S('eras', 'It has held up in every era: 537-490 through 2019 and 454-379 since.'),
+      S('record', `Since 2012, rested road teams against a home team on the second night of a back-to-back have covered the closing spread ${rec}. Win chance ${pct(prob)} after shrinking that toward 50%.`),
+      S('eras', 'By era it has covered 52.5% (2012 to 2015), 48.5% (2016 to 2019), 50.6% (2020 to 2023) and 53.1% since. A bet needs 52.4% to break even.'),
       S('ratings', ratings),
       S('margins', recent),
       S('price', priceSentence(pick)),
@@ -183,7 +192,7 @@ function spreadReasoning(pick, { tier, prob, record, rest, driver, games: calGam
     ]);
   }
 
-  const note = `A lean, not a pick. We tested this on ${isNum(calGames) ? calGames.toLocaleString('en-US') : 'thousands of'} games over the last 18 seasons, and the side our ratings favored won about half the time against the spread. That is a coin flip, so we track and grade it but do not recommend it.`;
+  const note = `A lean, not a pick. We tested this on ${isNum(calGames) ? calGames.toLocaleString('en-US') : 'thousands of'} games since 2012, and the side our ratings favored won about half the time against the closing spread. That is a coin flip, so we track and grade it but do not recommend it.`;
   const read = ratings
     ? `${ratings} The ${team} are ${!isNum(line) ? 'the side' : line > 0 ? `getting ${line}` : line < 0 ? `laying ${Math.abs(line)}` : 'at pick’em'}.`
     : (pick.rationale?.headline || `${pick.selection?.label || team}.`);
