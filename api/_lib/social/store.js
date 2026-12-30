@@ -874,14 +874,17 @@ export async function createBoardPost(db, { slateDate, style = null, sendInstagr
  * post carries the numbers as they are now; the dashboard's picker only needs
  * the last board that was built.
  */
+/** Each game with the board's early picks for it (calls made at the opening number). */
+const withEarly = (board) => (board?.byGame ?? []).map((g) => ({ ...g, early: (board.early ?? []).filter((e) => String(e.gameId) === String(g.gameId)) }));
+
 async function loadNflGames({ fresh = true } = {}) {
   const { getLatestNflPicksBoard, buildNflPicksBoard } = await import('../nflPicksBuilder.js');
   if (!fresh) {
     const latest = await getLatestNflPicksBoard().catch(() => null);
-    if (latest?.byGame?.length) return latest.byGame;
+    if (latest?.byGame?.length) return withEarly(latest);
   }
   const { board } = await buildNflPicksBoard();
-  return board?.byGame ?? [];
+  return withEarly(board);
 }
 
 /** This week's NFL games for the dashboard's picker: [{ gameId, label, startTime, marquee }]. */

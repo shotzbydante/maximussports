@@ -12,6 +12,7 @@
  */
 import { ensureResponsibleLine, findVoiceIssues } from '../../../src/features/contentStudio/voice.js';
 import { dayNumber, normalizeDays } from '../../../src/features/social/calledItStyle.js';
+import { whyShort } from './why.js';
 import { X_TEXT_TARGET, xLength } from './x.js';
 
 export const SITE = 'https://maximussports.ai';
@@ -77,7 +78,7 @@ export async function loadPicks(db, sport, slateDate, days = 1) {
   const cfg = SPORTS[sport];
   const { data, error } = await db
     .from('picks')
-    .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, locked_at, created_at, pick_results(status, final_away_score, final_home_score, units)')
+    .select('id, sport, slate_date, game_id, tier, market_type, selection_side, line_value, price_american, away_team_slug, home_team_slug, start_time, bet_score, locked_at, created_at, rationale, pick_results(status, final_away_score, final_home_score, units)')
     .eq('sport', sport)
     .gte('slate_date', windowStart(slateDate, days))
     .lte('slate_date', slateDate)
@@ -359,6 +360,8 @@ export function buildDeck({ sport, slateDate, picks, teams, days = 1, style = nu
       pick: pickLabel(p, teams), away, home, awayScore: p.awayScore, homeScore: p.homeScore,
       total: p.awayScore != null && p.homeScore != null ? p.awayScore + p.homeScore : null,
       reason: reason(p, teams), margin: margin(p),
+      // What the engine said before the game, beside how it finished.
+      read: whyShort(p),
     };
   };
   const rows = shown.map(rowOf).sort((a, b) => Number(b.won) - Number(a.won) || b.margin - a.margin);
@@ -521,7 +524,7 @@ export function buildCaption(deck) {
   lines.push(`${heroSub}${deck.misses ? `❌ The miss${deck.misses > 1 ? 'es come' : ' comes'} first, on slide 2.` : '❌ No misses in these markets. Slide 2 shows it.'} Every pick posted before ${cfg.start}, graded after the ${cfg.end}.`);
   const hl = deck.rows.filter((r) => r.won).slice(0, 3);
   if (hl.length) {
-    lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}`)].join('\n'));
+    lines.push(['🧾 Some favorites:', ...hl.map((r) => `${rowEmoji(r)} ${r.away.name} at ${r.home.name}, ${r.pick}: final ${r.awayScore}-${r.homeScore}. ${r.reason}${r.read ? ` Our read before the game: ${r.read.replace(/\.$/, '')}.` : ''}`)].join('\n'));
   }
   if (deck.stats.length > 1) {
     lines.push([`📊 ${night ? (cfg.noun === 'night' ? 'Tonight' : 'Today') : `The ${spanWord(cfg, span)}`} in numbers:`, ...deck.stats.slice(0, 6).map((st) => `${statEmoji(st)} ${statLine(st)}`)].join('\n'));

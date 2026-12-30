@@ -18,6 +18,7 @@
 import { ensureResponsibleLine } from '../../../src/features/contentStudio/voice.js';
 import { SITE, SPORTS, X_RESPONSIBLE } from './calledIt.js';
 import { CONVICTION } from './formats.js';
+import { driverTag, testedLine, whyShort } from './why.js';
 import { X_TEXT_TARGET, xLength } from './x.js';
 
 /** A game this close to kickoff is not previewed: the post would land after it began. */
@@ -96,7 +97,33 @@ function callOf(pick, g, away, home) {
     line: total ? (m.total != null ? num(m.total) : null) : (m.spreadHome != null ? lineText(m.spreadHome) : null),
     winChance: tier !== 'tier3' && Number(pick.modelProb) > 0 ? Number(pick.modelProb) : null,
     price: pick.selection.priceLabel ?? null,
+    // The engine's own words: its short read, what kind of pick it is, and how that kind of spot has done.
+    why: whyShort(pick),
+    tag: driverTag(pick),
+    tested: testedLine(pick),
   };
+}
+
+/**
+ * The game's early picks: a call made days ahead at the opening number when
+ * our projection was 3 or more points from it. Its own designation, never a
+ * recommended pick; it closes once the line has moved half a point our way.
+ */
+function earlyOf(g, away, home) {
+  return (g.early ?? []).filter((e) => e?.label).map((e) => {
+    const total = e.market === 'total';
+    const open = Number(e.openLine);
+    const now = Number(e.nowLine);
+    const state = ['open', 'better', 'gone'].includes(e.state) ? e.state : 'open';
+    return {
+      market: total ? 'total' : 'spread',
+      // A spread's stored line is the home team's.
+      call: total ? `${cap(e.side)} ${num(open)}` : `${(e.side === 'home' ? home : away).name} ${signed(e.side === 'home' ? open : -open)}`,
+      state,
+      now: Number.isFinite(now) && now !== open ? (total ? num(now) : signed(e.side === 'home' ? now : -now)) : null,
+      status: state === 'gone' ? 'the line has moved, so that number is gone' : state === 'better' ? 'a better number is out there now' : 'still at that number',
+    };
+  });
 }
 
 const rec = (r) => (r ? `${r.w}-${r.l}${(r.t ?? r.p) ? `-${r.t ?? r.p}` : ''}` : null);
@@ -182,6 +209,7 @@ export function buildPreviewDeck({ game: g, espn = null, date, style = null, now
     network: g.network ?? null,
     away, home, style,
     calls, lead,
+    early: earlyOf(g, away, home),
     allLeans: calls.every((c) => c.lean),
     locked: g.card?.phase === 'locked' ? (g.card.lockLabel ?? null) : null,
     projection: p.homePoints != null && p.awayPoints != null ? { home: num(p.homePoints), away: num(p.awayPoints) } : null,
@@ -220,7 +248,13 @@ export function buildPreviewCaption(deck) {
   const inside = ['our projection against the market', deck.records.length ? 'each team\'s record against the spread' : null, deck.drives.length ? 'unit grades with league ranks' : null, deck.talent ? 'position groups head to head' : null, 'conditions and injuries'].filter(Boolean);
   lines.push(`📊 Inside: ${inside.join(', ')}.`);
   if (deck.mismatch) lines.push(`🔎 The matchup to watch: ${deck.mismatch.def} ${deck.mismatch.defLabel.toLowerCase()} (${deck.mismatch.defGrade}) against ${deck.mismatch.off} ${deck.mismatch.offLabel.toLowerCase()} (${deck.mismatch.offGrade}).`);
-  lines.push(`🔒 ${deck.locked ? `Locked ${deck.locked}` : 'Locked before kickoff'} with its number, then graded in public, win or lose.${deck.calls.some((c) => c.lean) ? ' A lean is tracked and graded, but it is not a recommended pick.' : ''}`);
+  // A lean's reason is the projection, which the second line already gives.
+  const told = deck.calls.filter((c) => c.recommended && c.why);
+  if (told.length) lines.push(['🧠 Why:', ...told.map((c) => `${c.marketName}: ${c.why.replace(/^Lean: /, '').replace(/\.$/, '')}.`)].join('\n'));
+  const proven = deck.calls.find((c) => c.recommended && c.tested);
+  if (proven) lines.push(`📚 ${proven.tested}`);
+  if (deck.early?.length) lines.push(['⏱ Early pick (a call at the opening number, tracked apart from recommended picks):', ...deck.early.map((e) => `${e.call}, ${e.status}.`)].join('\n'));
+  lines.push(`🔒 ${deck.locked ? `Locked ${deck.locked}` : 'Locked before kickoff'} with its number, then graded in public, win or lose.${deck.calls.some((c) => c.lean) ? ' A lean is our projection\'s side. Against the closing line that has been a coin flip, so it is tracked and graded, not recommended.' : ''}`);
   lines.push('➕ Follow for the next game preview.');
   lines.push(`${deck.away.name} or ${deck.home.name}? 👇`);
   const body = ensureResponsibleLine(lines.join('\n\n'));
