@@ -21,7 +21,8 @@ export const X_POSTS = 10;
 /** X reads are billed; below this balance the credit is kept for posting. */
 export const X_MIN_BALANCE = 1;
 
-const firstLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+/** Cut by character, not by UTF-16 unit: half an emoji is not valid JSON, and Postgres then refuses the whole batch. */
+const firstLine = (t) => Array.from(String(t ?? '').replace(/\s+/g, ' ').trim()).slice(0, 140).join('');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Likes + comments + saves + shares (reposts and bookmarks on X); null when nothing is known. */
@@ -113,7 +114,12 @@ export async function collectSocialStats({ db, now = new Date(), fetcher = fetch
     }, { onConflict: 'platform,day' });
     let postError = null;
     if (got.posts.length) ({ error: postError } = await db.from('social_post_stats').upsert(got.posts, { onConflict: 'platform,post_ref' }));
-    report[platform] = { followers: got.account?.followers ?? null, posts: got.posts.length, problem: got.problem ?? accountError?.message ?? postError?.message ?? null };
+    // Kept on the day's row too, so the report can say the post numbers are stale instead of "not in yet".
+    if (postError) {
+      got.problem = [got.problem, `Post numbers were not saved: ${String(postError.message ?? postError).slice(0, 200)}`].filter(Boolean).join(' ');
+      await db.from('social_account_stats').update({ problem: got.problem }).eq('platform', platform).eq('day', day);
+    }
+    report[platform] = { followers: got.account?.followers ?? null, posts: got.posts.length, problem: got.problem ?? accountError?.message ?? null };
     log('collected', { platform, ...report[platform] });
   }
   return report;

@@ -6,7 +6,7 @@ import { collectSocialStats, engagementOf, instagramRow, xRow } from './stats.js
 const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const now = new Date('2026-12-22T12:20:00Z');
 
-function fakeDb(settings = {}) {
+function fakeDb(settings = {}, { postError = null } = {}) {
   const writes = [];
   return {
     writes,
@@ -15,8 +15,9 @@ function fakeDb(settings = {}) {
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: true, time_zone: 'America/Los_Angeles', ...settings }, error: null }) }) }),
         upsert: async (rows, opts) => {
           writes.push({ table, rows, opts });
-          return { error: null };
+          return { error: table === 'social_post_stats' ? postError : null };
         },
+        update: (rows) => ({ eq: () => ({ eq: async () => { writes.push({ table, rows, update: true }); return { error: null }; } }) }),
       };
     },
   };
@@ -93,9 +94,24 @@ describe('rows', () => {
     const x = xRow({ id: '500', text: 'Hi', at: 't', likes: 2, replies: 1, reposts: 2, bookmarks: 0, views: 140 }, 'maximussportsai', now);
     expect(x).toMatchObject({ platform: 'x', permalink: 'https://x.com/maximussportsai/status/500', engagement: 5, views: 140 });
   });
+
+  it('never cuts an emoji in half: the caption of Dec 28 2026 stopped every Instagram save', () => {
+    const caption = '🎯 Tarleton State -7.5 leads today\'s Top 4.\n\n🏀 West Florida at Tarleton State, 8:00 PM ET. Top Play: highest conviction, 56.1% win chance.\n\n📋 The board for Mon, Dec 28, ranked:';
+    expect(caption.replace(/\s+/g, ' ').slice(0, 140).isWellFormed()).toBe(false);
+    const row = instagramRow({ id: '1', caption, type: 'carousel' }, null, now);
+    expect(row.caption.isWellFormed()).toBe(true);
+    expect(Array.from(row.caption)).toHaveLength(140);
+  });
 });
 
 describe('collectSocialStats', () => {
+  it('keeps the reason on the day\'s row when the post numbers cannot be saved', async () => {
+    const db = fakeDb({}, { postError: { message: 'invalid input syntax for type json' } });
+    const report = await collectSocialStats({ db, now, fetcher: igFetcher().fetcher, credentials: async () => ({ accessToken: 'IGtoken', accountId: '99' }) });
+    expect(report.instagram.problem).toMatch(/not saved: invalid input/);
+    expect(db.writes.find((w) => w.update).rows.problem).toMatch(/not saved/);
+  });
+
   it('saves Instagram even when insights are refused and X is not connected', async () => {
     const db = fakeDb();
     const { fetcher, calls } = igFetcher({ insights: 'denied' });
