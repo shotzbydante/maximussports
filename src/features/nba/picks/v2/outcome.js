@@ -42,6 +42,13 @@ export const CALIBRATION = Object.freeze({
   /** Road team against the CLOSING spread when the home team played yesterday and the road team did not. */
   restSpot: Object.freeze({ won: 805, lost: 764 }),
   /**
+   * v3.5.0: two or more of {fade the more short-handed team, opponent
+   * three-point luck, rested road team} on one side and none against,
+   * against the CLOSING spread since 2012 (scripts/nba/replay.mjs).
+   * By era 57.3%, 53.6%, 53.0%, 55.1%; about 115 games a season.
+   */
+  agree: Object.freeze({ won: 539, lost: 446 }),
+  /**
    * v3.1.0: our own recommended NBA totals, graded live this season
    * (Nov 22 to Dec 7, 2026, one pick per game, pushes left out). The tiers
    * come from the v2.7 conviction layer. Tier 3 totals went 13-17 and stay leans.
@@ -107,6 +114,13 @@ export function spreadOutcome(rest, cal = CALIBRATION) {
 }
 
 /** Straight-up winner: the side the market (vig removed) makes likelier to win. */
+/** v3.5.0: the side two or more spread signals agree on, or null. */
+export function agreeOutcome(side, cal = CALIBRATION) {
+  if (side !== 'home' && side !== 'away') return null;
+  const prob = shrunkProbability(cal.agree);
+  return { side, prob, record: { ...cal.agree }, driver: 'agree', strong: tierForProb(prob) != null };
+}
+
 export function winnerOutcome(noVigHome) {
   if (!isNum(noVigHome)) return null;
   return noVigHome >= 0.5 ? { side: 'home', prob: r3(noVigHome) } : { side: 'away', prob: r3(1 - noVigHome) };

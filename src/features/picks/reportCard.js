@@ -19,6 +19,7 @@ export const SPORT_NAME = { nfl: 'NFL', nba: 'NBA', ncaam: 'College basketball' 
 export const PUBLIC_SIGNAL_NAMES = Object.freeze({
   nba_total_tier1: 'NBA Top Play totals',
   nba_total_tier2: 'NBA recommended totals',
+  nba_signal_agree: 'NBA spreads',
   nba_rest_spot: 'NBA schedule spots',
   ncaam_spread: 'College spreads',
   ncaam_total: 'College totals',

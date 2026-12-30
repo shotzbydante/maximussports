@@ -38,6 +38,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { snapshotMoments, eventLines, snapshotGames, EARLY_CSV_HEAD, earlyCsvRow } from '../../src/features/picks/earlyLines.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -54,56 +55,8 @@ const OUT = path.resolve(String(arg('out', path.join(HERE, 'data', `early_${SPOR
 const PER_CALL = 10 * 2 * REGION.split(',').length;
 const BASE = 'https://api.the-odds-api.com/v4/historical/sports';
 
-/** Noon (NFL) or 10 AM (NBA) Eastern on a calendar day, as a UTC instant. Eastern is UTC-4 from mid-March to early November. */
-function eastern(y, m, d, hour) {
-  const probe = new Date(Date.UTC(y, m - 1, d, 12));
-  const off = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(probe)) - 12;
-  return new Date(Date.UTC(y, m - 1, d, hour - off));
-}
-
-/** The moments to ask for: season `y` is the one that starts in the autumn of year y. */
-function moments() {
-  const out = [];
-  const now = Date.now();
-  for (let y = FROM; y <= TO; y += 1) {
-    const [start, end] = SPORT === 'nfl' ? [Date.UTC(y, 8, 1), Date.UTC(y + 1, 1, 15)] : [Date.UTC(y, 9, 15), Date.UTC(y + 1, 5, 25)];
-    let n = 0;
-    for (let t = start; t <= end; t += 864e5) {
-      const d = new Date(t);
-      if (SPORT === 'nfl' && d.getUTCDay() !== 2) continue;
-      n += 1;
-      if (SPORT === 'nba' && (n - 1) % EVERY) continue;
-      const at = eastern(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), SPORT === 'nfl' ? 12 : 10);
-      if (at.getTime() < now) out.push(at);
-    }
-  }
-  return out;
-}
-
-const median = (v) => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const half = (v) => Math.round(v * 2) / 2;
-const etDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
-
-/** One event's median spread (home line) and total, and Pinnacle's when it is there. */
-export function eventLines(ev) {
-  const spreads = [], totals = [];
-  let sharpSpread = null, sharpTotal = null;
-  for (const bm of ev.bookmakers || []) {
-    for (const mk of bm.markets || []) {
-      if (mk.key === 'spreads') {
-        const h = (mk.outcomes || []).find((o) => o.name === ev.home_team);
-        if (h && Number.isFinite(h.point)) { spreads.push(h.point); if (bm.key === 'pinnacle') sharpSpread = h.point; }
-      } else if (mk.key === 'totals') {
-        const o = (mk.outcomes || []).find((x) => x.name === 'Over');
-        if (o && Number.isFinite(o.point)) { totals.push(o.point); if (bm.key === 'pinnacle') sharpTotal = o.point; }
-      }
-    }
-  }
-  return {
-    spreadHome: spreads.length ? half(median(spreads)) : null, total: totals.length ? half(median(totals)) : null,
-    books: Math.max(spreads.length, totals.length), sharpSpread, sharpTotal,
-  };
-}
+const moments = () => snapshotMoments({ sport: SPORT, from: FROM, to: TO, every: EVERY });
+export { eventLines };
 
 async function main() {
   const list = moments();
@@ -139,23 +92,14 @@ async function main() {
   }
 
   // The first snapshot that has a game is its early number.
-  const horizon = (SPORT === 'nfl' ? 7 : 1.5) * 864e5;
   const seen = new Map();
   for (const at of list) {
     const file = path.join(CACHE, `${at.toISOString().replace(/[:.]/g, '-')}.json`);
     if (!fs.existsSync(file)) continue;
-    const snap = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const taken = Date.parse(snap.timestamp || at.toISOString());
-    for (const ev of snap.data || []) {
-      const start = Date.parse(ev.commence_time);
-      if (!(start > taken) || start - taken > horizon || seen.has(ev.id)) continue;
-      const l = eventLines(ev);
-      if (l.spreadHome == null && l.total == null) continue;
-      seen.set(ev.id, [SPORT, new Date(taken).toISOString(), ev.commence_time, etDay(ev.commence_time), ev.home_team, ev.away_team, l.spreadHome ?? '', l.total ?? '', l.books, l.sharpSpread ?? '', l.sharpTotal ?? '']);
-    }
+    for (const g of snapshotGames(SPORT, JSON.parse(fs.readFileSync(file, 'utf8')), at)) if (!seen.has(g.eventId)) seen.set(g.eventId, earlyCsvRow(g));
   }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, ['sport,snapshot,commence,date_et,home,away,spread_home,total,books,sharp_spread_home,sharp_total', ...[...seen.values()].map((r) => r.join(','))].join('\n') + '\n');
+  fs.writeFileSync(OUT, [EARLY_CSV_HEAD, ...seen.values()].join('\n') + '\n');
   console.log(`${seen.size} games written to ${path.relative(process.cwd(), OUT)}.`);
 }
 

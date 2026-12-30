@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useWorkspace } from '../../../workspaces/WorkspaceContext';
-import { fetchNflGames, fetchNflPicksInPlay, fetchNflScorecard } from '../../../api/nfl';
+import { fetchNflGames, fetchNflPicksInPlay } from '../../../api/nfl';
 import NflLogo from '../NflLogo';
 import HomePickCard from './HomePickCard';
 import HomeInPlay from './HomeInPlay';
@@ -40,6 +40,8 @@ import { NflEvidenceFold, NflTileNumbers } from './NflEvidence';
 import ev from '../../picks/pickEvidence.module.css';
 import h from './home.module.css';
 import { trackPicksBoardView } from '../../../analytics/sportEvents';
+import { GroupHead, WeekRecord, WhyList, LeanHits, EarlyPicks, ExploreLinks } from '../../picks/PicksFirst';
+import useRecent from '../../../features/picks/useRecent';
 
 const ENDPOINT = '/api/nfl/picks/built';
 const HOME_MAX = 5;
@@ -53,13 +55,6 @@ function LockIcon() {
     </svg>
   );
 }
-function recordText(r) {
-  if (!r) return null;
-  const n = (r.won || 0) + (r.lost || 0) + (r.push || 0);
-  if (n === 0) return null;
-  return r.push > 0 ? `${r.won}-${r.lost}-${r.push}` : `${r.won}-${r.lost}`;
-}
-
 function Reasons({ pick, open = false }) {
   return <NflEvidenceFold pick={pick} open={open} label="All the numbers behind it" className={ev.foldInCard} />;
 }
@@ -106,9 +101,9 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   const guest = !user && !authLoading && !pass;
   const { planTier } = usePlan();
   const [board, setBoard] = useState(undefined);
-  const [card, setCard] = useState(null);
   const [inPlay, setInPlay] = useState([]);
   const [ownGames, setOwnGames] = useState(null);
+  const recent = useRecent('nfl');
   const insights = buildPath('/insights');
   const needGames = gamesProp === undefined;
 
@@ -118,7 +113,6 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!cancelled) setBoard(d || null); })
       .catch(() => { if (!cancelled) setBoard(null); });
-    fetchNflScorecard().then((d) => { if (!cancelled) setCard(d); });
     if (!full) fetchNflPicksInPlay().then((d) => { if (!cancelled) setInPlay(d?.picks || []); });
     if (needGames) fetchNflGames().then((d) => { if (!cancelled) setOwnGames(d?.games || []); });
     return () => { cancelled = true; };
@@ -191,6 +185,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           ask={i === 0 ? cardAsk || null : null}
         >
           {full && <Reasons pick={p} open={i === 0 && !guest} />}
+          {!full && <WhyList pick={p} skip={p.rationale?.headline} />}
           {full && (
             <AskChips
               items={pickQuestions({ label: p.selection?.label, away: getNflTeamBySlug(p.matchup?.awayTeam?.slug), home: getNflTeamBySlug(p.matchup?.homeTeam?.slug) })}
@@ -321,10 +316,6 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
     );
   }
 
-  const season = recordText(card?.season?.record);
-  const recent = recordText(card?.record);
-  const picked = recordText(card?.byPickRole?.hero);
-  const showLeans = recommended.length === 0 && leans.length > 0 && inPlay.length === 0;
   // A pick leaves the board at kickoff, so the week's count is the board plus what has kicked off.
   const liveCount = inPlay.filter((p) => p.gameStatus === 'live').length;
   const doneCount = inPlay.length - liveCount;
@@ -335,15 +326,11 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
       .filter(Boolean).join(', '),
   ].filter(Boolean).join(': ');
   const inPlayFirst = liveCount > 0;
-
-  // The record sits right under the title as one quiet line, so the picks themselves lead.
-  const record = (season || recent) ? (
-    <Link to={insights} className={h.recordInline}>
-      {season && <span><b>{season}</b> season</span>}
-      {picked && <span><b>{picked}</b> recommended</span>}
-      {recent && <span><b>{recent}</b> last 9 days</span>}
-    </Link>
-  ) : null;
+  const loaded = board !== undefined;
+  // Leans are spreads and totals; the most-likely-winner calls live on the game-by-game board.
+  const homeLeans = leans.filter((p) => p.market?.type !== 'moneyline');
+  const hasLeanRecord = (recent?.leans?.won || 0) + (recent?.leans?.lost || 0) > 0;
+  const teamName = (t) => getNflTeamBySlug(t?.slug)?.name || t?.abbrev || t?.name;
 
   return (
     <section className={h.section} aria-label={title}>
@@ -354,31 +341,32 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
         to={insights}
         moreLabel="All picks and results"
       />
-      {record}
+      {/* The last seven days of recommended picks, whole, before anything is asked of the reader. */}
+      <WeekRecord recent={recent} to={insights} />
 
-      {/* Nothing recommended but leans to show: one short line in place of the empty box, then the leans. */}
-      {showLeans ? (
-        <p className={h.sectionNote}>
-          <b className={h.noteLead}>No bet clears the bar yet.</b>{' '}
-          These are the ratings’ strongest leans, tracked and graded but not recommended.
-        </p>
-      ) : (
-        <div className={shown.length === 1 && inPlay.length > 0 ? h.picksPair : h.picksStack}>
-          {inPlayFirst && <HomeInPlay picks={inPlay} />}
+      {inPlayFirst && <HomeInPlay picks={inPlay} />}
 
-          {board === undefined
-            ? <div className={h.skeleton} aria-busy="true" />
-            : (cards || (inPlay.length > 0 ? null : nothingYet))}
-
-          {!inPlayFirst && <HomeInPlay picks={inPlay} />}
-        </div>
+      <GroupHead
+        tone="pick"
+        title="Recommended picks"
+        count={loaded ? (recommended.length === 0 ? 'none right now' : `${recommended.length} to play`) : null}
+        note="What we would bet this week. Each one clears our bar on its record, and its reasons are on the card."
+      />
+      {!loaded
+        ? <div className={h.skeleton} aria-busy="true" />
+        : (cards || (
+          <div className={h.empty}>
+            <b>{total === 0 ? `No picks yet for ${week || 'this week'}` : 'No bet clears the bar right now'}</b>
+            {total === 0
+              ? 'Picks are recommended and locked inside three days of kickoff, once enough books have posted lines.'
+              : 'Nothing on the board has a record behind it strong enough to recommend. The leans below are tracked and graded, not picks.'}
+          </div>
+        ))}
+      {recommended.length > shown.length && (
+        <p className={h.sectionNote}><Link to={insights}>{`See all ${recommended.length} picks`}</Link></p>
       )}
 
-      {showLeans && (
-        <Rail label="Leans" cap={6}>
-          {leans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} compact />)}
-        </Rail>
-      )}
+      {!inPlayFirst && <HomeInPlay picks={inPlay} />}
 
       {recommended.some((p) => draftLabel(p)) && (
         <p className={h.sectionNote}>
@@ -388,18 +376,24 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
         </p>
       )}
 
-      {weekCount > 0 && weekCount < 3 && (
-        <p className={h.sectionNote}>
-          {weekCount === 1 ? 'One pick clears' : 'Two picks clear'} the bar this week. A pick is only
-          recommended when a book’s price beats the market’s fair price by 1.5% or more, so some weeks are short.
-        </p>
-      )}
+      <EarlyPicks early={board?.early || []} nameOf={teamName} when={kickoffShort} to={insights} />
 
-      {!record && card !== null && recommended.length > 0 && inPlay.length === 0 && (
-        <p className={h.fine}>
-          No results yet. Each pick is locked at its line, price and book, then graded against the final score and the closing line.
-        </p>
+      {(homeLeans.length > 0 || hasLeanRecord) && (
+        <GroupHead
+          tone="lean"
+          title="Leans"
+          count={homeLeans.length > 0 ? `${homeLeans.length} this week` : null}
+          note="The side we prefer in the other games and markets. Tracked and graded, not recommended bets."
+        />
       )}
+      {homeLeans.length > 0 && (
+        <Rail label="Leans" cap={6}>
+          {homeLeans.slice(0, LEAN_MAX).map((p) => <LeanTile key={p.id} pick={p} to={insights} compact />)}
+        </Rail>
+      )}
+      <LeanHits recent={recent} />
+
+      {total > 0 && <ExploreLinks links={[{ to: insights, label: 'Every game, pick by pick' }, { to: buildPath('/games'), label: 'This week’s games' }]} />}
     </section>
   );
 }

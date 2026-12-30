@@ -44,7 +44,7 @@ import { getNbaSeasonRatings } from './nbaSeasonRatings.js';
 import { saveLineSnapshots, lockRecommended } from './nbaPicksStore.js';
 import { getNbaModel } from './nbaModel.js';
 import { gameModelContext, finalsForModel } from '../../src/features/nba/picks/v2/modelContext.js';
-import { recordLines } from './lineHistory.js';
+import { recordLines, earlyPicksFor } from './lineHistory.js';
 
 // v10: KV cache keys are namespaced by NBA_MODEL_VERSION. A model bump
 // (e.g., v2.0.0 → v2.1.0) automatically invalidates all prior cached
@@ -552,6 +552,15 @@ export async function buildNbaPicksBoard(opts = {}) {
 
     const upcomingIds = new Set(upcoming.map((g) => String(g.gameId)));
     freshBoard.startedPicks = await startedPicksFor(freshBoard, upcomingIds);
+    // v3.5.0: early picks, each with where it stands against the number on the board now.
+    const teamOf = (t) => (t ? { slug: t.slug || null, name: t.name || null, abbrev: t.abbrev || t.shortName || null, logo: t.logo || null } : null);
+    freshBoard.early = await Promise.race([
+      earlyPicksFor('nba', enriched.map((g) => ({
+        gameId: g.gameId, startTime: g.startTime, spreadHome: g.market?.pregameSpread ?? null, total: g.market?.pregameTotal ?? null,
+        home: teamOf(g.teams?.home), away: teamOf(g.teams?.away),
+      }))),
+      new Promise((r) => setTimeout(() => r([]), 3000)),
+    ]);
 
     const freshCount = boardSize(freshBoard);
     console.log(
