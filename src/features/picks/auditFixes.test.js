@@ -263,4 +263,15 @@ describe('the calibration job', () => {
     expect(tests.season_total.nba).toMatchObject({ picks_agree: { won: 1, lost: 0 }, leans_disagree: { won: 0, lost: 1 } });
     expect(buildSignalScorecard([]).tests).toEqual({});
   });
+
+  it('grades college winner calls apart when our ratings disagreed or made the call', () => {
+    const ml = (winModel, over = {}) => row({ sport: 'ncaam', tier: 'tracking', market_type: 'moneyline', selection_side: 'home', bet_score_components: { winModel }, ...over });
+    const tests = buildShadowTests([
+      ml({ p: 0.71 }), ml({ p: 0.64 }, { status: 'lost', units: -1 }),
+      ml({ p: 0.44, disagrees: true }), ml({ p: 0.47, disagrees: true }, { status: 'lost', units: -1 }),
+      ml({ p: 0.66, called: true }),
+      row({ sport: 'ncaam', tier: 'tracking', market_type: 'moneyline' }), // saved before the win model: not counted
+    ]);
+    expect(tests.model_disagrees.ncaam).toMatchObject({ rest: { won: 1, lost: 1 }, flagged: { won: 1, lost: 1 }, no_line: { won: 1, lost: 0 } });
+  });
 });

@@ -89,9 +89,9 @@ export async function getNcaamRatings({ now = new Date(), force = false } = {}) 
   try {
     const { results, days, missing } = await loadSeasonResults({ now });
     const ratings = buildRatings(results);
-    // Shadow: the same finals, each team starting from last season. Never fails the build.
+    // The same finals, each team starting from last season: what the board projects from (v2.3.0). Never fails the build.
     let winRatings = null;
-    try { winRatings = buildRatings(results, WIN_RATING_PARAMS, WIN_PRIOR); } catch (err) { console.warn('[ncaamResults] win ratings failed:', err?.message); }
+    try { winRatings = { ...buildRatings(results, WIN_RATING_PARAMS, WIN_PRIOR), daysLoaded: days, daysMissing: missing, asOf: new Date().toISOString() }; } catch (err) { console.warn('[ncaamResults] win ratings failed:', err?.message); }
     memo = { at: Date.now(), ratings: { ...ratings, daysLoaded: days, daysMissing: missing, asOf: new Date().toISOString() }, winRatings, days, missing };
   } catch (err) {
     console.warn('[ncaamResults] ratings failed:', err?.message);

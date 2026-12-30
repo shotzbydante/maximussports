@@ -38,7 +38,7 @@ const TABS = [
 const NOTE = {
   overall: 'Our strongest call on each game, whichever market it is in.',
   runline: 'A side against the spread, ranked by conviction. A recommended side wins more often than not at the number one book is hanging; a lean is the side Maximus ratings prefer against the line.',
-  moneyline: 'The team most likely to win each game, from every book with the vig removed, likeliest first. Called for the record, never recommended: a better price does not make a team likelier to win.',
+  moneyline: 'The team most likely to win each game, from every book with the vig removed, likeliest first. Called for the record, never recommended: a better price does not make a team likelier to win. Where no book has a moneyline yet, the call comes from Maximus ratings, and a call our ratings would make the other way is marked.',
   total: 'Over or under, ranked by conviction. A recommended total wins more often than not at the number one book is hanging; a lean is Maximus ratings’ projected score against the posted total.',
 };
 
@@ -48,7 +48,10 @@ function Row({ pick, rank, showMarket }) {
   const recommended = isRecommended(pick);
   const held = HELD_BACK[pick.lowSignalReason];
   const thin = pick.lowSignalReason === 'thin_value';
-  const winner = pick.lowSignalReason === 'winner_only';
+  // A winner call: the market's team, or our ratings' team when no book has the game (v2.3.0).
+  const ours = pick.lowSignalReason === 'model_winner';
+  const winner = pick.lowSignalReason === 'winner_only' || ours;
+  const disagrees = pick.market?.type === 'moneyline' && pick.betScore?.components?.winModel?.disagrees === true;
   const why = whyOf(pick);
   const price = pick.lock?.price ?? pick.market?.priceAmerican;
   const book = pick.lock?.book || pick.book?.title;
@@ -65,8 +68,10 @@ function Row({ pick, rank, showMarket }) {
           {showMarket && <span className={h.chip}>{MARKET_NAME[pick.market?.type] || 'Pick'}</span>}
           {recommended && <span className={`${h.chip} ${h.chipUp}`}>Recommended{pick.displayMetrics?.hitProbabilityValue ? `, ${pick.displayMetrics.hitProbabilityValue} to win` : ''}</span>}
           {!recommended && thin && <span className={`${h.chip} ${h.chipUp}`}>Thin value {evText(pick.ev)}</span>}
-          {!recommended && winner && <span className={h.chip}>{pick.displayMetrics?.hitProbabilityValue ? `${pick.displayMetrics.hitProbabilityValue} to win` : 'Most likely winner'}</span>}
+          {!recommended && winner && <span className={h.chip}>{pick.displayMetrics?.hitProbabilityValue ? `${ours && pick.modelProb > 0.99 ? '99%+' : pick.displayMetrics.hitProbabilityValue} to win` : 'Most likely winner'}</span>}
           {!recommended && !thin && !winner && <span className={h.chip}>Lean</span>}
+          {!recommended && disagrees && <span className={`${h.chip} ${h.chipWarn}`}>Maximus disagrees</span>}
+          {!recommended && ours && <span className={h.chip}>Our ratings, no moneyline yet</span>}
           {!recommended && held && <span className={`${h.chip} ${h.chipWarn}`}>{held}</span>}
         </span>
       </div>
@@ -79,7 +84,7 @@ function Row({ pick, rank, showMarket }) {
         <NcaamEvidenceFold pick={pick} withStats label="The numbers behind it" className={ev.rowMore} />
         <InjuryNote row sport="ncaam" away={m.awayTeam} home={m.homeTeam} gameId={pick.gameId} surface="ncaam_every_game" />
       </div>
-      <div className={h.evSlip}><SlipButton pick={pick} sport="ncaam" surface="ncaam_every_game" lean={!recommended} /></div>
+      <div className={h.evSlip}>{!ours && <SlipButton pick={pick} sport="ncaam" surface="ncaam_every_game" lean={!recommended} />}</div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );

@@ -115,7 +115,8 @@ export function createNcaamConnector(deps = {}) {
       const tomorrow = (next?.games || []).filter((g) => g.status === 'upcoming' && !seen.has(String(g.gameId)));
       return { games: [...today, ...tomorrow], today, tomorrow, date, asOf: d.now() };
     }),
-    ratings: () => once('ratings', async () => (await d.getRatings().catch(() => null))?.ratings || null),
+    // The ratings the board projects from: last season carried in (winModel.js), or this season alone if those are missing.
+    ratings: () => once('ratings', async () => { const r = await d.getRatings().catch(() => null); return r?.winRatings || r?.ratings || null; }),
     rankings: () => once('rankings', async () => (await d.getRankings().catch(() => null))?.rankings || []),
     record: () => once('record', async () => {
       const card = await d.getScorecard().catch(() => null);
@@ -477,7 +478,7 @@ async function getGame(input, ctx) {
   const { away, home } = game.teams;
   if (ratings?.teamCount) {
     fact.maximus_ratings = [ratingFact(away, ratings.teams[away.slug], ratings.teamCount), ratingFact(home, ratings.teams[home.slug], ratings.teamCount)];
-    fact.ratings_note = 'Points better than an average Division I team, from this season\'s scores, adjusted for opponents. No injuries or lineups in them.';
+    fact.ratings_note = 'Points better than an average Division I team, from this season\'s scores with each team starting from where it finished last season, adjusted for opponents. No injuries or lineups in them.';
   }
   const { open } = openCalls(board, ctx);
   if (detail?.projection && !open) {
@@ -559,7 +560,7 @@ async function getTeam(input, ctx) {
     record: hit?.team.record || poll?.recordSummary || null,
     ap_rank: hit?.team.rank ?? poll?.rank ?? 'unranked',
     maximus_rating: r && ratings ? ratingFact({ name }, r, ratings.teamCount) : 'Not enough games this season to rate.',
-    ratings_note: 'Points better than an average Division I team, from this season\'s scores, adjusted for opponents. No injuries or lineups in it.',
+    ratings_note: 'Points better than an average Division I team, from this season\'s scores with each team starting from where it finished last season, adjusted for opponents. No injuries or lineups in it.',
     games: all.length ? all.map((h) => gameFact(h.game)) : 'No game today or tomorrow.',
     not_available: 'Maximus has no injury report, roster or schedule beyond today for college basketball.',
     as_of: stamp(asOf),
