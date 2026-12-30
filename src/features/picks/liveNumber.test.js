@@ -104,3 +104,34 @@ describe('the sports\u2019 wrappers', () => {
     expect(nflLiveNumber(pick, { pregameTotal: 45 }, null)).toMatchObject({ status: 'open', now: { line: 45, book: null } });
   });
 });
+
+import { liveNumberShort, liveForSlip } from './liveNumber.js';
+import { slipSnapshot } from '../slip/pickRef.js';
+import { nowNote } from '../slip/slipFormat.js';
+
+describe('tables and the bet slip', () => {
+  const pick = {
+    id: 'ncaam-1-runline-away', gameId: '1', tier: 'tier2',
+    market: { type: 'runline', line: -1.5, priceAmerican: -120 }, selection: { side: 'away', label: 'Davidson -1.5' },
+    book: { title: 'BetRivers' }, lock: { line: -1.5, price: -120, book: 'BetRivers', lockedAt: '2026-12-30T00:33:14Z' },
+    matchup: { startTime: '2026-12-31T00:00Z' },
+  };
+  const gone = liveNumber(pick, [book('FanDuel', 3.5, -105, -115)]);
+  const open = liveNumber(pick, [book('BetRivers', 1.5, -105, -118)]);
+
+  it('says in a few words where a moved number stands, and nothing while it is still there', () => {
+    expect(liveNumberShort(pick, gone)).toBe('Number gone, best now -3.5 (-115) at FanDuel');
+    expect(liveNumberShort(pick, open)).toBeNull();
+    expect(liveNumberShort(pick, null)).toBeNull();
+  });
+
+  it('saves the locked ticket with the number that was on offer beside it', () => {
+    const snap = slipSnapshot(pick, 'ncaam', { now: liveForSlip(pick, gone) });
+    expect(snap).toMatchObject({ label: 'Davidson -1.5', line: -1.5, price: -120, book: 'BetRivers', locked_at: '2026-12-30T00:33:14Z' });
+    expect(snap.now).toEqual({ status: 'gone', line: -3.5, price: -115, book: 'FanDuel', points: 2, quote: '-3.5 (-115)' });
+    expect(nowNote(snap)).toBe('Our locked number. When you saved it the best on offer was -3.5 (-115) at FanDuel, 2 points worse.');
+    expect(nowNote(slipSnapshot(pick, 'ncaam', { now: liveForSlip(pick, open) }))).toBeNull();
+    expect(slipSnapshot({ ...pick, lock: null }, 'ncaam').now).toBeUndefined();
+    expect(nowNote({ label: 'Old item' })).toBeNull();
+  });
+});

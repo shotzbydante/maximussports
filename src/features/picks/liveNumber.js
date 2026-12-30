@@ -107,3 +107,21 @@ export function liveNumberText(pick, live) {
 
 /** Sort key: picks a reader can still bet first, then the ones whose number is gone. */
 export const liveRank = (live) => (live?.status === 'gone' ? 1 : 0);
+
+/** A few words for a table row or a chip: null while the locked number is still on offer. */
+export function liveNumberShort(pick, live) {
+  if (!live || live.status === 'open') return null;
+  const quote = writeQuote(pick, live.now);
+  return `${live.status === 'gone' ? 'Number gone' : 'Line moved'}, best now ${quote}${live.now.book ? ` at ${live.now.book}` : ''}`;
+}
+
+/** What a saved slip keeps about the number on offer when the pick was saved. */
+export function liveForSlip(pick, live) {
+  if (!live) return null;
+  return {
+    status: live.status,
+    line: live.now.line, price: live.now.price, book: live.now.book,
+    points: live.points,
+    quote: writeQuote(pick, live.now),
+  };
+}

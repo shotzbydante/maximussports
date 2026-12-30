@@ -201,7 +201,7 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
             freePicks={lead.length}
           />
         )}
-        {total > 0 && <NcaamEveryGame picks={board.fullSlatePicks || []} valueFloor={board.meta?.model?.evThresholds?.thin} />}
+        {total > 0 && <NcaamEveryGame picks={board.fullSlatePicks || []} valueFloor={board.meta?.model?.evThresholds?.thin} liveOf={(p) => ncaamLiveNumber(p, detailById.get(String(p.gameId)))} />}
       </>
     );
   }

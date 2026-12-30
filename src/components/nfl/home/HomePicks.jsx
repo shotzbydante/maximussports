@@ -23,7 +23,7 @@ import { Matchup } from './NflTeamTag';
 import { SectionHead, Rail, ScoreRing, ModelMarketBars } from './HomeParts';
 import { kickoffShort } from './format';
 import HomeEveryGame from './HomeEveryGame';
-import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans, lockedGames, draftLabel } from './pickHelpers';
+import { MARKET, HELD_BACK, score, byConviction, pickedTeam, whyShortOf, sentence, freeLeans, lockedGames, draftLabel, nflLiveNumber } from './pickHelpers';
 import { useAuth } from '../../../context/AuthContext';
 import { GateStart } from '../../common/GatedContent';
 import { trackSignupCtaClicked } from '../../../analytics/onboarding';
@@ -313,6 +313,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
             picks={board.fullSlatePicks || [...recommended, ...leans]}
             valueFloor={board.meta?.model?.evThresholds?.thin}
             recommendBar={board.meta?.model?.evThresholds?.tier3}
+            liveOf={(p) => nflLiveNumber(p, gameFor(p)?.market, fairById.get(String(p.gameId)) || null)}
           />
         )}
       </>

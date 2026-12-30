@@ -11,6 +11,7 @@
  * clicked, or the panels swiped on a touch screen; the two stay in sync.
  */
 
+import { liveNumberShort } from '../../../features/picks/liveNumber';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import NflLogo from '../NflLogo';
 import { Matchup, TeamText } from './NflTeamTag';
@@ -44,7 +45,7 @@ function tabNote(key, floor, bar) {
 }
 const MARKET_NAME = { runline: 'Spread', moneyline: 'Moneyline', total: 'Over/under' };
 
-function Row({ pick, rank, showMarket }) {
+function Row({ pick, rank, showMarket, liveOf = null }) {
   const m = pick.matchup || {};
   const team = pickedTeam(pick);
   const recommended = isRecommended(pick);
@@ -54,7 +55,10 @@ function Row({ pick, rank, showMarket }) {
   const valueHeld = pick.market?.type === 'moneyline' && Boolean(held) && typeof pick.ev === 'number' && pick.ev > 0;
   const price = pick.lock?.price ?? pick.market?.priceAmerican;
   const book = pick.lock?.book || pick.book?.title;
-  const priceText = [pick.market?.type !== 'moneyline' ? fmtOdds(price) : '', book ? `at ${book}` : ''].filter(Boolean).join(' ');
+  // A locked pick: its price is the one we took. What is on offer now is said beside it when it has moved.
+  const live = recommended && liveOf ? liveOf(pick) : null;
+  const moved = liveNumberShort(pick, live);
+  const priceText = [live ? 'locked' : '', pick.market?.type !== 'moneyline' ? fmtOdds(price) : '', book ? `at ${book}` : ''].filter(Boolean).join(' ');
   const why = oneLiner(pick);
 
   return (
@@ -68,9 +72,11 @@ function Row({ pick, rank, showMarket }) {
         </span>
         <span className={h.chipRow}>
           {showMarket && <span className={h.chip}>{MARKET_NAME[pick.market?.type] || 'Pick'}</span>}
-          {recommended && (
-            <span className={`${h.chip} ${h.chipUp}`}>Recommended{pick.displayMetrics?.edgeValue ? ` ${pick.displayMetrics.edgeValue}` : ''}</span>
+          {recommended && live?.status !== 'gone' && (
+            <span className={`${h.chip} ${h.chipUp}`}>Recommended{pick.displayMetrics?.edgeValue ? ` ${pick.displayMetrics.edgeValue}${live ? ' at lock' : ''}` : ''}</span>
           )}
+          {recommended && live?.status === 'gone' && <span className={h.chip}>Locked pick</span>}
+          {moved && <span className={`${h.chip} ${h.chipWarn}`}>{live.status === 'gone' ? 'Number gone' : 'Line moved'}</span>}
           {!recommended && thin && <span className={`${h.chip} ${h.chipUp}`}>Thin value {evText(pick.ev)}</span>}
           {!recommended && !thin && valueHeld && <span className={h.chip}>Value {evText(pick.ev)}</span>}
           {!recommended && !thin && !valueHeld && <span className={h.chip}>Lean</span>}
@@ -84,18 +90,19 @@ function Row({ pick, rank, showMarket }) {
       </div>
 
       <div className={h.evWhy}>
+        {moved && <p className={ev.rowWhy}><b>{moved}.</b> The reason below is from when we locked it.</p>}
         {why && <p className={ev.rowWhy}><TeamText text={why} abbrev size={14} /></p>}
         <NflEvidenceFold pick={pick} withStats label="All the numbers behind it" className={ev.rowMore} />
         <InjuryNote row sport="nfl" away={m.awayTeam} home={m.homeTeam} surface="nfl_every_game" />
       </div>
 
-      <div className={h.evSlip}><SlipButton pick={pick} sport="nfl" surface="nfl_every_game" lean={!recommended} /></div>
+      <div className={h.evSlip}><SlipButton pick={pick} sport="nfl" surface="nfl_every_game" lean={!recommended} live={live} /></div>
       <div className={h.evScore}><ScoreRing value={score(pick)} small /></div>
     </li>
   );
 }
 
-export default function HomeEveryGame({ picks, valueFloor = VALUE_FLOOR, recommendBar = 0.015 }) {
+export default function HomeEveryGame({ picks, valueFloor = VALUE_FLOOR, recommendBar = 0.015, liveOf = null }) {
   const [active, setActive] = useState(0);
   const scroller = useRef(null);
   const tabRefs = useRef([]);
@@ -227,7 +234,7 @@ export default function HomeEveryGame({ picks, valueFloor = VALUE_FLOOR, recomme
                 )
               ) : (
                 <ol className={`${h.card} ${h.cardFlush} ${h.evList}`}>
-                  {rows.map((p, n) => <Row key={p.id} pick={p} rank={n + 1} showMarket={t.key === 'overall'} />)}
+                  {rows.map((p, n) => <Row key={p.id} pick={p} rank={n + 1} showMarket={t.key === 'overall'} liveOf={liveOf} />)}
                 </ol>
               )}
             </div>

@@ -272,7 +272,7 @@ export default function HomePickCard({ pick, game, fair = null, rank, to, asOf, 
           {!lock && draftLabel(pick) && <span>{draftLabel(pick)}. Can change until then.</span>}
         </span>
         <span className={slip.footActions}>
-          <SlipButton pick={pick} sport="nfl" surface={'nfl_ticket'} />
+          <SlipButton pick={pick} sport="nfl" surface={'nfl_ticket'} live={live} />
           {to && (
             <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'nfl', surface: 'nfl_home', pick, rank })}>
               Full breakdown

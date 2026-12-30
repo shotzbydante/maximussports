@@ -1,14 +1,15 @@
 import { useSlip } from '../../features/slip/useSlip';
+import { liveForSlip } from '../../features/picks/liveNumber';
 import s from './slip.module.css';
 
 /**
  * Add a pick to the bet slip, or take it off. The same button in every sport.
  */
-export default function SlipButton({ pick, sport, surface, lean = false, className = '' }) {
+export default function SlipButton({ pick, sport, surface, lean = false, live = null, className = '' }) {
   const { add, remove, has } = useSlip();
   if (!pick?.id) return null;
   const on = has(sport, String(pick.id));
-  const toggle = () => (on ? remove(sport, String(pick.id), { surface }) : add(pick, sport, { surface, lean }));
+  const toggle = () => (on ? remove(sport, String(pick.id), { surface }) : add(pick, sport, { surface, lean, now: liveForSlip(pick, live) }));
   return (
     <button
       type="button"

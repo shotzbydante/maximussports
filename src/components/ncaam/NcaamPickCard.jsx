@@ -188,7 +188,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
           {!recommended && <span>{compact ? 'A lean, still graded.' : 'Lower conviction. Tracked and graded, not a recommended bet.'}</span>}
         </span>
         <span className={slip.footActions}>
-          <SlipButton pick={pick} sport="ncaam" surface={surface} />
+          <SlipButton pick={pick} sport="ncaam" surface={surface} live={live} />
           {to && (
             <Link to={to} className={h.footLink} onClick={() => trackPickOpen({ sport: 'ncaam', surface, pick, rank })}>
               Full breakdown

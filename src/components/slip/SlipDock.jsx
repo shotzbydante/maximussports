@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useSlip } from '../../features/slip/useSlip';
 import { useOptionalAuth } from '../../context/AuthContext';
 import { getRouteAccess } from '../../hooks/useAuthGate';
-import { SPORT_LABEL, matchupText, parlayPrice, pickLine } from '../../features/slip/slipFormat';
+import { SPORT_LABEL, matchupText, nowNote, parlayPrice, pickLine } from '../../features/slip/slipFormat';
 import { track } from '../../analytics/index';
 import s from './slipDock.module.css';
 
@@ -86,6 +86,7 @@ export default function SlipDock() {
                   <div className={s.itemText}>
                     <b>{pickLine(it)}</b>
                     <span>{matchupText(it)}</span>
+                    {nowNote(it) && <span>{nowNote(it)}</span>}
                     <span className={s.itemMeta}>
                       <span className={s.sport}>{SPORT_LABEL[it.sport] || it.sport}</span>
                       {[shortTime(it.start_time), it.book].filter(Boolean).join(' · ')}
