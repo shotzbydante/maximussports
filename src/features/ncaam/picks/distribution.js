@@ -6,11 +6,12 @@
  * market's own number, cut into whole points so a whole-number line can
  * push. Every probability is split into win / push / lose.
  *
- * The two spreads below are the working values for the 2026-27 season.
- * They are NOT fitted on our own data yet: there is no closing-line history
- * in the app for college basketball. Both are set on the wide side, which
- * makes a half point worth a little less and so recommends fewer bets. Fit
- * them against `ncaam_line_snapshots` once a few hundred games have closed.
+ * The two spreads below were measured on Dec 30, 2026 against closing lines
+ * from 2011-12 to 2026-27: 72,829 spreads (11.04) and 57,092 totals (16.8).
+ * The total's was 13.5 until ncaam-picks-v2.4.0, a guess, and it made a
+ * better number on a total look more valuable than it is. Measured: a total
+ * a point and a half better than the close wins 53.6%, two points 54.8%; a
+ * spread one point better 54.0%, a point and a half 55.9%.
  */
 
 import { normalCdf } from '../../nfl/picks/nflModel.js';
@@ -24,7 +25,7 @@ export const DIST = Object.freeze({
   /** Std dev of the final margin around the closing spread. */
   marginSd: 11.0,
   /** Std dev of the final total around the closing total. */
-  totalSd: 13.5,
+  totalSd: 16.8,
 });
 
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }

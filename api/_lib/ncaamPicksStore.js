@@ -136,13 +136,13 @@ export async function getNcaamPicks({ from, to = from }) {
 }
 
 /**
- * Save the consensus for each game still to tip off. The last snapshot
+ * Save the consensus for each game still to tip off: { gameId, startTime, market }, on the board or not. The last snapshot
  * before tip-off is the closing line. Needs docs/ncaam-picks-migration.sql;
  * without it nothing is saved and picks are graded without closing-line value.
  */
-export async function saveLineSnapshots(byGame = [], { now = new Date() } = {}) {
+export async function saveLineSnapshots(games = [], { now = new Date() } = {}) {
   const rows = [];
-  for (const g of byGame) {
+  for (const g of games) {
     const tip = Date.parse(g?.startTime || '');
     if (!Number.isFinite(tip) || tip <= now.getTime()) continue;
     const m = g.market || {};

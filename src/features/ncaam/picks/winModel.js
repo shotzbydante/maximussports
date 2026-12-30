@@ -42,6 +42,14 @@ export const WIN_SD = 10.25;
  */
 export const DISAGREE_RECORD = Object.freeze({ won: 1057, lost: 860 });
 
+/**
+ * Points the ratings total runs above the closing total (55,020 games, 2011-12 to Dec 2026, by
+ * scripts/ncaam/boxBacktest.mjs; between 0.5 and 2.4 in every season). Taken off since
+ * ncaam-picks-v2.4.0: without it 65% of total leans were overs. With it the side is still a coin
+ * flip against the close (27,068-26,745), so a total lean stays a lean.
+ */
+export const TOTAL_BIAS = 1.4;
+
 /** Games a team with no rating from last season needs before the model calls its games. */
 export const MIN_GAMES_NO_PRIOR = 5;
 
@@ -69,7 +77,11 @@ export function winProjection({ home, away, neutral = false }, winRatings, prior
   const ready = (key, t) => t.games >= MIN_GAMES_NO_PRIOR || (t.games >= 1 && !!prior?.[key]);
   if (!ready(home, h) || !ready(away, a)) return null;
   const p = projectGame({ home, away, neutral }, winRatings, { minGamesToProject: 1 });
-  return p && isNum(p.margin) ? p : null;
+  if (!p || !isNum(p.margin)) return null;
+  return {
+    ...p, total: r1(p.total - TOTAL_BIAS),
+    homePoints: r1(p.homePoints - TOTAL_BIAS / 2), awayPoints: r1(p.awayPoints - TOTAL_BIAS / 2),
+  };
 }
 
 /**

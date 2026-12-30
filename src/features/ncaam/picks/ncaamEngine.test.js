@@ -266,12 +266,12 @@ describe('buildNcaamPicks', () => {
     expect(thin.meta.heldByReason.thin_edge).toBe(1);
     // v2.2.0: one point better on the total is held too (those went 32-30; a point and a half or more went 36-27).
     const totGame = game(1, duke, kansas, [...flat, book('slowbook', { total: 146.5 })]);
-    const floors = { tier1: 0.555, tier2: 0.545, tier3: 0.525 };
-    const tot = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: { probThresholds: floors } });
+    const floors = { totalFloor: 0.52, minEv: -1 };
+    const tot = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: floors });
     expect(tot.heroPicks).toHaveLength(0);
     expect(tot.meta.heldByReason.thin_edge).toBe(1);
     // The old one-point bar is still one config value away.
-    const old = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: { minEdge: { runline: 1.5, total: 1 }, probThresholds: floors } });
+    const old = buildNcaamPicks({ games: [totGame], ratings, now: NOW, config: { minEdge: { runline: 1.5, total: 1 }, ...floors } });
     expect(old.heroPicks.map((p) => [p.id, p.tier])).toEqual([['ncaam-1-total-under', 'tier3']]);
   });
 

@@ -27,7 +27,7 @@ export function canRecord(env = process.env) {
 }
 
 /**
- * @param {'nfl'|'nba'} sport
+ * @param {'nfl'|'nba'|'ncaam'} sport
  * @param {Array<object>} games  see foldLines
  */
 export async function recordLines(sport, games = [], now = Date.now()) {
@@ -75,7 +75,7 @@ export async function recordLines(sport, games = [], now = Date.now()) {
  * @param {object} a
  * @param {(sport:string, ymd:string)=>Promise<Array>} a.finalsFor  normalized finals for an Eastern date
  */
-export async function gradeEarlyCalls({ finalsFor, now = Date.now(), limit = 400 } = {}) {
+export async function gradeEarlyCalls({ finalsFor, now = Date.now(), limit = 900 } = {}) {
   const db = getSupabaseAdmin();
   const cutoff = new Date(now - 4 * 3600e3).toISOString();
   const { data: pending, error } = await db.from('early_calls').select('*').eq('status', 'pending').lt('start_time', cutoff).order('start_time').limit(limit);
@@ -93,12 +93,12 @@ export async function gradeEarlyCalls({ finalsFor, now = Date.now(), limit = 400
     } catch (e) { console.warn(`[lineHistory] finals ${key}: ${e?.message}`); }
   }
   let graded = 0;
-  for (const c of pending) {
+  const gradeOne = async (c) => {
     const final = finals.get(`${c.sport}|${c.game_id}`);
     // A game with no final a week on was postponed or dropped: close it out so it is not asked for again.
     if (!final) {
       if (now - Date.parse(c.start_time) > 7 * 864e5) await db.from('early_calls').update({ status: 'void', graded_at: new Date(now).toISOString() }).eq('id', c.id);
-      continue;
+      return;
     }
     const col = c.market === 'total' ? 'total' : 'spread_home';
     const { data: closeRows } = await db.from('line_history').select(`${col}, captured_at`).eq('sport', c.sport).eq('game_id', c.game_id)
@@ -110,7 +110,9 @@ export async function gradeEarlyCalls({ finalsFor, now = Date.now(), limit = 400
       final_home: final.home, final_away: final.away, graded_at: new Date(now).toISOString(),
     }).eq('id', c.id);
     if (!upErr) graded += 1;
-  }
+  };
+  // A college Saturday is 300 calls at two queries each, so a few at a time.
+  for (let i = 0; i < pending.length; i += 12) await Promise.all(pending.slice(i, i + 12).map(gradeOne));
   return { ok: true, graded, pending: pending.length - graded };
 }
 
@@ -118,9 +120,16 @@ export async function gradeEarlyCalls({ finalsFor, now = Date.now(), limit = 400
 export async function earlySummary({ since = '2026-12-30' } = {}) {
   try {
     const db = getSupabaseAdmin();
-    const { data, error } = await db.from('early_calls').select('sport, market, gap, status, close_status, clv').in('status', ['won', 'lost', 'push']).gte('created_at', since).limit(5000);
-    if (error) return null;
-    return summarizeEarly(data || []);
+    const rows = [];
+    // The API returns a thousand rows at most; college alone passes that in a week.
+    for (let page = 0; page < 30; page += 1) {
+      const { data, error } = await db.from('early_calls').select('id, sport, market, gap, status, close_status, clv').in('status', ['won', 'lost', 'push']).gte('created_at', since)
+        .order('id', { ascending: true }).range(page * 1000, page * 1000 + 999);
+      if (error) return null;
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return summarizeEarly(rows);
   } catch { return null; }
 }
 
