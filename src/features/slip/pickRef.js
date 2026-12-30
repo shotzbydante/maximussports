@@ -28,7 +28,7 @@ export function slateDateOf(startTime, fallback = null) {
 /**
  * @param {object} pick   a board pick, any sport
  * @param {string} sport  'nfl' | 'nba' | 'ncaam' | 'mlb'
- * @param {{ lean?: boolean, slateDate?: string }} [opts]
+ * @param {{ lean?: boolean, slateDate?: string, now?: object }} [opts]  now: the number on offer when a locked pick is saved (liveForSlip)
  * @returns {object|null} null when the pick cannot be identified
  */
 export function pickRef(pick, sport, { lean = false, slateDate = null } = {}) {
@@ -60,8 +60,12 @@ export function slipSnapshot(pick, sport, opts) {
   if (!ref) return null;
   const sections = pick.rationale?.sections;
   const bullets = pick.rationale?.bullets;
+  const lock = pick.lock || null;
   return {
     ...ref,
+    // A locked pick is saved as the ticket we grade, with the number that was on offer at that moment beside it.
+    ...(lock ? { line: lock.line ?? ref.line, price: lock.price ?? ref.price, book: lock.book || ref.book, locked_at: lock.lockedAt ?? null } : {}),
+    ...(opts?.now ? { now: opts.now } : {}),
     conviction: pick.conviction?.score ?? null,
     win_chance: pick.outcome?.prob ?? null,
     why: pick.why ?? pick.outcome?.why ?? null,

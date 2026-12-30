@@ -70,3 +70,14 @@ export function pickLine(item) {
   const price = fmtPrice(item.price);
   return [item.label || 'Pick', price ? `(${price})` : null].filter(Boolean).join(' ');
 }
+
+/**
+ * For a pick saved after its locked number had moved: what was on offer then.
+ * "Our locked number. When you saved it the best on offer was -3.5 (-115) at FanDuel, 2 points worse."
+ */
+export function nowNote(item) {
+  const n = item?.now;
+  if (!n || !n.quote || n.status === 'open') return null;
+  const gap = typeof n.points === 'number' && n.points > 0 ? `, ${n.points === 0.5 ? 'half a point' : n.points === 1 ? '1 point' : `${n.points} points`} worse` : '';
+  return `Our locked number. When you saved it the best on offer was ${n.quote}${n.book ? ` at ${n.book}` : ''}${gap}.`;
+}

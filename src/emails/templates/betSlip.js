@@ -6,7 +6,7 @@
 
 import { esc, tagged } from '../kit.js';
 import { DARK, DFONT, DarkEmailShell, drow, kicker, tile, chip } from '../darkKit.js';
-import { SPORT_LABEL, matchupText, priceText, startText, winChanceText, slipSummary } from '../../features/slip/slipFormat.js';
+import { SPORT_LABEL, matchupText, priceText, startText, winChanceText, slipSummary, nowNote } from '../../features/slip/slipFormat.js';
 
 const CAMPAIGN = 'bet_slip';
 
@@ -26,6 +26,7 @@ function itemBlock(item, timeZone) {
     <p style="margin:12px 0 0;font-size:22px;line-height:27px;font-weight:800;letter-spacing:-0.02em;color:${DARK.up};font-family:${DFONT};">${esc(item.label || '')}</p>
     ${price ? p(esc(price), { size: 13, color: DARK.text, weight: 600, mt: 2 }) : ''}
     ${facts ? p(facts, { size: 12, color: DARK.text3, mt: 6 }) : ''}
+    ${nowNote(item) ? p(esc(nowNote(item)), { mt: 12, color: DARK.text }) : ''}
     ${item.why ? p(esc(item.why), { mt: 12, color: DARK.text }) : ''}
     ${reasoning.map((r) => p(`&bull;&nbsp;${esc(r.text)}`, { size: 13, mt: 8 })).join('')}`;
   return drow(tile(inner, { pad: '16px 16px' }), '0 16px 12px');
@@ -62,6 +63,7 @@ export function renderText({ items = [], timeZone } = {}) {
     const start = startText(it.start_time, timeZone);
     if (start) lines.push(start);
     lines.push(`${it.label}${priceText(it) ? `, ${priceText(it)}` : ''}`);
+    if (nowNote(it)) lines.push(nowNote(it));
     if (it.why) lines.push(it.why);
     for (const r of it.reasoning || []) if (r?.text && r.text !== it.why) lines.push(`- ${r.text}`);
     lines.push('');

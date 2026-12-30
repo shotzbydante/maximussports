@@ -52,8 +52,8 @@ export function useSlip() {
   const { user } = useOptionalAuth();
   const userId = user?.id ?? null;
 
-  const add = useCallback((pick, sport, { surface, lean = false } = {}) => {
-    const res = addToSlip(slipSnapshot(pick, sport, { lean }), { surface });
+  const add = useCallback((pick, sport, { surface, lean = false, now = null } = {}) => {
+    const res = addToSlip(slipSnapshot(pick, sport, { lean, now }), { surface });
     if (res.ok && userId) {
       getSupabase()?.from('slip_items')
         .upsert(toSlipRow(res.item, userId), { onConflict: 'user_id,sport,pick_key' })

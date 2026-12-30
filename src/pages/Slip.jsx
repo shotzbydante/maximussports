@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSlip, toSlipRow } from '../features/slip/useSlip';
-import { SPORT_LABEL, matchupText, priceText, startText, winChanceText, slipSummary } from '../features/slip/slipFormat';
+import { SPORT_LABEL, matchupText, priceText, startText, winChanceText, slipSummary, nowNote } from '../features/slip/slipFormat';
 import { getSupabase } from '../lib/supabaseClient';
 import { getAuthHeaders } from '../lib/authHeaders';
 import { track } from '../analytics/index';
@@ -43,6 +43,7 @@ function Item({ item, printing, onRemove }) {
           {item.conviction != null && <span><b>{item.conviction}</b> conviction</span>}
         </p>
       )}
+      {nowNote(item) && <p className={s.why}><b>{nowNote(item)}</b></p>}
       {item.why && <p className={s.why}>{item.why}</p>}
       {reasoning.length > 0 && (
         <details className={s.more} open={printing || undefined}>
