@@ -3,6 +3,9 @@
  * and the groupings behind the "Every game" tabs.
  */
 
+import { liveNumber } from '../../../features/picks/liveNumber.js';
+import { ticketProbs } from '../../../features/nfl/picks/v2/locks.js';
+import { expectedValue } from '../../../features/nfl/picks/v2/distribution.js';
 import { fmtLine } from './format.js';
 
 export const MARKET = { moneyline: 'To win', runline: 'Spread', total: 'Total' };
@@ -228,4 +231,21 @@ export function lockedGames(slate, shown = []) {
   }
   const start = (g) => Date.parse(g.matchup.startTime) || Infinity;
   return out.sort((a, b) => start(a) - start(b));
+}
+
+/**
+ * A locked pick against the best number on offer now (features/picks/liveNumber.js).
+ * @param {object} pick
+ * @param {object} market  the game's market: per-book prices and the consensus
+ * @param {object} [fair]  the board's fair number for the game { margin, total, homeWin }
+ */
+export function nflLiveNumber(pick, market, fair = null) {
+  if (!pick?.lock || !market) return null;
+  const priceTicket = ({ line, price }) => {
+    const p = ticketProbs({ market: pick.market?.type, side: pick.selection?.side, line, fair });
+    if (!p || !(p.win + p.lose > 0)) return null;
+    return { win: p.win / (p.win + p.lose), ev: expectedValue(p, price) };
+  };
+  const consensus = { spreadHome: market.pregameSpread ?? market.spreadHome ?? null, total: market.pregameTotal ?? market.total ?? null, moneyline: market.moneyline || null };
+  return liveNumber(pick, market.books, { consensus, priceTicket: fair ? priceTicket : null });
 }

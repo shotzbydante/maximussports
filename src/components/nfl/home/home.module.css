@@ -299,6 +299,9 @@ a.tile:hover { border-color: rgba(11, 27, 51, 0.24); color: var(--ink); }
   background: var(--up);
   color: #fff;
 }
+/* A locked pick whose number is no longer on offer: the ticket stands, the green "bet this" does not. */
+.callGone { background: #5b6b82; }
+.callGone .callCheck { color: #5b6b82; }
 .callCheck {
   display: inline-grid;
   place-items: center;

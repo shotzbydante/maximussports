@@ -225,10 +225,10 @@ export function ncaamEvidence(pick, detail = null) {
   if (isNum(prob)) {
     stats.push(type === 'moneyline'
       ? stat(pct0(prob), 'Chance to win', 'vig removed')
-      : stat(pct1(prob), 'Win chance', hero ? 'at this number' : 'a lean, not a pick', hero ? 'up' : 'quiet'));
+      : stat(pct1(prob), 'Win chance', hero ? (pick.lock ? 'at the locked number' : 'at this number') : 'a lean, not a pick', hero ? 'up' : 'quiet'));
   }
   if (isNum(price)) stats.push(stat(odds(price), hero ? 'Graded price' : 'Best price', book ? `at ${book}` : null));
-  if (hero && isNum(pick.ev)) stats.push(stat(`${signed(pick.ev * 100)}%`, 'Expected value', 'at this price', pick.ev > 0 ? 'up' : null));
+  if (hero && isNum(pick.ev)) stats.push(stat(`${signed(pick.ev * 100)}%`, 'Expected value', pick.lock ? 'when we locked it' : 'at this price', pick.ev > 0 ? 'up' : null));
   else if (o.record && o.record.won + o.record.lost > 0) stats.push(stat(`${o.record.won}-${o.record.lost}`, 'Sides like this', 'ratings, flatness undone'));
   else if (isNum(o.gap) && o.gap !== 0) stats.push(stat(`${r1(Math.abs(o.gap))} pts`, 'Ratings vs line', 'points apart'));
 

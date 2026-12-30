@@ -121,6 +121,8 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
   const games = gamesProp ?? ownGames ?? [];
   const gameById = new Map(games.map((g) => [String(g.gameId), g]));
   const gameFor = (p) => gameById.get(String(p.gameId)) || null;
+  // The board's fair number per game, to price what a locked pick is worth at the line on offer now.
+  const fairById = new Map((board?.byGame || []).map((g) => [String(g.gameId), g.fair || null]));
 
   const tiers = board?.tiers || {};
   const recommended = [...(tiers.tier1 || []), ...(tiers.tier2 || []), ...(tiers.tier3 || [])].sort(byConviction);
@@ -177,6 +179,7 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
           key={p.id}
           pick={p}
           game={gameFor(p)}
+          fair={fairById.get(String(p.gameId)) || null}
           rank={i + 1}
           to={full ? undefined : insights}
           asOf={board?.generatedAt}

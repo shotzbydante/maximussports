@@ -20,9 +20,10 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { NcaamLogo, TeamText } from './NcaamTeamTag';
 import { fmtLine, fmtOdds, stampShort, tipShort, teamsOf } from './ncaamFormat';
-import { HELD_BACK, MARKET_NAME, isRecommended, quoteFor, score, whyOf } from '../../features/ncaam/picks/pickHelpers';
+import { HELD_BACK, MARKET_NAME, isRecommended, ncaamLiveNumber, quoteFor, score, whyOf } from '../../features/ncaam/picks/pickHelpers';
 import { trackPickOpen } from '../../analytics/sportEvents';
 import YourBookLine from '../picks/YourBookLine';
+import LiveNumber from '../picks/LiveNumber';
 import { NcaamKeyNumbers } from './NcaamEvidence';
 import h from '../nfl/home/home.module.css';
 
@@ -65,7 +66,8 @@ function Board({ pick, q, away, home, neutral }) {
     return `${h.tCell} ${picked ? h.tCellOn : ''}`;
   };
   // The cell the call sits in shows the number the call is at, which can differ from the quote beside it.
-  const own = pick.lock?.line ?? pick.market?.line;
+  // Not for a locked call: its number was taken earlier, and this grid is the book's lines now.
+  const own = pick.lock ? null : pick.market?.line;
   const spread = (rowSide) => {
     if (on === 'runline' && side === rowSide && own != null) return fmtLine(own);
     if (on === 'runline' && own != null) return fmtLine(-own);
@@ -117,12 +119,18 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
   const pickedTeam = side === 'home' ? home : side === 'away' ? away : null;
   const price = pick.lock?.price ?? pick.market?.priceAmerican;
   const book = pick.lock?.book || pick.book?.title;
-  const priceText = pick.market?.type === 'moneyline'
-    ? (book ? `at ${book}` : '')
-    : [fmtOdds(price), book ? `at ${book}` : ''].filter(Boolean).join(' ');
+  const lock = pick.lock || null;
+  // A locked call is the ticket we took, at its time. What a reader can bet now is the line below it.
+  const live = recommended ? ncaamLiveNumber(pick, detail) : null;
+  const gone = live?.status === 'gone';
+  const lockedAt = live && lock?.lockedAt ? lockStamp(lock.lockedAt) : '';
+  const priceText = [
+    lockedAt ? `Locked ${lockedAt}:` : '',
+    pick.market?.type === 'moneyline' ? '' : fmtOdds(price),
+    book ? `at ${book}` : '',
+  ].filter(Boolean).join(' ');
   const q = quoteFor(pick, detail, game);
   const stamp = stampShort(q?.at || asOf);
-  const lock = pick.lock || null;
   const held = HELD_BACK[pick.lowSignalReason];
   const why = whyOf(pick);
   const meta = (
@@ -149,7 +157,7 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
 
       {ask ? <div className={h.boardGap} /> : meta}
 
-      <div className={h.call}>
+      <div className={`${h.call} ${gone ? h.callGone : ''}`}>
         <Check />
         <div className={h.callMain}>
           <span className={h.callLabel}>
@@ -164,18 +172,19 @@ export default function NcaamPickCard({ pick, detail, game, rank, to, asOf, surf
         </div>
       </div>
 
+      <LiveNumber pick={pick} live={live} />
       <NcaamKeyNumbers pick={pick} detail={detail} />
       {ask}
       {ask && meta}
-      {why && <p className={h.logic}><TeamText text={why} teams={teamsOf(pick)} /></p>}
+      {why && <p className={h.logic}>{live && live.status !== 'open' ? <b>When we locked it: </b> : null}<TeamText text={why} teams={teamsOf(pick)} /></p>}
       {recommended && <YourBookLine pick={pick} books={detail?.books} sport="ncaam" surface={surface} rank={rank} />}
       {children}
       {surface !== 'ncaam_game_page' && <InjuryNote sport="ncaam" away={away} home={home} gameId={pick.gameId} surface={surface} />}
 
       <div className={h.pickFoot}>
         <span className={h.footFacts}>
-          {recommended && pick.displayMetrics?.hitProbabilityValue && <b>{pick.displayMetrics.hitProbabilityValue} to win at this number</b>}
-          {recommended && lock?.lockedAt && <span>Locked {lockStamp(lock.lockedAt)}</span>}
+          {recommended && pick.displayMetrics?.hitProbabilityValue && <b>{pick.displayMetrics.hitProbabilityValue} to win at {lock ? 'the locked number' : 'this number'}</b>}
+          {recommended && lock?.lockedAt && <span>{gone ? 'Graded at the locked number' : `Locked ${lockStamp(lock.lockedAt)}`}</span>}
           {!recommended && <span>{compact ? 'A lean, still graded.' : 'Lower conviction. Tracked and graded, not a recommended bet.'}</span>}
         </span>
         <span className={slip.footActions}>

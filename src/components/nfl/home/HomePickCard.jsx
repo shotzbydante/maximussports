@@ -22,13 +22,14 @@ import { getNflTeamBySlug } from '../../../sports/nfl/teams';
 import NflLogo from '../NflLogo';
 import { fmtLine, fmtOdds, kickoffShort, stampShort } from './format';
 import { ticketSummary } from './pickSummary';
-import { draftLabel } from './pickHelpers';
+import { draftLabel, nflLiveNumber } from './pickHelpers';
 import { NflKeyNumbers } from './NflEvidence';
 import h from './home.module.css';
 import { trackPickOpen } from '../../../analytics/sportEvents';
 import { track } from '../../../analytics/index';
 import { startProCheckout, PRO_PRICE_TEXT } from '../../../features/account/upgrade';
 import YourBookLine from '../../picks/YourBookLine';
+import LiveNumber from '../../picks/LiveNumber';
 
 const MARKET = { moneyline: 'Moneyline', runline: 'Spread', total: 'Over/under' };
 
@@ -172,7 +173,7 @@ function ProEdge({ pick, mode, userId, rank }) {
   );
 }
 
-export default function HomePickCard({ pick, game, rank, to, asOf, children, proNudge = null, userId = null, ask = null }) {
+export default function HomePickCard({ pick, game, fair = null, rank, to, asOf, children, proNudge = null, userId = null, ask = null }) {
   const viewRef = usePickView(pick, 'nfl', { rank });
   const m = pick.matchup || {};
   const away = m.awayTeam;
@@ -186,9 +187,14 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
   const pickedTeam = side === 'home' ? home : side === 'away' ? away : null;
   const price = pick.lock?.price ?? pick.market?.priceAmerican;
   const book = pick.lock?.book || pick.book?.title;
-  const priceText = pick.market?.type === 'moneyline'
-    ? (book ? `at ${book}` : '')
-    : [fmtOdds(price), book ? `at ${book}` : ''].filter(Boolean).join(' ');
+  // A locked pick is the ticket we took, at its time. What a reader can bet now is the line below it.
+  const live = nflLiveNumber(pick, game?.market, fair);
+  const gone = live?.status === 'gone';
+  const priceText = [
+    live && pick.lock?.lockedAt ? `Locked ${lockStamp(pick.lock.lockedAt)}:` : '',
+    pick.market?.type === 'moneyline' ? '' : fmtOdds(price),
+    book ? `at ${book}` : '',
+  ].filter(Boolean).join(' ');
   const score = pick.conviction?.score ?? Math.round((pick.betScore?.total || 0) * 100);
   const ev = pick.displayMetrics?.edgeValue;
   // One sentence, always. The engine's longer stored reason is shown with the full numbers on the picks page.
@@ -230,7 +236,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
 
       {ask ? <div className={h.boardGap} /> : meta}
 
-      <div className={h.call}>
+      <div className={`${h.call} ${gone ? h.callGone : ''}`}>
         <Check />
         <div className={h.callMain}>
           <span className={h.callLabel}>
@@ -245,10 +251,12 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
         </div>
       </div>
 
+      <LiveNumber pick={pick} live={live} />
       <NflKeyNumbers pick={pick} />
       {ask}
       {ask && meta}
       {summary && <p className={h.logic}>{summary}</p>}
+      {/* The line above already says where the number stands; the Pro note says what an alert was worth. */}
       <ProEdge pick={pick} mode={proNudge} userId={userId} rank={rank} />
       {/* One Pro line per card: the locked-price note wins when it shows. */}
       {!(pick.lock?.move && proNudge) && <YourBookLine pick={pick} books={game?.market?.books} sport="nfl" surface="nfl_home" rank={rank} />}
@@ -259,7 +267,7 @@ export default function HomePickCard({ pick, game, rank, to, asOf, children, pro
         <span className={h.footFacts}>
           {ev && <b>{ev} expected value{lock ? ' at lock' : ''}</b>}
           {lock?.lockedAt && (
-            <span>Locked {lockStamp(lock.lockedAt)}{evMoved ? `, now ${evPct(lock.evNow)}` : ''}</span>
+            <span>{live ? (gone ? 'Graded at the locked number' : `Locked ${lockStamp(lock.lockedAt)}`) : `Locked ${lockStamp(lock.lockedAt)}${evMoved ? `, now ${evPct(lock.evNow)}` : ''}`}</span>
           )}
           {!lock && draftLabel(pick) && <span>{draftLabel(pick)}. Can change until then.</span>}
         </span>

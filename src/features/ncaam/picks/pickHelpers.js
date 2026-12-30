@@ -12,6 +12,8 @@ import {
   rankMarket, bestPerGame, rankMoneylineValue, closestMoneyline, moneylineHasValue, VALUE_FLOOR,
 } from '../../../components/nfl/home/pickHelpers.js';
 import { pickLiveStatus } from '../../nfl/picks/pickLive.js';
+import { liveNumber } from '../../picks/liveNumber.js';
+import { spreadProbs, totalProbs, expectedValue } from './distribution.js';
 
 export {
   score, isRecommended, byConviction, pickedTeam, whyOf, whyShortOf, oneLiner, evText,
@@ -170,4 +172,29 @@ export function ncaamLiveStatus(pick, game) {
     text: `${points} points so far, on pace for about ${pace} against a total of ${line}.`,
     plain: verdict === 'level' ? 'on pace to land right on the total' : pace > line ? 'on pace to go over the total' : 'on pace to stay under the total',
   };
+}
+
+/** The engine's own bar for a spread or a total: a point and a half better than the market's number (NCAAM_DEFAULT_CONFIG.minEdge). */
+const LIVE_MIN_EDGE = { runline: 1.5, total: 1.5 };
+
+/**
+ * A locked call against the best number on offer now (features/picks/liveNumber.js),
+ * priced at the market's fair number for the game. Null for a call that is not locked.
+ * @param {object} pick
+ * @param {object} detail  the board's entry for the game: books and consensus
+ */
+export function ncaamLiveNumber(pick, detail) {
+  if (!pick?.lock || !detail) return null;
+  const m = detail.market || {};
+  const side = pick.selection?.side;
+  const type = pick.market?.type;
+  const priceTicket = ({ line, price }) => {
+    let p = null;
+    if (type === 'runline' && Number.isFinite(m.fairMargin)) p = spreadProbs(m.fairMargin, side === 'home' ? line : -line, side);
+    else if (type === 'total' && Number.isFinite(m.fairTotal)) p = totalProbs(m.fairTotal, line, side);
+    else if (type === 'moneyline' && Number.isFinite(m.fairHomeWin)) { const win = side === 'home' ? m.fairHomeWin : 1 - m.fairHomeWin; p = { win, push: 0, lose: 1 - win }; }
+    if (!p || !(p.win + p.lose > 0)) return null;
+    return { win: p.win / (p.win + p.lose), ev: expectedValue(p, price) };
+  };
+  return liveNumber(pick, detail.books, { consensus: m, priceTicket, minEdge: LIVE_MIN_EDGE[type] ?? null });
 }
