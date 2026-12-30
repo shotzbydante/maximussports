@@ -17,6 +17,7 @@
  */
 import { ensureResponsibleLine } from '../../../src/features/contentStudio/voice.js';
 import { MIN_SPLIT_WINS, MIN_WINS, SITE, SPORTS, X_RESPONSIBLE, dedupe, record, summarize, teamFor, unitsText, winning } from './calledIt.js';
+import { breakEven, driverTag, whyLines } from './why.js';
 import { X_TEXT_TARGET, xLength } from './x.js';
 
 /** Only recommended picks are teased: Top Play first, then tier 2. */
@@ -55,7 +56,7 @@ export function gameCall(market, picks, away, home, teasedId) {
   const marketName = MARKET_WORD[market] === 'spread' ? 'Spread' : MARKET_WORD[market] === 'total' ? 'Over/under' : 'Moneyline';
   if (!p) return { market, marketName, call: null };
   const win = Number(p.model_prob);
-  const need = Number(p.implied_prob);
+  const need = Number(p.implied_prob) > 0 ? Number(p.implied_prob) : breakEven(p.price_american);
   return {
     market, marketName, call: callLabel(p, away, home), tier: p.tier, ...CONVICTION[p.tier],
     winChance: win > 0 ? win : null,
@@ -88,11 +89,16 @@ export async function loadTonight(db, sport, slateDate, tiers = TEASE_TIERS) {
   }));
 }
 
-/** The pick to tease: recommended, with a win chance, not started; Top Play first, then the best score. Pure. */
+/**
+ * The pick to tease: recommended, with a win chance, not started; Top Play
+ * first, then the best score. The NBA engine stores no implied chance (its
+ * picks come from a tested record, not a price gap), so the break-even is
+ * read from the price. Pure.
+ */
 export function chooseTease(picks, now = new Date()) {
   const ok = picks.filter((p) => TEASE_TIERS.includes(p.tier)
     && p.status === 'pending'
-    && Number(p.model_prob) > 0 && Number(p.implied_prob) > 0
+    && Number(p.model_prob) > 0
     && Date.parse(p.start_time) - now.getTime() > TEASE_LEAD_MS);
   ok.sort((a, b) => (TIER_RANK[a.tier] - TIER_RANK[b.tier]) || (Number(b.bet_score) - Number(a.bet_score)) || (Date.parse(a.start_time) - Date.parse(b.start_time)));
   return ok[0] ?? null;
@@ -145,7 +151,7 @@ export function buildTeaseDeck({ sport, slateDate, pick, gamePicks = null, teams
   const away = teaseTeam(pick, teams, 'away');
   const home = teaseTeam(pick, teams, 'home');
   const win = Number(pick.model_prob);
-  const need = Number(pick.implied_prob);
+  const need = Number(pick.implied_prob) > 0 ? Number(pick.implied_prob) : breakEven(pick.price_american);
   const fair = Number(pick.payload?.fair?.priceAmerican);
   // "Tonight" for a game from 4 PM Pacific on; an afternoon game is "today".
   const same = (gamePicks ?? [pick]).filter((p) => String(p.game_id) === String(pick.game_id));
@@ -185,6 +191,9 @@ export function buildTeaseDeck({ sport, slateDate, pick, gamePicks = null, teams
     fairPrice: Number.isFinite(fair) ? fair : null,
     price: pick.price_american ?? null,
     books: booksIn(pick),
+    // The engine's own read and how that kind of spot has done against the closing line.
+    reasons: whyLines(pick, 2),
+    tag: driverTag(pick),
     proof,
     link: `${SITE}${cfg.path}`,
     builtAt: now.toISOString(),
@@ -211,6 +220,7 @@ export function buildTeaseCaption(deck) {
     : `➖ ${c.marketName}: no call today`);
   lines.push(['Our read on both markets:', ...reads].join('\n'));
   lines.push([`📈 Our win chance: ${pct(deck.winChance)}`, `⚖️ What ${deck.price != null ? american(deck.price) : 'the price'} implies: ${pct(deck.breakEven)}`].join('\n'));
+  if (deck.reasons?.length) lines.push(`🧠 Why: ${deck.reasons.join(' ')}`);
   lines.push(`🔒 Locked at ${deck.lockedPt}${deck.price != null ? ` at ${american(deck.price)}` : ''}. Graded in public after the ${cfg.end}, win or lose.`);
   if (deck.proof) lines.push(`🧾 ${proofLine(deck.proof)}.`);
   lines.push('➕ Follow for the next call. Lean, recommended or Top Play, every one is labelled and graded.');
