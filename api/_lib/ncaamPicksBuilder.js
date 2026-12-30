@@ -18,7 +18,7 @@ import { buildNcaamPicks, NCAAM_DEFAULT_CONFIG, NCAAM_MODEL_VERSION } from '../.
 import { applyLocks, startedPick } from '../../src/features/ncaam/picks/locks.js';
 import { getJson, setJson } from '../_globalCache.js';
 import { getNcaamSlate, shiftDay } from './ncaamSlate.js';
-import { getNcaamRatings } from './ncaamResults.js';
+import { getNcaamRatings, WIN_PRIOR } from './ncaamResults.js';
 import { canPersist, getLockedPicks, lockPicks, saveLineSnapshots } from './ncaamPicksStore.js';
 import { todayET } from './dateWindows.js';
 import { getSignals } from './pickSignals.js';
@@ -114,7 +114,7 @@ export async function buildNcaamPicksBoard({ now = new Date() } = {}) {
     // Locks first: the nightly cap counts the picks already locked for each night.
     const startedGames = slate.games.filter((g) => g.status !== 'upcoming');
     const locks = await getLockedPicks(games.map((g) => g.gameId));
-    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals, opens, lockedHeroes: lockedHeroCounts(locks.rows) });
+    const board = buildNcaamPicks({ games, ratings: rated.ratings, now, signals, opens, lockedHeroes: lockedHeroCounts(locks.rows), winRatings: rated.winRatings || null, winPrior: WIN_PRIOR });
     const byId = new Map(games.map((g) => [String(g.gameId), g]));
     for (const g of board.byGame) g.books = slimBooks(byId.get(String(g.gameId))?.market?.books);
     board.oddsAsOf = slate.oddsAsOf ? new Date(slate.oddsAsOf).toISOString() : null;
