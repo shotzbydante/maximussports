@@ -26,8 +26,9 @@ import useGuestPass from '../../hooks/useGuestPass';
 import { SectionHead, Rail } from '../nfl/home/HomeParts';
 import { GroupHead, WeekRecord, WhyList, LeanHits, LeanTileLite, ExploreLinks } from '../picks/PicksFirst';
 import useRecent from '../../features/picks/useRecent';
+import { liveRank } from '../../features/picks/liveNumber';
 import { tipShort } from './ncaamFormat';
-import { freeCalls, isRecommended, leadCalls, leanPicks, recommendedPicks, splitByStart } from '../../features/ncaam/picks/pickHelpers';
+import { freeCalls, isRecommended, leadCalls, leanPicks, ncaamLiveNumber, recommendedPicks, splitByStart } from '../../features/ncaam/picks/pickHelpers';
 import { trackPicksBoardView } from '../../analytics/sportEvents';
 import { NcaamEvidenceFold } from './NcaamEvidence';
 import ev from '../picks/pickEvidence.module.css';
@@ -67,7 +68,15 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
   const { inPlay } = splitByStart(board, [...gameById.values()]);
   // Read once per mount: a call whose game has tipped off belongs to the in-play list, not the board.
   const [now] = useState(() => Date.now());
-  const recommended = recommendedPicks(board).filter((p) => Date.parse(p.matchup?.startTime) > now);
+  // Picks a reader can still bet come first; a locked pick whose number is gone follows, marked as such.
+  const rankOf = (p) => liveRank(ncaamLiveNumber(p, detailById.get(String(p.gameId))));
+  const recommended = recommendedPicks(board)
+    .filter((p) => Date.parse(p.matchup?.startTime) > now)
+    .map((p, i) => ({ p, i, r: rankOf(p) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.p);
+  const goneCount = recommended.filter((p) => rankOf(p) === 1).length;
+  const toPlay = recommended.length - goneCount;
   const leans = leanPicks(board);
   // Home: up to five calls, picks first, topped up with leans. Picks page: every pick, or the three best leans when there are none.
   // Signed out: the recommended picks, topped up to three with leans. The rest is behind the wall.
@@ -215,8 +224,8 @@ export default function NcaamPicks({ variant = 'home', games: gamesProp }) {
       <GroupHead
         tone="pick"
         title="Recommended picks"
-        count={loaded ? (recommended.length === 0 ? 'none right now' : `${recommended.length} to play`) : null}
-        note="What we would bet today. Each one beats the market’s number by enough to clear our bar, and its reasons are on the card."
+        count={loaded ? (recommended.length === 0 ? 'none right now' : [toPlay ? `${toPlay} to play` : null, goneCount ? `${goneCount} past ${goneCount === 1 ? 'its' : 'their'} number` : null].filter(Boolean).join(', ')) : null}
+        note="Each one beat the market’s number by enough to clear our bar when we locked it. Lines move, so every card shows the best number on offer now and says when the locked one is gone."
       />
       {!loaded
         ? <div className={h.skeleton} aria-busy="true" />
