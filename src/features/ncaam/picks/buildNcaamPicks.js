@@ -126,7 +126,7 @@ export const HOLD_REASONS = Object.freeze({
   signal_probation: 'Over their last 100, picks like this have either won less than 52.4%, which is break-even, or been beaten by the closing line. They are tracked, not recommended, until that recovers.',
   winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
-  model_winner: 'No sportsbook has posted this game yet, so this is the team Maximus ratings make likelier to win. Called for the record, not recommended.',
+  model_winner: 'No sportsbook has a price on the winner yet, so this is the team Maximus ratings make likelier to win. Called for the record, not recommended.',
 });
 
 const HOLD_SHORT = Object.freeze({
@@ -139,7 +139,7 @@ const HOLD_SHORT = Object.freeze({
   thin_market: 'Tracked, few books',
   data_gap: 'Tracked, ratings out of line',
   early_ratings: 'Tracked, too few games',
-  model_winner: 'Tracked, no line yet',
+  model_winner: 'Tracked, no moneyline yet',
   juice: 'Tracked, steep price',
   thin_edge: 'Tracked, thin edge',
   card_full: 'Tracked, card full',
@@ -220,6 +220,10 @@ export function tierForEdge(edge, kind, cfg = NCAAM_DEFAULT_CONFIG) {
   return null;
 }
 const pct = (p, d = 1) => (isNum(p) ? `${(p * 100).toFixed(d)}%` : '');
+/** "1,057-860" */
+const bigRecord = ({ won, lost }) => `${won.toLocaleString('en-US')}-${lost.toLocaleString('en-US')}`;
+/** A whole-number chance for a sentence, never "100%". */
+const pctCapped = (p) => pct(Math.min(0.99, Math.max(0.01, p)), 0);
 
 function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, reason, score, why, whyShort, bullets, modelSource, projection, consensus, gap, prob = null, outcome = null, signal = null, edge = null, confirmed = null, open = null, extra = null, winModel = null }) {
   const away = teamShape(game.teams.away);
@@ -288,7 +292,7 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       hitProbabilityValue: isNum(winShare) ? pct(winShare) : null,
       hitProbabilityDescription: kind === 'moneyline'
         ? (modelSource === 'ratings'
-          ? 'Chance this team wins the game, from Maximus ratings. No book has posted the game yet.'
+          ? 'Chance this team wins the game, from Maximus ratings. No book has a price on the winner yet.'
           : 'Chance this team wins the game, from every book with the vig removed.')
         : modelSource === 'ratings'
           ? `How often the ratings' side has covered in games like this (${CALIBRATION.games.toLocaleString('en-US')} games, ${CALIBRATION.seasons}), shrunk toward 50%.`
@@ -530,7 +534,7 @@ export function buildNcaamPicks({
             score: reason ? 0.25 : leanScore(ro.gap, ro.prob),
             why: reason === 'data_gap' ? `${why} A gap that wide usually means the ratings are missing a player.`
               : ro.strong ? `${why} With the ratings' flatness undone that is ${Math.abs(ro.gap)} points off the line; sides like this have covered ${recordText(ro.record)}.`
-                : `${why} Against the spread, the side the ratings like has covered about half the time (${recordText(ro.record)}).`,
+                : `${why} Against the spread, the side the ratings like has covered about half the time (${bigRecord(ro.record)}).`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings: ${fav} by ${by}`,
             modelSource: 'ratings', projection, consensus, gap: ro.gap, open: open('runline'),
           });
@@ -565,7 +569,7 @@ export function buildNcaamPicks({
         const other = teamOf(side === 'home' ? 'away' : 'home').name;
         // "Maximus disagrees": our ratings make the other team likelier. The call stays the market's.
         const split = model?.disagrees
-          ? ` Maximus disagrees: our ratings make ${other} ${pct(1 - model.p, 0)} to win. In games like this the market's team has still won ${recordText(DISAGREE_RECORD)}.`
+          ? ` Maximus disagrees: our ratings make ${other} ${pct(1 - model.p, 0)} to win. In games like this the market's team has still won 55% of the time (${bigRecord(DISAGREE_RECORD)}).`
           : '';
         picks.moneyline = makePick({
           game, kind: 'moneyline', side, line: null, price: offer?.price ?? null,
@@ -587,8 +591,8 @@ export function buildNcaamPicks({
           game, kind: 'moneyline', side, line: null, price: null, book: null,
           probs: { win: model.p, push: 0, lose: 1 - model.p }, ev: null, prob: model.p,
           role: 'tracking', reason: 'model_winner', score: leanScore(0, Math.min(0.6, model.p)),
-          why: `Most likely winner: ${name}, ${pct(model.p, 0)} to win by Maximus ratings (${name} by ${Math.abs(model.margin)}${neutral ? ' on a neutral floor' : ''}). No sportsbook has a price on the winner yet. Called for the record; our picks are spreads and totals.`,
-          whyShort: `${name} to win, ${pct(model.p, 0)} (our ratings)`, modelSource: 'ratings', projection, consensus,
+          why: `Most likely winner: ${name}, ${pctCapped(model.p)} to win by Maximus ratings (${name} by ${Math.abs(model.margin)}${neutral ? ' on a neutral floor' : ''}). No sportsbook has a price on the winner yet. Called for the record; our picks are spreads and totals.`,
+          whyShort: `${name} to win, ${pctCapped(model.p)} (our ratings)`, modelSource: 'ratings', projection, consensus,
           winModel: { ...model, called: true },
         });
       }

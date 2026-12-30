@@ -59,7 +59,7 @@ export default function NcaamPicks() {
             number. Moneylines are never recommended: a better price on the
             same team does not make it likelier to win. They are listed as the most likely winner, for the record.
             That call is the market’s team. Our own ratings’ chance is saved beside it and graded every week, a call
-            they would make the other way is marked “Maximus disagrees”, and a game no book has posted yet is called
+            they would make the other way is marked “Maximus disagrees”, and a game with no moneyline yet is called
             from the ratings.
           </p>
           <p className={h.prose}>
