@@ -376,7 +376,13 @@ export default function HomePicks({ variant = 'home', games: gamesProp, weekLabe
         </p>
       )}
 
-      <EarlyPicks early={board?.early || []} nameOf={teamName} when={kickoffShort} to={insights} />
+      <EarlyPicks
+        early={board?.early || []}
+        nameOf={teamName}
+        when={kickoffShort}
+        to={insights}
+        note="Totals only. Our side of the total at the early-week number, when it sat 3 or more points from our projection. From 2022 to 2026 these went 146-122 at that number and 142-130 at the close, so each one counts only while the number holds. Early spreads went 175-185, so we do not show them. Graded apart from the picks above."
+      />
 
       {(homeLeans.length > 0 || hasLeanRecord) && (
         <GroupHead

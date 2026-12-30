@@ -140,7 +140,9 @@ const STATE = {
  * projection. Each one changes with the line: once the market has moved half
  * a point or more toward our side, the early number is gone and it says so.
  */
-export function EarlyPicks({ early = [], nameOf = (t) => t?.name, when = () => '', to, max = 6 }) {
+const EARLY_NOTE = 'Our side at the opening number, when it opened 3 or more points from our projection. In replays these won 53 to 55% at the opener and about half at the close, so each one counts only while the number holds. A test since Dec 30, graded apart from the picks above.';
+
+export function EarlyPicks({ early = [], nameOf = (t) => t?.name, when = () => '', to, max = 6, note = EARLY_NOTE }) {
   if (!early.length) return null;
   const live = early.filter((e) => e.state !== 'gone').length;
   return (
@@ -149,7 +151,7 @@ export function EarlyPicks({ early = [], nameOf = (t) => t?.name, when = () => '
         tone="early"
         title="Early picks"
         count={live > 0 ? `${live} live` : 'none live'}
-        note="Our side at the opening number, when it opened 3 or more points from our projection. In replays these won 53 to 55% at the opener and about half at the close, so each one counts only while the number holds. A test since Dec 30, graded apart from the picks above."
+        note={note}
       />
       <ul className={s.earlyList}>
         {early.slice(0, max).map((e) => {
