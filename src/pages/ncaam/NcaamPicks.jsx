@@ -58,12 +58,16 @@ export default function NcaamPicks() {
             line a book forgot to move is not mistaken for value. That is why each pick names its book and its
             number. Moneylines are never recommended: a better price on the
             same team does not make it likelier to win. They are listed as the most likely winner, for the record.
+            That call is the market’s team. Our own ratings’ chance is saved beside it and graded every week, a call
+            they would make the other way is marked “Maximus disagrees”, and a game no book has posted yet is called
+            from the ratings.
           </p>
           <p className={h.prose}>
-            A lean is different. Maximus ratings score every Division I team from this season’s results, adjusted
-            for who the games were against and where they were played. Replayed on two seasons of closing lines,
-            they run flat (they make favorites too small), so their side is read with that undone. Even then they
-            beat the closing line only when they sit 8 or more points from it (139-110), too few games to bet on, so
+            A lean is different. Maximus ratings score every Division I team from this season’s results, starting
+            each team from where it finished last season and adjusted for who the games were against and where they
+            were played. Replayed on seven seasons of spreads, they land within about nine points of the final
+            margin, close to the spread itself, but their side against the spread covers half the time at any gap
+            (11,549-11,805), so
             their side is a lean. Leans carry a conviction of 25 to 49 and can never outrank a recommended pick.
           </p>
           <p className={h.prose}>

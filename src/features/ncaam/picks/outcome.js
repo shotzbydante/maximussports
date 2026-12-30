@@ -15,33 +15,41 @@
  *    by 1.3 points on average. A better moneyline price does not change
  *    whether the team wins; those picks went 12-13 and are no longer made.
  *
- * 2. Maximus ratings, when they are far from the line. Replayed on 8,982
- *    games with closing spreads (2021-22 and 2022-23, sportsdataverse/ESPN),
- *    rating teams only on games already played, the ratings carry almost
- *    no information the close does not (weight 0.07). They also run flat:
- *    projection = 0.76 + 0.684 x line, so the raw side is the underdog in
- *    most games, which is why the leans went 74-99 this season. With that
- *    slope undone, gaps of 8+ points went 139-110 (55.8%); everything
- *    else 4,209-4,384 (49.0%). 249 games over two seasons is not enough to
- *    recommend a bet on (p about 0.06), so it only ranks leans.
+ * 2. Maximus ratings, against the line. Replayed on 23,683 home-floor games
+ *    with a listed spread (2018-19 to 2022-23, 2025-26 and 2026-27 to Dec 28,
+ *    sportsdataverse/ESPN), rating teams only on games already played:
+ *
+ *    - The ratings that start each team from last season's (winModel.js, behind
+ *      the leans from v2.3.0) track the line far better than the ones that
+ *      start from zero: projection = 0.44 + 0.855 x line (was 0.90 + 0.654),
+ *      correlation 0.96 (was 0.92), miss on the final margin 8.9 points
+ *      (was 9.2; the spread itself misses by 8.7).
+ *    - Neither beats the spread. The side the ratings like, with their
+ *      flatness undone, covered 11,549-11,805 (49.5%). Gaps of 8+ points went
+ *      63-55, and 441-461 with the old ratings: the 139-110 measured on two
+ *      seasons in Dec 2026 did not hold on seven, so no gap counts as strong.
+ *
+ *    So a lean is a tracked opinion at 50%, ranked by its gap, never a pick.
  *
  * Every record is shrunk toward 50% by SHRINK_GAMES imaginary coin flips.
- * Rerun `node scripts/ncaam/backtest.mjs` after changing the ratings.
+ * Rerun `node scripts/ncaam/backtest.mjs --prior --homeOnly` after changing the ratings.
  */
 
 export const SHRINK_GAMES = 100;
 
-/** Ratings projection as a function of the closing line (scripts/ncaam/backtest.mjs). */
-export const SIDE_SCALE = Object.freeze({ intercept: 0.76, slope: 0.684 });
+/** Ratings projection as a function of the closing line (scripts/ncaam/backtest.mjs --prior --homeOnly). */
+export const SIDE_SCALE = Object.freeze({ intercept: 0.44, slope: 0.855 });
+
+/** The same for the ratings that start from zero, used only when the carried ratings are missing. */
+export const SIDE_SCALE_PLAIN = Object.freeze({ intercept: 0.9, slope: 0.654 });
 
 export const CALIBRATION = Object.freeze({
-  asOf: '2026-12-09',
-  games: 8982,
-  seasons: '2021-22, 2022-23',
-  /** Side the ratings favour against the closing spread, by rescaled gap in points. Largest first. */
+  asOf: '2026-12-29',
+  games: 23683,
+  seasons: '2018-19 to 2022-23, 2025-26, 2026-27',
+  /** Side the ratings favour against the listed spread, by rescaled gap in points. Largest first. */
   side: Object.freeze([
-    { min: 8, won: 139, lost: 110 },
-    { min: 0, won: 4209, lost: 4384 },
+    { min: 0, won: 11549, lost: 11805 },
   ]),
 });
 
@@ -65,9 +73,11 @@ export function calibratedMargin(margin, scale = SIDE_SCALE) {
  * The spread side the ratings favour and how often that side has covered.
  * @param {number} projectedMargin  ratings margin, home minus away
  * @param {number} spreadHome  consensus home line (-4.5 = home lays 4.5)
+ * @param {object} [cal]  cover records by gap
+ * @param {object} [scale]  SIDE_SCALE for the ratings the margin came from
  */
-export function ratingsSideOutcome(projectedMargin, spreadHome, cal = CALIBRATION) {
-  const margin = calibratedMargin(projectedMargin);
+export function ratingsSideOutcome(projectedMargin, spreadHome, cal = CALIBRATION, scale = SIDE_SCALE) {
+  const margin = calibratedMargin(projectedMargin, scale);
   if (!isNum(margin) || !isNum(spreadHome)) return null;
   const gap = r1(margin - -spreadHome);
   if (gap === 0) return null;

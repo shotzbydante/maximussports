@@ -165,8 +165,11 @@ export function buildSignalScorecard(rows = [], { now = new Date(), since = SIGN
  *   sharp_book      the pick's number came from a market-leading book (college)
  *   anchor          the pick still had an edge against a consensus that weights those books up (college)
  *   season_total    NBA: the season-scoring total is on the same side as the pick
+ *   model_disagrees college winner calls: our own ratings made the other team likelier (`flagged`),
+ *                   and calls made from the ratings because no book had the game (`no_line`)
  *
- * Only rows saved with a `measure` block count (v3.3.0 NBA, v3.1.0 NFL, v2.2.0 college, and later).
+ * Only rows saved with a `measure` block count (v3.3.0 NBA, v3.1.0 NFL, v2.2.0 college, and later);
+ * model_disagrees counts college winner calls saved with a `winModel` block (Dec 30, 2026 on).
  */
 export function buildShadowTests(rows = [], { since = SIGNALS_SINCE } = {}) {
   const tests = {};
@@ -180,6 +183,10 @@ export function buildShadowTests(rows = [], { since = SIGNALS_SINCE } = {}) {
   for (const row of onePerPick(rows)) {
     if (since && String(row.slate_date || '') < since) continue;
     if (!DECIDED.has(row.status)) continue;
+    const wm = row.bet_score_components?.winModel;
+    if (row.sport === 'ncaam' && row.market_type === 'moneyline' && wm && typeof wm.p === 'number') {
+      add('model_disagrees', row.sport, wm.called ? 'no_line' : wm.disagrees ? 'flagged' : 'rest', row);
+    }
     const m = row.bet_score_components?.measure;
     if (!m || typeof m !== 'object') continue;
     const hero = HERO.has(row.tier);

@@ -17,7 +17,10 @@
  *   Most likely winner a moneyline call on featured games: the team the
  *                      market makes likelier to win. Tracked, never
  *                      recommended: a better moneyline price does not make
- *                      a team likelier to win.
+ *                      a team likelier to win. When no book has the game,
+ *                      the call comes from Maximus ratings (winModel.js).
+ *                      When the ratings make the other team likelier, the
+ *                      call says so and is graded apart ("Maximus disagrees").
  *
  * College basketball has up to 150 games on a Saturday. Recommended picks
  * are looked for on every game with enough books. Leans are written for
@@ -29,8 +32,8 @@
 import { buildConsensus, priceOffers, bestOffer, priceAtLine, MARKET_PARAMS } from './market.js';
 import { impliedProb, probToAmerican } from './distribution.js';
 import { projectGame } from './ratings.js';
-import { winModelFor, winModelForSide } from './winModel.js';
-import { ratingsSideOutcome, winChance, recordText, CALIBRATION } from './outcome.js';
+import { winModelFor, winModelForSide, winProjection, DISAGREE_RECORD } from './winModel.js';
+import { ratingsSideOutcome, winChance, recordText, CALIBRATION, SIDE_SCALE, SIDE_SCALE_PLAIN } from './outcome.js';
 import { measureOf, openFor, anchorLine, SHARP_BOOKS } from '../../picks/measure.js';
 
 // 2.0.0: recommended and ranked by win chance at the number on offer; no moneyline recommendations.
@@ -39,13 +42,17 @@ import { measureOf, openFor, anchorLine, SHARP_BOOKS } from '../../picks/measure
 // 2.2.0: totals need 1.5 points like spreads (1-point totals went 32-30); at most `nightCap` recommended
 //        picks a night; every call is saved with its projection, gap and line move (picks/measure.js),
 //        and two shadow tests are logged: market moved against the pick, and a sharp-book anchor.
-export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.2.0';
+// 2.3.0: the ratings behind every lean and projection start each team from last season's (winModel.js),
+//        recalibrated on seven seasons of spreads: no ratings gap counts as strong any more (8+ went 63-55).
+//        A featured game no book has posted gets a winner call from the ratings, and a winner call the
+//        ratings disagree with is flagged and graded apart.
+export const NCAAM_MODEL_VERSION = 'ncaam-picks-v2.3.0';
 
 /** The two signals this engine recommends on, as the calibration job names them. */
 export const NCAAM_SIGNALS = Object.freeze({ runline: 'ncaam_spread', total: 'ncaam_total' });
 
 export const NCAAM_DEFAULT_CONFIG = Object.freeze({
-  version: 'ncaam-picks-v2-2026-12-27a',
+  version: 'ncaam-picks-v2-2026-12-29a',
   sport: 'ncaam',
   /**
    * Minimum expected value per unit staked for each tier. Higher than the
@@ -119,6 +126,7 @@ export const HOLD_REASONS = Object.freeze({
   signal_probation: 'Over their last 100, picks like this have either won less than 52.4%, which is break-even, or been beaten by the closing line. They are tracked, not recommended, until that recovers.',
   winner_only: 'The team the market makes likelier to win. Called for the record; a better moneyline price does not make a team likelier to win, so moneylines are not recommended.',
   early_ratings: 'Too few games this season to rate one of these teams. Tracked, not recommended.',
+  model_winner: 'No sportsbook has posted this game yet, so this is the team Maximus ratings make likelier to win. Called for the record, not recommended.',
 });
 
 const HOLD_SHORT = Object.freeze({
@@ -131,6 +139,7 @@ const HOLD_SHORT = Object.freeze({
   thin_market: 'Tracked, few books',
   data_gap: 'Tracked, ratings out of line',
   early_ratings: 'Tracked, too few games',
+  model_winner: 'Tracked, no line yet',
   juice: 'Tracked, steep price',
   thin_edge: 'Tracked, thin edge',
   card_full: 'Tracked, card full',
@@ -278,7 +287,9 @@ function makePick({ game, kind, side, line, price, book, probs, ev, tier, role, 
       hitProbabilityLabel: 'Win chance',
       hitProbabilityValue: isNum(winShare) ? pct(winShare) : null,
       hitProbabilityDescription: kind === 'moneyline'
-        ? 'Chance this team wins the game, from every book with the vig removed.'
+        ? (modelSource === 'ratings'
+          ? 'Chance this team wins the game, from Maximus ratings. No book has posted the game yet.'
+          : 'Chance this team wins the game, from every book with the vig removed.')
         : modelSource === 'ratings'
           ? `How often the ratings' side has covered in games like this (${CALIBRATION.games.toLocaleString('en-US')} games, ${CALIBRATION.seasons}), shrunk toward 50%.`
           : 'Chance this ticket wins at this number, from the consensus of every book with the vig removed. Pushes set aside.',
@@ -379,8 +390,14 @@ export function buildNcaamPicks({
     const home = game.teams.home;
     const away = game.teams.away;
     const neutral = !!game.venue?.neutralSite;
-    const projection = projectGame({ home: home.slug, away: away.slug, neutral }, ratings);
-    const ours = winRatings ? winModelFor({ home: home.slug, away: away.slug, neutral }, winRatings, winPrior) : null;
+    const matchup = { home: home.slug, away: away.slug, neutral };
+    // v2.3.0: projections come from the ratings that start from last season's. The ratings that
+    // start from zero stand in only when those are missing (no results feed for them yet).
+    const carried = winRatings ? winProjection(matchup, winRatings, winPrior) : null;
+    const projection = carried || projectGame(matchup, ratings);
+    const sideScale = carried ? SIDE_SCALE : SIDE_SCALE_PLAIN;
+    const shown = carried ? winRatings : ratings;
+    const ours = winRatings ? winModelFor(matchup, winRatings, winPrior) : null;
     const hoursOut = (Date.parse(game.startTime || '') - nowMs) / 3_600_000;
     const fair = { margin: consensus.fairMargin, total: consensus.fairTotal, homeWin: consensus.fairHomeWin };
     const priced = (market, side) => priceOffers({ market, side, books, fair, consensus, params: cfg.market });
@@ -459,7 +476,7 @@ export function buildNcaamPicks({
           if (!picks[kind] || (picks[kind].modelProb ?? 0) < held.modelProb) picks[kind] = held;
           continue;
         }
-        const ro = kind === 'runline' && projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome) : null;
+        const ro = kind === 'runline' && projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome, CALIBRATION, sideScale) : null;
         gameHeroes.push(makePick({
           game, kind, side, line: offer.line, price: offer.price, book, probs: offer.probs, ev: offer.ev, prob,
           tier, role: 'hero', score: convictionFromProb(prob), ...words,
@@ -494,7 +511,7 @@ export function buildNcaamPicks({
         const gap = projection ? r1(projection.margin - marketMargin) : null;
         // The side comes from the ratings with their flatness undone (outcome.js):
         // the raw ratings take the underdog in most games, and those leans went 37-44.
-        const ro = projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome) : null;
+        const ro = projection ? ratingsSideOutcome(projection.margin, consensus.spreadHome, CALIBRATION, sideScale) : null;
         // No ratings yet: no opinion, so no lean on the side.
         if (gap != null && ro) {
           const side = ro.side;
@@ -513,7 +530,7 @@ export function buildNcaamPicks({
             score: reason ? 0.25 : leanScore(ro.gap, ro.prob),
             why: reason === 'data_gap' ? `${why} A gap that wide usually means the ratings are missing a player.`
               : ro.strong ? `${why} With the ratings' flatness undone that is ${Math.abs(ro.gap)} points off the line; sides like this have covered ${recordText(ro.record)}.`
-                : `${why} Close to the line: sides like this cover about half the time.`,
+                : `${why} Against the spread, the side the ratings like has covered about half the time (${recordText(ro.record)}).`,
             whyShort: reason ? HOLD_SHORT[reason] : `Ratings: ${fav} by ${by}`,
             modelSource: 'ratings', projection, consensus, gap: ro.gap, open: open('runline'),
           });
@@ -544,14 +561,35 @@ export function buildNcaamPicks({
         const offer = bestOffer(offers.moneyline[side]);
         const extreme = offer && (offer.price < guards.mlMaxFavorite || offer.price > guards.mlMaxUnderdog);
         const name = teamOf(side).name;
+        const model = winModelForSide(ours, side);
+        const other = teamOf(side === 'home' ? 'away' : 'home').name;
+        // "Maximus disagrees": our ratings make the other team likelier. The call stays the market's.
+        const split = model?.disagrees
+          ? ` Maximus disagrees: our ratings make ${other} ${pct(1 - model.p, 0)} to win. In games like this the market's team has still won ${recordText(DISAGREE_RECORD)}.`
+          : '';
         picks.moneyline = makePick({
           game, kind: 'moneyline', side, line: null, price: offer?.price ?? null,
           book: offer ? { key: offer.book, title: offer.title, updated: offer.updated } : null,
           probs: { win: prob, push: 0, lose: 1 - prob }, ev: offer?.ev ?? null, prob,
           role: 'tracking', reason: extreme ? 'price_guard' : 'winner_only', score: leanScore(0, Math.min(0.6, prob)),
-          why: `Most likely winner: ${name}, ${pct(prob, 0)} to win by the consensus of ${count(consensus.counts?.moneyline ?? consensus.books)} books. Called for the record; our picks are spreads and totals.`,
-          whyShort: `${name} to win, ${pct(prob, 0)}`, modelSource: 'market', projection, consensus,
-          winModel: winModelForSide(ours, side),
+          why: `Most likely winner: ${name}, ${pct(prob, 0)} to win by the consensus of ${count(consensus.counts?.moneyline ?? consensus.books)} books.${split} Called for the record; our picks are spreads and totals.`,
+          whyShort: model?.disagrees ? `${name} to win, ${pct(prob, 0)}. Maximus disagrees` : `${name} to win, ${pct(prob, 0)}`,
+          bullets: model?.disagrees ? [`Maximus disagrees: our ratings make ${other} ${pct(1 - model.p, 0)} to win.`] : [],
+          modelSource: 'market', projection, consensus,
+          winModel: model,
+        });
+      } else if (!picks.moneyline && ours) {
+        // No book has a price on the winner: the winner call comes from our own ratings, so it still gets graded.
+        const side = ours.homeWin >= 0.5 ? 'home' : 'away';
+        const model = winModelForSide(ours, side);
+        const name = teamOf(side).name;
+        picks.moneyline = makePick({
+          game, kind: 'moneyline', side, line: null, price: null, book: null,
+          probs: { win: model.p, push: 0, lose: 1 - model.p }, ev: null, prob: model.p,
+          role: 'tracking', reason: 'model_winner', score: leanScore(0, Math.min(0.6, model.p)),
+          why: `Most likely winner: ${name}, ${pct(model.p, 0)} to win by Maximus ratings (${name} by ${Math.abs(model.margin)}${neutral ? ' on a neutral floor' : ''}). No sportsbook has a price on the winner yet. Called for the record; our picks are spreads and totals.`,
+          whyShort: `${name} to win, ${pct(model.p, 0)} (our ratings)`, modelSource: 'ratings', projection, consensus,
+          winModel: { ...model, called: true },
         });
       }
       if (noRatings) hold('early_ratings');
@@ -563,7 +601,7 @@ export function buildNcaamPicks({
     all.push(...shadows);
 
     const rate = (t) => {
-      const r = ratings?.teams?.[t.slug];
+      const r = shown?.teams?.[t.slug];
       return r ? { rating: r.rating, rank: r.rank, off: r.off, offRank: r.offRank, def: r.def, defRank: r.defRank, games: r.games } : null;
     };
     if (wantLeans || gameHeroes.length > 0 || shadows.length > 0) {
@@ -578,7 +616,7 @@ export function buildNcaamPicks({
         network: game.broadcast?.network || null,
         projection,
         winModel: ours,
-        ratings: { away: rate(away), home: rate(home), teams: ratings?.teamCount ?? null },
+        ratings: { away: rate(away), home: rate(home), teams: shown?.teamCount ?? null },
         market: {
           spreadHome: consensus.spreadHome,
           total: consensus.total,

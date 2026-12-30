@@ -3,7 +3,11 @@
  * NCAAM ratings backtest against closing spreads.
  *
  *   node scripts/ncaam/backtest.mjs --games ./tmp/ncaam_games.csv
- *   node scripts/ncaam/backtest.mjs --games ./tmp/ncaam_games.csv --calibrate
+ *   node scripts/ncaam/backtest.mjs --games ./tmp/ncaam_games.csv --prior
+ *
+ * --prior replays the ratings the engine has used since v2.3.0: each season starts from the one
+ * before (winModel.js), so the file should hold every season in order, lined or not.
+ * --homeOnly leaves neutral floors out (the ESPN archive's favorite is unreliable there).
  *
  * Replays every day of each season in the file, rating teams only on games
  * already played (the same buildRatings/projectGame the live engine uses),
@@ -17,11 +21,14 @@
  */
 import fs from 'node:fs';
 import { buildRatings, projectGame } from '../../src/features/ncaam/picks/ratings.js';
+import { WIN_RATING_PARAMS } from '../../src/features/ncaam/picks/winModel.js';
 
 const args = process.argv.slice(2);
 const opt = (n, f) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : f; };
 const file = opt('games', './tmp/ncaam_games.csv');
 const out = opt('out', null);
+const carry = args.includes('--prior');
+const homeOnly = args.includes('--homeOnly');
 
 const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
 const head = lines[0].split(',');
@@ -36,6 +43,7 @@ const rows = lines.slice(1).map((l) => {
 });
 
 const results = [];
+let prior = null;
 const seasons = [...new Set(rows.map((r) => r.season))].sort();
 for (const s of seasons) {
   const games = rows.filter((r) => r.season === s).sort((a, b) => a.date.localeCompare(b.date));
@@ -43,14 +51,18 @@ for (const s of seasons) {
   for (const day of days) {
     const past = games.filter((g) => g.date < day);
     if (past.length < 200) continue;
-    const ratings = buildRatings(past);
-    for (const g of games.filter((x) => x.date === day && x.mkt != null)) {
+    const ratings = carry ? buildRatings(past, WIN_RATING_PARAMS, prior) : buildRatings(past);
+    for (const g of games.filter((x) => x.date === day && x.mkt != null && !(homeOnly && x.neutral))) {
       const p = projectGame(g, ratings);
       if (!p) continue;
       results.push({ season: s, date: day, mkt: g.mkt, proj: p.margin, total: p.total, sample: p.sample,
         res: g.homeScore - g.awayScore, resTotal: g.homeScore + g.awayScore, neutral: g.neutral,
         hr: ratings.teams[g.home]?.rating, ar: ratings.teams[g.away]?.rating });
     }
+  }
+  if (carry) {
+    const fin = buildRatings(games, WIN_RATING_PARAMS, prior);
+    prior = Object.fromEntries(Object.entries(fin.teams).filter(([, t]) => t.games >= 15).map(([k, t]) => [k, { off: t.off, def: t.def }]));
   }
 }
 if (out) fs.writeFileSync(out, JSON.stringify(results));

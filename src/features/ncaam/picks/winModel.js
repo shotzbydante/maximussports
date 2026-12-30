@@ -1,5 +1,5 @@
 /**
- * Maximus win model for men's college basketball. Pure. Runs in shadow.
+ * Maximus win model for men's college basketball. Pure.
  *
  * "Who wins this game?" answered from our own ratings, for every game, so it can be graded
  * against the market's answer and, in March, used for games that have no line yet (the later
@@ -14,8 +14,12 @@
  *   7,702 early-season games the old ratings skipped (a team short of five games): 74.9%
  *   Closing-spread favorite on the 26,468 with a line: 71.6%, Brier 0.1823 (ours 71.1%, 0.1853)
  *
- * Nothing a user sees is built from this yet. The engine saves it on the "most likely winner"
- * call (bet_score_components.winModel) and on each game, beside the market's win chance.
+ * Where it is used (ncaam-picks-v2.3.0):
+ *   - Every projection and lean is built from these ratings (winProjection).
+ *   - Where books have the game, the "most likely winner" stays the market's team: the market
+ *     is still the better caller. The model's chance is saved beside it
+ *     (bet_score_components.winModel) and a call the model disagrees with is flagged.
+ *   - Where no book has a price on the winner, the call is the model's own.
  */
 import { projectGame, RATING_PARAMS } from './ratings.js';
 import { homeWinProb } from './distribution.js';
@@ -30,6 +34,13 @@ export const WIN_RATING_PARAMS = Object.freeze({ ...RATING_PARAMS, priorCarry: 0
  * Tighter than the market's 11.0 because these ratings run flat (big favorites are underrated).
  */
 export const WIN_SD = 10.25;
+
+/**
+ * "Maximus disagrees": home-floor games with a listed spread where the model made the other team
+ * the likelier winner (1,917 of 26,827, 2018-19 to Dec 28, 2026). The market's team still won
+ * 55.1%, against the 58.6% its spread implied, so the flag is worth grading, not following.
+ */
+export const DISAGREE_RECORD = Object.freeze({ won: 1057, lost: 860 });
 
 /** Games a team with no rating from last season needs before the model calls its games. */
 export const MIN_GAMES_NO_PRIOR = 5;
@@ -48,24 +59,33 @@ export function priorFromPairs(pairs) {
 }
 
 /**
- * The model's call for one game. Null when either team cannot be rated yet.
- * @param {{home:string, away:string, neutral?:boolean}} game  team keys as in the ratings
- * @param {object} winRatings  buildRatings(results, WIN_RATING_PARAMS, prior)
- * @param {object|null} prior  the prior those ratings were built with
- * @returns {{ homeWin:number, margin:number, games:number, version:string }|null}
+ * The carried ratings' projection for one game (the shape projectGame returns), or null when
+ * either team cannot be rated yet: a team new to the ratings needs MIN_GAMES_NO_PRIOR games.
  */
-export function winModelFor({ home, away, neutral = false }, winRatings, prior = null) {
+export function winProjection({ home, away, neutral = false }, winRatings, prior = null) {
   const h = winRatings?.teams?.[home];
   const a = winRatings?.teams?.[away];
   if (!h || !a) return null;
   const ready = (key, t) => t.games >= MIN_GAMES_NO_PRIOR || (t.games >= 1 && !!prior?.[key]);
   if (!ready(home, h) || !ready(away, a)) return null;
   const p = projectGame({ home, away, neutral }, winRatings, { minGamesToProject: 1 });
-  if (!p || !isNum(p.margin)) return null;
+  return p && isNum(p.margin) ? p : null;
+}
+
+/**
+ * The model's call for one game. Null when either team cannot be rated yet.
+ * @param {{home:string, away:string, neutral?:boolean}} game  team keys as in the ratings
+ * @param {object} winRatings  buildRatings(results, WIN_RATING_PARAMS, prior)
+ * @param {object|null} prior  the prior those ratings were built with
+ * @returns {{ homeWin:number, margin:number, games:number, version:string }|null}
+ */
+export function winModelFor(game, winRatings, prior = null) {
+  const p = winProjection(game, winRatings, prior);
+  if (!p) return null;
   return {
     homeWin: r3(Math.min(0.995, Math.max(0.005, homeWinProb(p.margin, WIN_SD)))),
     margin: r1(p.margin),
-    games: Math.min(h.games, a.games),
+    games: p.sample,
     version: WIN_MODEL_VERSION,
   };
 }
@@ -74,5 +94,7 @@ export function winModelFor({ home, away, neutral = false }, winRatings, prior =
 export function winModelForSide(model, side) {
   if (!model || !isNum(model.homeWin)) return null;
   const home = side === 'home';
-  return { p: r3(home ? model.homeWin : 1 - model.homeWin), margin: r1(home ? model.margin : -model.margin), v: model.version };
+  const p = r3(home ? model.homeWin : 1 - model.homeWin);
+  // `disagrees`: the model makes the other team the likelier winner. Graded as a shadow test.
+  return { p, margin: r1(home ? model.margin : -model.margin), v: model.version, ...(p < 0.5 ? { disagrees: true } : {}) };
 }

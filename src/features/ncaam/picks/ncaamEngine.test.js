@@ -3,7 +3,7 @@ import { spreadProbs, totalProbs, homeWinProb, fairMarginFromSpread, fairTotalFr
 import { buildConsensus, priceOffers, bestOffer } from './market.js';
 import { buildRatings, projectGame } from './ratings.js';
 import { buildNcaamPicks, convictionFromProb, leanScore, tierForEdge, NCAAM_DEFAULT_CONFIG } from './buildNcaamPicks.js';
-import { ratingsSideOutcome, calibratedMargin, shrunkProbability, winChance } from './outcome.js';
+import { ratingsSideOutcome, calibratedMargin, shrunkProbability, winChance, SIDE_SCALE_PLAIN } from './outcome.js';
 import { team, book, game, roundRobin } from './fixtures.js';
 
 const NOW = new Date('2026-11-30T20:05:00Z');
@@ -348,19 +348,22 @@ describe('buildNcaamPicks', () => {
 
 describe('ncaam outcome', () => {
   it('undoes the ratings\' flatness before taking a side', () => {
-    // Ratings say home by 7.8 on a 10-point line: raw, that is the underdog side; rescaled, it is the favourite.
-    expect(calibratedMargin(6.5)).toBeCloseTo(8.4, 1);
-    const o = ratingsSideOutcome(7.8, -10);
+    // Ratings say home by 8.6 on a 10-point line: raw, that is the underdog side; rescaled, it is the favourite.
+    expect(calibratedMargin(8.6)).toBeCloseTo(9.5, 1);
+    const o = ratingsSideOutcome(9.2, -10);
     expect(o.side).toBe('home');
     expect(o.prob).toBe(0.5);
     expect(o.strong).toBe(false);
+    // The ratings that start from zero run flatter and keep their own scale.
+    expect(calibratedMargin(7.4, SIDE_SCALE_PLAIN)).toBeCloseTo(9.9, 1);
+    expect(ratingsSideOutcome(7.8, -10, undefined, SIDE_SCALE_PLAIN).side).toBe('home');
   });
 
-  it('gives a big rescaled gap its shrunk record, and nothing else more than a coin flip', () => {
+  it('calls no ratings gap more than a coin flip (v2.3.0: 8+ went 63-55 on seven seasons)', () => {
     const big = ratingsSideOutcome(12, -2);
-    expect(big.strong).toBe(true);
-    expect(big.prob).toBeCloseTo(shrunkProbability({ won: 139, lost: 110 }), 3);
-    expect(big.prob).toBeLessThan(0.545);
+    expect(big.strong).toBe(false);
+    expect(big.prob).toBe(0.5);
+    expect(shrunkProbability({ won: 139, lost: 110 })).toBeLessThan(0.545);
     expect(shrunkProbability({ won: 40, lost: 60 })).toBe(0.5);
   });
 

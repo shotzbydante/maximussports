@@ -57,22 +57,67 @@ describe('win model', () => {
   it('turns to the side asked for', () => {
     const m = { homeWin: 0.7, margin: 5.4, version: WIN_MODEL_VERSION };
     expect(winModelForSide(m, 'home')).toEqual({ p: 0.7, margin: 5.4, v: WIN_MODEL_VERSION });
-    expect(winModelForSide(m, 'away')).toEqual({ p: 0.3, margin: -5.4, v: WIN_MODEL_VERSION });
+    expect(winModelForSide(m, 'away')).toEqual({ p: 0.3, margin: -5.4, v: WIN_MODEL_VERSION, disagrees: true });
     expect(winModelForSide(null, 'home')).toBeNull();
   });
 
-  it('is saved on the most likely winner call and on the game, and changes no pick', () => {
-    const a = team('a', 'Alpha'); const b = team('b', 'Beta');
-    const books = ['fanduel', 'draftkings', 'betmgm', 'caesars', 'espnbet', 'betrivers'].map((k) => book(k));
-    const plain = buildRatings([...season, ...season]);
-    const without = buildNcaamPicks({ games: [game(1, a, b, books)], ratings: plain, now: NOW });
-    const withModel = buildNcaamPicks({ games: [game(1, a, b, books)], ratings: plain, now: NOW, winRatings: ratings, winPrior: prior });
+  it('flags the side the model makes the less likely winner', () => {
+    const m = { homeWin: 0.7, margin: 5.4, version: WIN_MODEL_VERSION };
+    expect(winModelForSide(m, 'away').disagrees).toBe(true);
+    expect(winModelForSide(m, 'home').disagrees).toBeUndefined();
+  });
+
+  const a = team('a', 'Alpha'); const b = team('b', 'Beta');
+  const books = (ml) => ['fanduel', 'draftkings', 'betmgm', 'caesars', 'espnbet', 'betrivers'].map((k) => book(k, ml ? { ml, spread: 6.5 } : {}));
+  const plain = buildRatings([...season, ...season]);
+
+  it('is saved on the most likely winner call and on the game', () => {
+    const without = buildNcaamPicks({ games: [game(1, a, b, books())], ratings: plain, now: NOW });
+    const withModel = buildNcaamPicks({ games: [game(1, a, b, books())], ratings: plain, now: NOW, winRatings: ratings, winPrior: prior });
     const ml = withModel.byGame[0].picks.moneyline;
     expect(ml.betScore.components.winModel.v).toBe(WIN_MODEL_VERSION);
     expect(ml.betScore.components.winModel.p).toBeGreaterThan(0.5);
+    expect(ml.betScore.components.winModel.disagrees).toBeUndefined();
+    expect(ml.why).not.toMatch(/Maximus disagrees/);
     expect(withModel.byGame[0].winModel.homeWin).toBeGreaterThan(0.5);
     expect(without.byGame[0].picks.moneyline.betScore.components.winModel).toBeUndefined();
-    const strip = (board) => JSON.parse(JSON.stringify(board, (k, v) => (k === 'winModel' || k === 'generatedAt' ? undefined : v)));
-    expect(strip(withModel)).toEqual(strip(without));
+  });
+
+  it('projects from the carried ratings, and from the plain ones when they are missing (v2.3.0)', () => {
+    const tilted = buildRatings(season, WIN_RATING_PARAMS, { a: { off: 14, def: -12 }, b: { off: -6, def: 6 } });
+    const withModel = buildNcaamPicks({ games: [game(1, a, b, books())], ratings: plain, now: NOW, winRatings: tilted, winPrior: prior });
+    const without = buildNcaamPicks({ games: [game(1, a, b, books())], ratings: plain, now: NOW });
+    expect(withModel.byGame[0].projection.margin).toBe(withModel.byGame[0].winModel.margin);
+    expect(withModel.byGame[0].projection.margin).toBeGreaterThan(without.byGame[0].projection.margin);
+    expect(withModel.byGame[0].ratings.home.rating).toBe(tilted.teams.a.rating);
+    expect(without.byGame[0].ratings.home.rating).toBe(plain.teams.a.rating);
+  });
+
+  it('keeps the market\'s team and says so when the model takes the other one', () => {
+    // The books make Beta (away) the favorite; the ratings make Alpha the better team.
+    const board = buildNcaamPicks({ games: [game(1, a, b, books([210, -260]))], ratings: plain, now: NOW, winRatings: ratings, winPrior: prior });
+    const ml = board.byGame[0].picks.moneyline;
+    expect(ml.selection.side).toBe('away');
+    expect(ml.modelSource).toBe('market');
+    expect(ml.betScore.components.winModel.disagrees).toBe(true);
+    expect(ml.why).toMatch(/Maximus disagrees: our ratings make Alpha \d+% to win/);
+    expect(ml.whyShort).toMatch(/Maximus disagrees/);
+    expect(ml.tier).toBe('tracking');
+  });
+
+  it('calls the winner from the ratings when no book has the game', () => {
+    const board = buildNcaamPicks({ games: [game(1, a, b, [])], ratings: plain, now: NOW, winRatings: ratings, winPrior: prior });
+    const ml = board.byGame[0].picks.moneyline;
+    expect(ml.selection.side).toBe('home');
+    expect(ml.modelSource).toBe('ratings');
+    expect(ml.lowSignalReason).toBe('model_winner');
+    expect(ml.tier).toBe('tracking');
+    expect(ml.market.priceAmerican).toBeNull();
+    expect(ml.modelProb).toBe(board.byGame[0].winModel.homeWin);
+    expect(ml.betScore.components.winModel.called).toBe(true);
+    expect(ml.why).toMatch(/by Maximus ratings/);
+    // Without the carried ratings there is still no call.
+    const none = buildNcaamPicks({ games: [game(1, a, b, [])], ratings: plain, now: NOW });
+    expect(none.byGame[0].picks.moneyline).toBeNull();
   });
 });

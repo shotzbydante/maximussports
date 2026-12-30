@@ -38,6 +38,7 @@ With twenty-odd cells, one or two will look significant by chance. Only the back
 
 - Ratings carry almost nothing the close does not (weight 0.07) and run flat: projection = 0.76 + 0.684 x line, so the raw side is usually the underdog.
 - With the slope undone, gaps of 8+ went 139-110 (55.8%, p about 0.06); everything else 4,209-4,384.
+- Dec 30, 2026 update (docs/ncaam-win-model.md): on seven seasons the 8+ gaps went 441-461, so no gap counts as strong from ncaam-picks-v2.3.0, and the leans are built from ratings that start each team from last season.
 - No college closing totals were available, so ratings totals are untested. Against our own closing snapshots (202 games) they went 95-103.
 - The consensus margin spread is 11.14 points, matching `DIST.marginSd = 11.0`.
 
