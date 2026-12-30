@@ -176,3 +176,31 @@ describe('buildNbaPicksV2 with the outcome stage', () => {
     expect(nbaPickSummary(total)).toMatch(/coin flip/);
   });
 });
+
+describe('v3.4.0 model on the board', () => {
+  const model = {
+    margin: -1.5, total: 229.1,
+    parts: { ratings: -0.4, rest: -1.1, missed: 0, luck: 0, ratingsTotal: 228, recentTotal: 231 },
+    signals: { star: null, luck: 'away', short: null, rest: 'away', agree: 'away' },
+    notes: { home: { rest: 1, sat: [{ name: 'Home Star' }], best: null, oppThreeLuck: 0 }, away: { rest: 3, sat: [], best: null, oppThreeLuck: 0.04 } },
+  };
+
+  it('takes the spread side from the model margin and saves its parts and the shadow signals', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model, sharp: { spreadHome: -5, total: 225, book: 'circasports' } } } });
+    const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+    // Home is laying 4.5 and the model has the road team winning by 1.5.
+    expect(sp.selection.side).toBe('away');
+    expect(sp.spreadDebug.modelParts).toMatchObject({ ratings: -0.4, rest: -1.1 });
+    const m = sp.betScore.components.measure;
+    expect(m).toMatchObject({ proj: -1.5, sig: { luck: 'away', rest: 'away', agree: 'away' }, sharp: -5, sharpBk: 'circasports' });
+    expect(m.sharpEdge).toBe(-0.5);       // the sharp book has the home team laying more: it leans the other way
+    expect(sp.rationale.bullets.join(' ')).toMatch(/Home Star sat out/);
+  });
+
+  it('saves the model margin on a rest spot lean too', () => {
+    const r = buildNbaPicksV2({ games: SLATE, config: NBA_DEFAULT_CONFIG, gameContext: { 'g-3': { model, rest: REST_SPOT } } });
+    const sp = r.fullSlatePicks.find((p) => p.gameId === 'g-3' && p.market.type === 'runline');
+    expect(sp.signal).toBe('nba_rest_spot');
+    expect(sp.betScore.components.measure.proj).toBe(-1.5);
+  });
+});

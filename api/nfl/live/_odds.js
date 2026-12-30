@@ -24,7 +24,8 @@ const FETCH_TIMEOUT_MS = 6000;
 // serverless instance share one pull, which matters now that a cron builds
 // the board around the clock: each pull costs three Odds API credits.
 const cache = createCache(5 * 60 * 1000);
-const KV_KEY = 'nfl:odds:week:v2';
+// v3: each event carries the sharp book's numbers (`sharp`).
+const KV_KEY = 'nfl:odds:week:v3';
 const KV_FRESH_MS = 4 * 60 * 1000;
 const KV_TTL_SEC = 6 * 3600;
 

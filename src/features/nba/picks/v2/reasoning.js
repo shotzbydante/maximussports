@@ -133,16 +133,16 @@ function totalReasoning(pick, { tier, prob, record, rest }) {
 
 function ratingsSentence(pick, away, home) {
   const d = pick.spreadDebug;
-  if (!d?.awayRating || !d?.homeRating || !isNum(d.ratingsHomeMargin)) return null;
+  if (!d || !isNum(d.ratingsHomeMargin)) return null;
   const perGame = (name, r) => {
-    const v = r1(Math.abs(r.pointDiff));
+    const v = r1(Math.abs(r?.pointDiff));
     if (!isNum(v)) return null;
     if (v === 0) return `the ${name} are level on points this season`;
     return `the ${name} ${r.pointDiff > 0 ? 'outscore teams' : 'are outscored'} by ${v} a game this season`;
   };
   const a = perGame(away, d.awayRating);
   const h = perGame(home, d.homeRating);
-  if (!a || !h) return null;
+  const season = a && h ? `${cap(a)} and ${h}. ` : '';
   const by = r1(Math.abs(d.ratingsHomeMargin));
   const fav = d.ratingsHomeMargin >= 0 ? home : away;
   if (d.modelParts) {
@@ -151,10 +151,11 @@ function ratingsSentence(pick, away, home) {
     const sat = (team, n) => (n?.sat?.length ? `${n.sat.slice(0, 2).map((p) => p.name).join(' and ')} sat out the ${poss(team)} last game` : null);
     for (const x of [sat(away, d.modelNotes?.away), sat(home, d.modelNotes?.home)]) if (x) bits.push(x);
     const lead = by === 0 ? 'Our ratings make this a toss-up' : `Our ratings, with home court and rest, make the ${fav} ${by} better here`;
-    return `${cap(a)} and ${h}. ${lead}${bits.length ? `, counting that ${bits.join(' and ')}` : ''}.`;
+    return `${season}${lead}${bits.length ? `, counting that ${bits.join(' and ')}` : ''}.`;
   }
+  if (!season) return null;
   const read = by === 0 ? 'Season margins and home court make this a toss-up.' : `Season margins and home court make the ${fav} ${by} better here.`;
-  return `${cap(a)} and ${h}. ${read}`;
+  return `${season}${read}`;
 }
 
 function recentMargins(pick, away, home) {

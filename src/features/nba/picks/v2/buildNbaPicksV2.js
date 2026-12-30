@@ -424,6 +424,8 @@ function makePick(matchup, score, info, bs) {
       ratingsGap:          round3(info.ratingsGap),
       awayRating:          info.awayRating ?? null,
       homeRating:          info.homeRating ?? null,
+      // v3.4.0: what the model's margin is made of, and who sat out (v2/modelContext.js)
+      ...(info.modelParts ? { modelParts: info.modelParts, modelNotes: info.modelNotes ?? null } : {}),
     } : null,
     // Total-specific debug fields (null for non-total picks)
     totalDebug: info.marketType === 'total' ? {
@@ -716,7 +718,7 @@ function outcomeStage(candidates, gameInfo, gameContext = {}, recommendedTotals 
         }));
       } else if (kind === 'runline') {
         picks[i] = withMeasure(p, measureOf({
-          kind, side, proj: p.spreadDebug?.ratingsHomeMargin ?? p.spreadDebug?.projectedHomeMargin, line: m.spread?.homeLine, open: ctx.open?.runline,
+          kind, side, proj: ctx.model?.margin ?? p.spreadDebug?.ratingsHomeMargin ?? p.spreadDebug?.projectedHomeMargin, line: m.spread?.homeLine, open: ctx.open?.runline,
           extra: {
             inj: (ctx.keyOut?.[side] || []).length || null,
             // v3.4.0: which side each shadow signal points to (v2/model.js shadowSignals).
