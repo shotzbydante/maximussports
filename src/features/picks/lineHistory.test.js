@@ -79,6 +79,22 @@ describe('early pick markets', () => {
     const now = Date.parse('2026-12-30T18:00:00Z');
     expect(EARLY_MARKETS.nfl).toEqual(['total']);
     expect(earlyPicks(calls, games, now, EARLY_MARKETS.nfl).map((e) => e.market)).toEqual(['total']);
-    expect(earlyPicks(calls, games, now, EARLY_MARKETS.nba ?? null).map((e) => e.market)).toEqual(['runline', 'total']);
+    expect(earlyPicks(calls, games, now, null).map((e) => e.market)).toEqual(['runline', 'total']);
+  });
+
+  it('shows NBA early picks for totals at 6 or more points only', async () => {
+    const { earlyPicks, earlyRule } = await import('./lineHistory.js');
+    const games = ['g1', 'g2'].map((gameId) => ({ gameId, startTime: '2027-01-03T18:00:00Z', spreadHome: -4.5, total: 224.5, home: { name: 'Celtics' }, away: { name: 'Knicks' } }));
+    const calls = [
+      { game_id: 'g1', market: 'runline', side: 'home', open_line: -4.5, gap: 7 },
+      { game_id: 'g1', market: 'total', side: 'under', open_line: 224.5, gap: 5.9 },
+      { game_id: 'g2', market: 'total', side: 'over', open_line: 224.5, gap: 6 },
+    ];
+    const now = Date.parse('2026-12-30T18:00:00Z');
+    const nba = earlyRule('nba');
+    expect(nba).toEqual({ markets: ['total'], gaps: { total: 6 } });
+    expect(earlyPicks(calls, games, now, nba.markets, nba.gaps).map((e) => [e.gameId, e.market])).toEqual([['g2', 'total']]);
+    expect(earlyRule('nfl')).toEqual({ markets: ['total'], gaps: null });
+    expect(earlyRule('ncaam')).toEqual({ markets: null, gaps: null });
   });
 });

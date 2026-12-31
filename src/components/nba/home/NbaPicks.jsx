@@ -260,7 +260,13 @@ export default function NbaPicks({ variant = 'home', games: gamesProp }) {
 
       {!inPlayFirst && <NbaInPlay rows={inPlay} />}
 
-      <EarlyPicks early={early} nameOf={(t) => nbaNickname(t?.slug) || t?.name} when={tipShort} to={insights} />
+      <EarlyPicks
+        early={early}
+        nameOf={(t) => nbaNickname(t?.slug) || t?.name}
+        when={tipShort}
+        to={insights}
+        note="Totals only, when the morning number sits 6 or more points from our projection. From 2022 to 2026 these went 340-288 at that number. Smaller gaps and early spreads were coin flips, so we do not show them. Each one counts only while the number holds, and it is graded apart from the picks above."
+      />
 
       {(homeLeans.length > 0 || (recent?.leans?.won || 0) + (recent?.leans?.lost || 0) > 0) && (
         <GroupHead

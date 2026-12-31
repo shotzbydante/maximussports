@@ -123,14 +123,14 @@ export const EXPLAINERS = {
     hook: 'The best number is often the first one.',
     pages: [
       { h: 'Lines move toward the close.', body: 'A game opens at one number and closes at another. In our replays the line moved toward our projection about twice as often as away from it.', stat: ['2x', 'as often our way'] },
-      { h: 'An early pick is a call at the opener.', body: 'When our projection is 3 or more points from the opening number, the board marks that side as an early pick, with the number it was made at.', stat: ['3+', 'points from the opener'] },
+      { h: 'An early pick is a call on a total.', body: 'When our projection is far from the early number, 3 or more points on an NFL total and 6 or more in the NBA, the board marks that side as an early pick.', stat: ['3+ / 6+', 'points, NFL and NBA totals'] },
       { h: 'It changes when the line does.', body: 'Still open, a better number available, or gone. Once the line has moved half a point our way, the early pick is closed.', stat: ['0.5', 'points and it is gone'] },
       { h: 'Graded on its own.', body: 'An early pick is not a recommended pick. It has its own record, against the number it was made at and against the close.', stat: ['Own', 'record, graded in public'] },
     ],
     thread: [
       'Early picks: why the first number is often the best one 🧵',
       'A game opens at one number and closes at another. In our replays the line moved toward our projection about twice as often as away from it.',
-      'So when our projection is 3 or more points from the opening number, the board marks that side as an early pick, with the number it was made at.',
+      'So when our projection is far from the early number, 3 or more points on an NFL total and 6 or more in the NBA, the board marks that side as an early pick, with the number it was made at.',
       'It changes with the line: still open, a better number, or gone once the line has moved half a point our way. It is not a recommended pick, and it keeps its own public record.',
     ],
   },

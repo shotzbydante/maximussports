@@ -160,6 +160,19 @@ export const EARLY_GONE_AT = 0.5;
 export const EARLY_MARKETS = { nfl: ['total'] };
 
 /**
+ * A higher gap an early pick needs, by sport and market (EARLY_MIN_GAP
+ * where none is set). NBA, Dec 31, 2026 replay on 2022 to 2026 game-day
+ * 10 AM Eastern numbers (3,119 games): total gaps of 3+ went 774-754
+ * (50.7%) and spread gaps of 3+ went 524-501 (51.1%), both under the 52.4%
+ * a bet needs. Total gaps of 6+ went 340-288 (54.1%), in line with 710-609
+ * (53.8%) at openers from 2011 to 2021-22. The 6 point cutoff was read off
+ * the same 2022 to 2026 games, so treat 54% as the top of what to expect.
+ */
+export const EARLY_GAPS = { nba: { total: 6 } };
+/** What a sport shows as early picks: { markets, gaps }, either one null when there is no rule. */
+export const earlyRule = (sport) => ({ markets: EARLY_MARKETS[sport] ?? (EARLY_GAPS[sport] ? Object.keys(EARLY_GAPS[sport]) : null), gaps: EARLY_GAPS[sport] ?? null });
+
+/**
  * Where an early call stands against the number on the board now.
  *   open    the opening number, or within reach of it, is still there
  *   better  the line has moved away from our side: a better number than the opener
@@ -192,7 +205,7 @@ export function earlyLabel(call, line, names = {}) {
  * @param {Array<object>} calls   early_calls rows
  * @param {Array<object>} games   { gameId, startTime, spreadHome, total, home:{name,slug,abbrev}, away:{...} }
  */
-export function earlyPicks(calls = [], games = [], now = Date.now(), markets = null) {
+export function earlyPicks(calls = [], games = [], now = Date.now(), markets = null, gaps = null) {
   const byId = new Map(games.map((g) => [String(g.gameId), g]));
   const out = [];
   for (const c of calls) {
@@ -202,6 +215,7 @@ export function earlyPicks(calls = [], games = [], now = Date.now(), markets = n
     const gap = Number(c.gap);
     if (!(gap >= EARLY_MIN_GAP)) continue;
     if (markets && !markets.includes(c.market)) continue;
+    if (gaps && gap < (gaps[c.market] ?? EARLY_MIN_GAP)) continue;
     const call = { market: c.market, side: c.side, open_line: Number(c.open_line) };
     const nowLine = c.market === 'total' ? g.total : g.spreadHome;
     const st = earlyStatus(call, isNum(nowLine) ? nowLine : null);
