@@ -234,24 +234,35 @@ function summaryLine(sum, { week = false } = {}) {
 }
 
 /**
- * Picks from this week's card whose games are already over (a Thursday,
- * holiday or Saturday game). They stay on the page, wins and losses alike.
+ * Picks from this week's card that are not among the five on show: a
+ * Thursday, holiday or Saturday game. They stay on the page, wins and losses
+ * alike. Before such a game is over the row gives its kickoff, not a score.
  */
 function Earlier({ picks = [] }) {
   if (picks.length === 0) return null;
+  const graded = picks.every((p) => p.result?.state === 'final');
+  const title = graded ? 'Already graded this week' : 'Also on this week’s card';
   return (
-    <section className={s.earlier} aria-label="Already graded this week">
-      <h2 className={s.earlierTitle}>Already graded this week</h2>
+    <section className={s.earlier} aria-label={title}>
+      <h2 className={s.earlierTitle}>{title}</h2>
       <ul className={s.earlierList}>
         {picks.map((p) => {
           const chip = VERDICT[p.result?.verdict];
+          const started = p.game.status === 'live' || p.game.status === 'final';
+          const lean = p.role === 'lean' ? ' · Lean' : '';
           return (
             <li key={p.id} className={s.earlierRow}>
               <span className={s.earlierMain}>
                 <b>{p.label}</b>
-                <small>{p.game.away.abbrev} {p.game.away.score}, {p.game.home.abbrev} {p.game.home.score}{p.role === 'lean' ? ' · Lean' : ''}</small>
+                <small>
+                  {started
+                    ? `${p.game.away.abbrev} ${p.game.away.score}, ${p.game.home.abbrev} ${p.game.home.score}`
+                    : [p.game.matchup, kickoff(p.game.startTime)].filter(Boolean).join(' · ')}
+                  {lean}
+                </small>
               </span>
               {chip && <span className={`${s.chip} ${s[chip[1]]}`}>{chip[0]}</span>}
+              {!chip && p.game.status === 'live' && <span className={s.live}><i /><b>Live</b></span>}
             </li>
           );
         })}
