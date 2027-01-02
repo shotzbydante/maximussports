@@ -198,6 +198,16 @@
       "permanent": false
     },
     {
+      "source": "/ig/heat-hoops",
+      "destination": "/max-heat?sport=ncaam&utm_source=instagram&utm_medium=social&utm_campaign=max_heat_5_ncaam_jan2&utm_content=carousel",
+      "permanent": false
+    },
+    {
+      "source": "/ads/heat-hoops",
+      "destination": "/max-heat?sport=ncaam&utm_source=instagram&utm_medium=paid_social&utm_campaign=max_heat_5_ncaam_jan2&utm_content=carousel",
+      "permanent": false
+    },
+    {
       "source": "/ig/picks",
       "destination": "/nfl/insights?utm_source=instagram&utm_medium=social&utm_campaign=picks",
       "permanent": false

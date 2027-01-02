@@ -222,6 +222,13 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
 .pickLink:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 .pickCompact .ask { margin-top: 12px; }
 .between { margin: 18px 0 0; }
+/* NFL or college: two tabs, below the first pick and the email box. */
+.switch { display: flex; gap: 6px; padding: 5px; margin: 0 0 16px; border-radius: 999px; background: rgba(12, 33, 72, 0.7); border: 1px solid rgba(124, 196, 255, 0.24); }
+.switchTab { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 0.9375rem; font-weight: 800; letter-spacing: 0.01em; color: #c4d3ea; text-decoration: none; }
+.switchTab:hover { color: #fff; }
+.switchTab:focus-visible { outline: 2px solid #ffb547; outline-offset: 2px; }
+.switchOn { color: #1a0d00; background: linear-gradient(180deg, #ffc46b, #ff8a1f); }
+.switchOn:hover { color: #1a0d00; }
 .between .heroAsk { margin-bottom: 4px; }
 .opens { margin-top: 22px; }
 .opensBtn { width: 100%; margin-top: 14px; }
