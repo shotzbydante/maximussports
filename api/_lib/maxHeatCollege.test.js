@@ -26,7 +26,7 @@ describe('the college card', () => {
     expect(p).toMatchObject({ n: 1, label: 'North Carolina +1.5', price: -119, book: 'DraftKings', role: 'recommended', heatLabel: 'Hottest', why: 'Because.' });
     expect(p.game).toMatchObject({ path: '/ncaam/games/401918107', matchup: 'North Carolina at Boston College' });
     expect(p.current).toMatchObject({ text: '-1', moved: true });
-    expect(p.asks[0]).toBe('Why North Carolina +1.5 in North Carolina at Boston College?');
+    expect(p.asks[0]).toBe('Why North Carolina +1.5 at Boston College?');
   });
 
   it('grades a finished game from the slate', () => {

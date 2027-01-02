@@ -67,12 +67,18 @@ export function storedGame(row) {
 
 const matchupOf = (p) => p.game.matchup;
 
+/** "North Carolina +1.5 at Boston College": a spread pick and its opponent, without saying the school twice. */
+function pickInGame(p) {
+  if (p.market !== 'spread') return `${p.label} in ${matchupOf(p)}`;
+  return p.side === 'home' ? `${p.label} vs ${p.game.away.nickname}` : `${p.label} at ${p.game.home.nickname}`;
+}
+
 /** What to ask about a college pick. Each question names the pick or the game in full. */
 export function collegeQuestions(p) {
   const state = p.result?.state;
-  if (state === 'final') return [`What happened in ${matchupOf(p)}?`, `Why did you like ${p.label} in ${matchupOf(p)}?`];
-  if (state === 'live') return [`How is ${p.label} doing in ${matchupOf(p)}?`, `Why ${p.label} in ${matchupOf(p)}?`];
-  return [`Why ${p.label} in ${matchupOf(p)}?`, `Who wins ${matchupOf(p)}?`, `What is the best number on ${matchupOf(p)}?`];
+  if (state === 'final') return [`What happened in ${matchupOf(p)}?`, `Why did you like ${pickInGame(p)}?`];
+  if (state === 'live') return [`How is ${pickInGame(p)} doing?`, `Why ${pickInGame(p)}?`];
+  return [`Why ${pickInGame(p)}?`, `Who wins ${matchupOf(p)}?`, `What is the best number on ${matchupOf(p)}?`];
 }
 
 export function collegeCardQuestions(summary = {}) {
