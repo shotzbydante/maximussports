@@ -11,8 +11,7 @@
  *
  * Two cards share the page: the NFL week (the default, and where the NFL
  * posts send people) and the college basketball weekend at ?sport=ncaam.
- * The switch between them sits below the first pick and the email box, so
- * neither post gives up its first screen to the other sport.
+ * The switch between them is a slim row at the very top of the page.
  *
  * Data: GET /api/max-heat/card (api/_lib/maxHeat.js), and the same address
  * with ?sport=ncaam (api/_lib/maxHeatCollege.js). Refreshed while games are on.
@@ -263,7 +262,7 @@ function PickCard({ pick, compact = false }) {
       <div id={`why-${pick.id}`} className={s.reasons} hidden={!open}>
         {pick.why && <p className={s.why}><b>Why:</b> {pick.why}</p>}
         <div className={s.ask}>
-          <AskChips items={pick.asks} source="max_heat_pick" sport={sport.key} league={sport.league} detail={{ n: pick.n, state: pick.result?.state || 'upcoming' }} />
+          <AskChips items={pick.asks} source="max_heat_pick" label="" sport={sport.key} league={sport.league} detail={{ n: pick.n, state: pick.result?.state || 'upcoming' }} />
         </div>
       </div>
       {!compact && <Link className={s.btnGame} to={pick.game.path} onClick={() => click('game')}>Game breakdown →</Link>}
@@ -453,7 +452,7 @@ function BoardPreview({ locked = [] }) {
   );
 }
 
-/** The way to the other sport's card. It sits below the first pick and the email box, so it costs the first screen nothing. */
+/** The way to the other sport's card: a slim row above everything else. */
 function SportSwitch() {
   const sport = useSport();
   return (
@@ -516,6 +515,7 @@ function MaxHeatCard({ sport }) {
         description={sport.description}
       />
       <div className={s.inner}>
+        <SportSwitch />
         <header className={s.hero}>
           <img className={s.mascot} src="/brand/max-heat/maximus-heat.webp" alt="" width="704" height="720" />
           <div className={s.heroText}>
@@ -549,7 +549,7 @@ function MaxHeatCard({ sport }) {
                 {picks.slice(0, 1).map((p) => <PickCard key={`${p.id}-${firstScreen}`} pick={p} compact={firstScreen} />)}
               </ol>
               <EmailCard locked={locked.length} total={total} onJoined={() => setJoined(true)} />
-              <div className={s.between}><SportSwitch />{firstScreen && <>{legend}{asks}</>}</div>
+              {firstScreen && <div className={s.between}>{legend}{asks}</div>}
               <ol className={s.list} start={2}>
                 {picks.slice(1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
@@ -558,7 +558,6 @@ function MaxHeatCard({ sport }) {
         )}
 
         {card && !card.published && <EmailCard />}
-        {card !== undefined && picks.length === 0 && <SportSwitch />}
 
         {asking && picks.length > 0 && <BoardPreview locked={locked} />}
 

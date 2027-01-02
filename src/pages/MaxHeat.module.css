@@ -30,6 +30,15 @@
 .inner { max-width: 720px; margin: 0 auto; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ── NFL or college: two slim tabs above everything ───────────────────── */
+.switch { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; border-radius: 999px; background: rgba(7, 19, 36, 0.55); border: 1px solid rgba(124, 196, 255, 0.24); }
+.switchTab { flex: 1; min-height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 0.875rem; font-weight: 800; letter-spacing: 0.01em; color: #c4d3ea; text-decoration: none; transition: color 120ms ease-out, background-color 120ms ease-out; }
+.switchTab:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.switchTab:active { transform: scale(0.98); }
+.switchTab:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.switchOn, .switchOn:hover { color: #1a0d00; background: linear-gradient(180deg, #ffc46b, #ff8a1f); box-shadow: 0 6px 16px -8px rgba(255, 138, 31, 0.9); }
+@media (prefers-reduced-motion: reduce) { .switchTab { transition: none; } .switchTab:active { transform: none; } }
+
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 .hero { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
 .mascot { width: 168px; height: auto; flex-shrink: 0; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.45)); }
@@ -222,20 +231,13 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
 .pickLink:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 .pickCompact .ask { margin-top: 12px; }
 .between { margin: 18px 0 0; }
-/* NFL or college: two tabs, below the first pick and the email box. */
-.switch { display: flex; gap: 6px; padding: 5px; margin: 0 0 16px; border-radius: 999px; background: rgba(12, 33, 72, 0.7); border: 1px solid rgba(124, 196, 255, 0.24); }
-.switchTab { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 0.9375rem; font-weight: 800; letter-spacing: 0.01em; color: #c4d3ea; text-decoration: none; }
-.switchTab:hover { color: #fff; }
-.switchTab:focus-visible { outline: 2px solid #ffb547; outline-offset: 2px; }
-.switchOn { color: #1a0d00; background: linear-gradient(180deg, #ffc46b, #ff8a1f); }
-.switchOn:hover { color: #1a0d00; }
 .between .heroAsk { margin-bottom: 4px; }
 .opens { margin-top: 22px; }
 .opensBtn { width: 100%; margin-top: 14px; }
 
 @media (max-width: 520px) {
-  .guest { padding-top: 10px; }
-  .guest .hero { align-items: center; gap: 10px; margin-bottom: 10px; }
+  .guest { padding-top: 8px; }
+  .guest .hero { align-items: center; gap: 10px; margin-bottom: 8px; }
   .guest .mascot { width: 76px; }
   .guest .kicker, .guest .lockBy, .guest .subMore { display: none; }
   .guest .lockup { font-size: 2.25rem; }
@@ -245,12 +247,14 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
   .pickCompact .num { width: 30px; height: 30px; font-size: 1rem; }
   .pickCompact .pickMain, .pickCompact .gameLine { margin-top: 8px; }
   .pickCompact .pickLinks { margin-top: 10px; }
-  .guest .email { margin-top: 10px; padding: 13px 14px; }
+  .guest .email { margin-top: 8px; padding: 12px 14px; }
   .guest .emailKicker { margin-bottom: 3px; font-size: 0.625rem; letter-spacing: 0.1em; }
   .guest .emailTitle { font-size: 1.3125rem; }
   .guest .emailText { margin: 4px 0 10px; font-size: 0.8125rem; line-height: 1.4; }
   .guest .emailFoot { margin-top: 8px; font-size: 0.6875rem; line-height: 1.4; }
   .guest .opens { margin-top: 18px; padding: 18px 16px; }
+  .guest .switch { margin-bottom: 6px; }
+  .guest .switchTab { min-height: 34px; }
 }
 
 @media (max-width: 350px) {
@@ -283,6 +287,29 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
   .heatLabel { padding: 3px 8px; }
   .tally { font-size: 0.6875rem; letter-spacing: 0.05em; padding: 6px 12px; white-space: nowrap; }
   .legend { font-size: 0.8125rem; }
+
+  /* Pick cards about a fifth smaller on a phone, so the five are a shorter scroll. */
+  .list { gap: 10px; }
+  .list + .list, .email + .list { margin-top: 10px; }
+  .pick { padding: 12px 14px 14px; border-radius: 18px; }
+  .num { width: 30px; height: 30px; border-radius: 9px; font-size: 1rem; }
+  .when { font-size: 0.75rem; }
+  .pickMain { gap: 10px; margin-top: 8px; }
+  .mark { width: 44px; height: 44px; }
+  .mark img { width: 42px; height: 42px; }
+  .arrow { border-radius: 13px; }
+  .arrow svg { width: 26px; height: 26px; }
+  .label { font-size: clamp(1.3125rem, 5.9vw, 1.875rem); }
+  .price { margin-top: 2px; font-size: 0.875rem; gap: 8px; }
+  .moved { font-size: 0.6875rem; padding: 2px 8px; }
+  .gameLine { margin-top: 8px; gap: 6px; font-size: 0.8125rem; }
+  .gameLine img { width: 20px; height: 20px; }
+  .result { margin-top: 6px; font-size: 0.8125rem; }
+  .why { margin-top: 6px; font-size: 0.8125rem; line-height: 1.45; }
+  .ask { margin-top: 10px; padding-top: 8px; }
+  .btnGame { min-height: 40px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; font-size: 0.875rem; }
+  .pickLink { min-height: 40px; font-size: 0.8125rem; }
+  .between { margin-top: 14px; }
 }
 
 /* ── Wide screens: a two-column board ─────────────────────────────────── */
