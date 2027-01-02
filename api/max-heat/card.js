@@ -1,5 +1,6 @@
 /**
  * GET  /api/max-heat/card      the week's MAX HEAT 5, with live scores and results
+ * GET  /api/max-heat/card?sport=ncaam   the college basketball card, same shape
  * POST /api/max-heat/card      publish this week's card from the board (admin or cron);
  *                              does nothing when the week already has a card
  *
@@ -7,6 +8,7 @@
  */
 
 import { getMaxHeat, publishMaxHeat } from '../_lib/maxHeat.js';
+import { getCollegeHeat } from '../_lib/maxHeatCollege.js';
 import { requireAdminOrCron } from '../_lib/requireAuth.js';
 
 export default async function handler(req, res) {
@@ -26,7 +28,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   try {
-    const body = await getMaxHeat();
+    const body = req.query?.sport === 'ncaam' ? await getCollegeHeat() : await getMaxHeat();
     const hold = body.summary?.live > 0 || body.phase === 'live' ? 30 : 120;
     res.setHeader('Cache-Control', `public, s-maxage=${hold}, stale-while-revalidate=${hold * 5}`);
     return res.status(200).json(body);

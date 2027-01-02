@@ -9,11 +9,17 @@
  * A signed-out reader gets the top pick and the email box on the first screen
  * of a phone: most ad visitors never scrolled as far as either.
  *
- * Data: GET /api/max-heat/card (api/_lib/maxHeat.js). Refreshed while games are on.
+ * Two cards share the page: the NFL week (the default, and where the NFL
+ * posts send people) and the college basketball weekend at ?sport=ncaam.
+ * The switch between them sits below the first pick and the email box, so
+ * neither post gives up its first screen to the other sport.
+ *
+ * Data: GET /api/max-heat/card (api/_lib/maxHeat.js), and the same address
+ * with ?sport=ncaam (api/_lib/maxHeatCollege.js). Refreshed while games are on.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import SEOHead from '../components/seo/SEOHead';
 import ConfirmEmailBar from '../components/common/ConfirmEmailBar';
 import AskChips from '../components/ask/AskChips';
@@ -35,27 +41,55 @@ const BOARD_URL = '/api/nfl/picks/built';
 const LOCKED_MAX = 4;
 const REFRESH_MS = 45000;
 const DWELL_MARKS = [5, 15, 30, 60];
-const HERE = '/max-heat';
+
+/** What differs between the two cards. Everything else on the page is shared. */
+const SPORTS = {
+  nfl: {
+    key: 'nfl', league: null, tab: 'NFL', name: 'NFL', here: '/max-heat', cardUrl: CARD_URL, board: '/nfl/insights', boardName: 'NFL board', picksPage: 'NFL picks page',
+    title: "MAX HEAT 5: This Week's Five NFL Picks, Live | Maximus Sports",
+    description: 'The MAX HEAT 5: five NFL picks a week from Maximus Sports, each with its price, sportsbook and reason, tracked live and graded in public.',
+    read: ', off our read of every game: the lines, the matchups, the injuries and the weather',
+    period: 'week', start: 'kickoff', nowWord: 'Now',
+    emailText: 'Every call with the reasons, plus picks by email Thursday and Sunday.',
+    joinedText: 'Every game this week, with the call and the reasons. Confirm your email below to keep your account, and the picks also arrive every Thursday and Sunday.',
+    moreText: 'Maximus has every game this week: the lines, the matchups, the injuries and the weather.',
+    moreAsks: ['Which game has the biggest mismatch?', 'Who is out this week?', 'Any weather games this week?', 'What is your record this season?'],
+  },
+  ncaam: {
+    key: 'ncaam', league: 'ncaam', tab: 'College hoops', name: 'college basketball', here: '/max-heat?sport=ncaam', cardUrl: `${CARD_URL}?sport=ncaam`, board: '/ncaam/insights', boardName: 'college basketball board', picksPage: 'college basketball picks page',
+    title: "MAX HEAT 5: This Weekend's Five College Basketball Picks, Live | Maximus Sports",
+    description: 'The MAX HEAT 5 for college basketball: five picks from Maximus Sports, each with its price, sportsbook and reason, tracked live and graded in public.',
+    read: ', each at a better number than the rest of the market is offering',
+    period: 'weekend', start: 'tip-off', nowWord: 'Market',
+    emailText: 'Every call with the reasons, on every game on the board today.',
+    joinedText: 'Every game on today’s board, with the call and the reasons. Confirm your email below to keep your account.',
+    moreText: 'Maximus has every game today: the lines at every book, the ratings and the results.',
+    moreAsks: ['What are the best college basketball picks today?', 'Which college game has the biggest edge today?', 'What is your college basketball record this season?', 'Which ranked teams play today?'],
+  },
+};
+const sportOf = (value) => (value === 'ncaam' ? SPORTS.ncaam : SPORTS.nfl);
+const SportContext = createContext(SPORTS.nfl);
+const useSport = () => useContext(SportContext);
 
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 /** Take a signed-out reader to the email box on this page and put the cursor in it. */
-function goToSignup(where) {
-  track('max_heat_cta_click', { sport: 'nfl', where });
+function goToSignup(where, sport = 'nfl') {
+  track('max_heat_cta_click', { sport, where });
   const input = typeof document !== 'undefined' ? document.getElementById('max-heat-email') : null;
   if (!input) return;
   try { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { input.scrollIntoView(); }
   try { input.focus({ preventScroll: true }); } catch { input.focus(); }
 }
 
-function useCard() {
+function useCard(url) {
   const [card, setCard] = useState(undefined); // undefined: loading, null: failed
   useEffect(() => {
     let off = false;
     let timer = null;
     async function load() {
       try {
-        const res = await fetch(CARD_URL);
+        const res = await fetch(url);
         const body = await res.json();
         if (off) return;
         setCard(body?.ok ? body : (prev) => prev || null);
@@ -67,7 +101,7 @@ function useCard() {
     }
     load();
     return () => { off = true; clearTimeout(timer); };
-  }, []);
+  }, [url]);
   return card;
 }
 
@@ -93,14 +127,14 @@ function useRestOfWeek(card, wanted) {
 }
 
 /** One view event, then time on screen at 5, 15, 30 and 60 seconds (only while the tab is showing). */
-function usePageMeasure(card) {
+function usePageMeasure(card, sport) {
   const ready = card !== undefined;
-  const sent = useRef(false);
+  const sent = useRef(null);
   useEffect(() => {
-    if (!ready || sent.current) return undefined;
-    sent.current = true;
+    if (!ready || sent.current === sport) return undefined;
+    sent.current = sport;
     track('max_heat_viewed', {
-      sport: 'nfl', week: card?.week ?? null, published: Boolean(card?.published), picks: card?.picks?.length || 0,
+      sport, week: card?.week ?? null, published: Boolean(card?.published), picks: card?.picks?.length || 0,
       live: card?.summary?.live || 0, settled: (card?.summary?.won || 0) + (card?.summary?.lost || 0) + (card?.summary?.push || 0),
     });
     let seen = 0;
@@ -109,13 +143,13 @@ function usePageMeasure(card) {
       if (document.visibilityState !== 'visible') return;
       seen += 1;
       if (seen >= DWELL_MARKS[next]) {
-        track('max_heat_dwell', { sport: 'nfl', seconds: DWELL_MARKS[next] });
+        track('max_heat_dwell', { sport, seconds: DWELL_MARKS[next] });
         next += 1;
         if (next >= DWELL_MARKS.length) clearInterval(timer);
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [ready, card]);
+  }, [ready, card, sport]);
 }
 
 function Lockup({ small = false }) {
@@ -195,7 +229,8 @@ function GameLine({ game }) {
 
 function PickCard({ pick, compact = false }) {
   const [open, setOpen] = useState(!compact);
-  const click = (target) => track('max_heat_pick_click', { sport: 'nfl', n: pick.n, target, market: pick.market, state: pick.result?.state || 'upcoming' });
+  const sport = useSport();
+  const click = (target) => track('max_heat_pick_click', { sport: sport.key, n: pick.n, target, market: pick.market, state: pick.result?.state || 'upcoming' });
   const now = pick.current;
   return (
     <li className={`${s.pick} ${compact ? s.pickCompact : ''}`}>
@@ -211,7 +246,7 @@ function PickCard({ pick, compact = false }) {
           <p className={s.price}>
             {pick.price != null ? signed(pick.price) : ''}{pick.book ? ` at ${pick.book}` : ''}
             {pick.role === 'lean' && <span className={s.lean}>Lean</span>}
-            {now?.moved && <span className={s.moved}>{now.closed ? 'Closed' : 'Now'} {now.text}</span>}
+            {now?.moved && <span className={s.moved}>{now.closed ? 'Closed' : sport.nowWord} {now.text}</span>}
           </p>
         </div>
       </div>
@@ -228,7 +263,7 @@ function PickCard({ pick, compact = false }) {
       <div id={`why-${pick.id}`} className={s.reasons} hidden={!open}>
         {pick.why && <p className={s.why}><b>Why:</b> {pick.why}</p>}
         <div className={s.ask}>
-          <AskChips items={pick.asks} source="max_heat_pick" detail={{ n: pick.n, state: pick.result?.state || 'upcoming' }} />
+          <AskChips items={pick.asks} source="max_heat_pick" sport={sport.key} league={sport.league} detail={{ n: pick.n, state: pick.result?.state || 'upcoming' }} />
         </div>
       </div>
       {!compact && <Link className={s.btnGame} to={pick.game.path} onClick={() => click('game')}>Game breakdown →</Link>}
@@ -240,7 +275,7 @@ function summaryLine(sum, { week = false } = {}) {
   const parts = [];
   const settled = sum.won + sum.lost + sum.push;
   const done = sum.live === 0 && sum.upcoming === 0;
-  const lead = done ? 'Final: ' : week ? 'This week: ' : '';
+  const lead = done ? 'Final: ' : week ? `This ${week}: ` : '';
   if (settled > 0) parts.push(`${lead}${sum.won}-${sum.lost}${sum.push ? `-${sum.push}` : ''}${done ? '' : ' so far'}`);
   if (sum.live > 0) parts.push(`${sum.live} live`);
   if (sum.upcoming > 0) parts.push(`${sum.upcoming} to play`);
@@ -253,9 +288,10 @@ function summaryLine(sum, { week = false } = {}) {
  * alike. Before such a game is over the row gives its kickoff, not a score.
  */
 function Earlier({ picks = [] }) {
+  const sport = useSport();
   if (picks.length === 0) return null;
   const graded = picks.every((p) => p.result?.state === 'final');
-  const title = graded ? 'Already graded this week' : 'Also on this week’s card';
+  const title = graded ? `Already graded this ${sport.period}` : `Also on this ${sport.period}’s card`;
   return (
     <section className={s.earlier} aria-label={title}>
       <h2 className={s.earlierTitle}>{title}</h2>
@@ -281,7 +317,7 @@ function Earlier({ picks = [] }) {
           );
         })}
       </ul>
-      <p className={s.earlierFoot}>Every pick is locked before kickoff and stays up, win or lose. <Link to="/record">See the full record</Link>.</p>
+      <p className={s.earlierFoot}>Every pick is locked before {sport.start} and stays up, win or lose. <Link to="/record">See the full record</Link>.</p>
     </section>
   );
 }
@@ -292,6 +328,7 @@ function Earlier({ picks = [] }) {
  * the email box itself is on screen.
  */
 function SignupBar({ total = 0 }) {
+  const sport = useSport();
   const [show, setShow] = useState(false);
   useEffect(() => {
     const box = document.getElementById('get-the-picks');
@@ -309,7 +346,7 @@ function SignupBar({ total = 0 }) {
   return (
     <div className={s.bar} data-launcher-clear="">
       <p className={s.barText}><b>{total > 1 ? `The read on all ${total} games` : 'The read on every game'}</b><span>Free account. No password, no card.</span></p>
-      <button type="button" className={s.barBtn} onClick={() => goToSignup('bar')}>Create free account</button>
+      <button type="button" className={s.barBtn} onClick={() => goToSignup('bar', sport.key)}>Create free account</button>
     </div>
   );
 }
@@ -329,9 +366,10 @@ function LockIcon() {
  */
 function EmailCard({ total = 0, locked = 0, onJoined }) {
   const { user } = useAuth();
+  const sport = useSport();
   const [sentTo, setSentTo] = useState('');
   const { email, setEmail, sending, error, submit: onSubmit } = useEmailSignup({
-    placement: 'max_heat', sport: 'nfl', next: HERE,
+    placement: 'max_heat', sport: sport.key, next: sport.here,
     onSent: (value) => { grantGuestPass(value); setSentTo(value); if (onJoined) onJoined(); },
   });
   const [hadPass] = useState(() => Boolean(readGuestPass()));
@@ -341,11 +379,11 @@ function EmailCard({ total = 0, locked = 0, onJoined }) {
   useEffect(() => {
     if (!show || sentTo || !ref.current || typeof IntersectionObserver === 'undefined') return undefined;
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { track('max_heat_email_shown', { sport: 'nfl', locked, layout: 'first_screen' }); io.disconnect(); }
+      if (entries.some((e) => e.isIntersecting)) { track('max_heat_email_shown', { sport: sport.key, locked, layout: 'first_screen' }); io.disconnect(); }
     }, { threshold: 0.5 });
     io.observe(ref.current);
     return () => io.disconnect();
-  }, [show, sentTo, locked]);
+  }, [show, sentTo, locked, sport.key]);
 
   if (!show) return null;
 
@@ -353,11 +391,11 @@ function EmailCard({ total = 0, locked = 0, onJoined }) {
     return (
       <section className={s.email} role="status" id="get-the-picks" data-launcher-clear="">
         <h2 className={s.emailTitle}>You’re in. The full board is open.</h2>
-        <p className={s.emailText}>Every game this week, with the call and the reasons. Confirm your email below to keep your account, and the picks also arrive every Thursday and Sunday.</p>
-        <Link className={s.submit} to="/nfl/insights" onClick={() => track('max_heat_board_opened', { sport: 'nfl' })}>
+        <p className={s.emailText}>{sport.joinedText}</p>
+        <Link className={s.submit} to={sport.board} onClick={() => track('max_heat_board_opened', { sport: sport.key })}>
           {total > 1 ? `See all ${total} games` : 'See every game'}
         </Link>
-        <ConfirmEmailBar email={sentTo} next={HERE} placement="max_heat" />
+        <ConfirmEmailBar email={sentTo} next={sport.here} placement="max_heat" />
       </section>
     );
   }
@@ -365,7 +403,7 @@ function EmailCard({ total = 0, locked = 0, onJoined }) {
     <section className={s.email} ref={ref} id="get-the-picks" data-launcher-clear="">
       <p className={s.emailKicker}>Free account · No password, no card</p>
       <h2 className={s.emailTitle}>{total > 1 ? `Get the read on all ${total} games.` : 'Get the read on every game.'}</h2>
-      <p className={s.emailText}>Every call with the reasons, plus picks by email Thursday and Sunday.</p>
+      <p className={s.emailText}>{sport.emailText}</p>
       <form className={s.form} onSubmit={onSubmit} noValidate>
         <label className={s.srOnly} htmlFor="max-heat-email">Email address</label>
         <input
@@ -385,13 +423,14 @@ function EmailCard({ total = 0, locked = 0, onJoined }) {
 
 /** What a free account opens, for the reader who got through the five: the locked games, our record, free and Pro side by side. */
 function BoardPreview({ locked = [] }) {
+  const sport = useSport();
   return (
     <section className={`${s.email} ${s.opens}`} aria-label="What a free account opens">
       <h2 className={s.emailTitle}>What a free account opens</h2>
       <p className={s.emailText}>These five are the highlights. The whole board has every game, team intel, and Ask Maximus for anything else.</p>
       {locked.length > 0 && (
         <>
-          <p className={s.lockedHead}>{`${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this week, call locked`}</p>
+          <p className={s.lockedHead}>{`${locked.length} more ${locked.length === 1 ? 'game' : 'games'} this ${sport.period}, call locked`}</p>
           <ul className={s.lockedList}>
             {locked.slice(0, LOCKED_MAX).map((g) => (
               <li key={g.gameId} className={s.lockedRow}>
@@ -407,18 +446,48 @@ function BoardPreview({ locked = [] }) {
         </>
       )}
       {/* Why this is worth an email: the recent record and hits, then what free and Pro open. */}
-      <JoinProof sport="nfl" placement="max_heat" part="proof" />
-      <JoinProof sport="nfl" placement="max_heat" part="plans" />
-      <button type="button" className={`${s.submit} ${s.opensBtn}`} onClick={() => goToSignup('opens')}>Create free account</button>
+      <JoinProof sport={sport.key} placement="max_heat" part="proof" />
+      <JoinProof sport={sport.key} placement="max_heat" part="plans" />
+      <button type="button" className={`${s.submit} ${s.opensBtn}`} onClick={() => goToSignup('opens', sport.key)}>Create free account</button>
     </section>
   );
 }
 
+/** The way to the other sport's card. It sits below the first pick and the email box, so it costs the first screen nothing. */
+function SportSwitch() {
+  const sport = useSport();
+  return (
+    <nav className={s.switch} aria-label="MAX HEAT 5 by sport">
+      {Object.values(SPORTS).map((o) => (
+        <Link
+          key={o.key} to={o.here} replace preventScrollReset
+          className={`${s.switchTab} ${o.key === sport.key ? s.switchOn : ''}`}
+          aria-current={o.key === sport.key ? 'page' : undefined}
+          onClick={() => { if (o.key !== sport.key) track('max_heat_sport_switch', { from: sport.key, to: o.key }); }}
+        >
+          {o.tab}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default function MaxHeat() {
-  const card = useCard();
-  usePageMeasure(card);
+  const [params] = useSearchParams();
+  const sport = sportOf(params.get('sport'));
+  return (
+    <SportContext.Provider value={sport}>
+      <MaxHeatCard key={sport.key} sport={sport} />
+    </SportContext.Provider>
+  );
+}
+
+function MaxHeatCard({ sport }) {
+  const college = sport.key === 'ncaam';
+  const card = useCard(sport.cardUrl);
+  usePageMeasure(card, sport.key);
   const { user, loading: authLoading } = useAuth();
-  const { locked, total } = useRestOfWeek(card, !authLoading && !user && Boolean(card?.published));
+  const { locked, total } = useRestOfWeek(card, !college && !authLoading && !user && Boolean(card?.published));
   const { isPro, planTier } = usePlan();
   const picks = card?.picks || [];
   const earlier = card?.earlier || [];
@@ -430,12 +499,12 @@ export default function MaxHeat() {
   const [arrivedWithPass] = useState(() => Boolean(readGuestPass()));
   const firstScreen = !user && !arrivedWithPass && picks.length > 0;
   const day = card?.slateDay || null;
-  const tally = card?.published ? summaryLine(earlier.length > 0 ? card.weekSummary : card.summary, { week: earlier.length > 0 }) : '';
+  const tally = card?.published ? summaryLine(earlier.length > 0 ? card.weekSummary : card.summary, { week: earlier.length > 0 ? sport.period : false }) : '';
 
-  const asks = <div className={s.heroAsk}><AskChips items={card?.asks || []} source="max_heat_top" tone="dark" /></div>;
+  const asks = <div className={s.heroAsk}><AskChips items={card?.asks || []} source="max_heat_top" tone="dark" sport={sport.key} league={sport.league} /></div>;
   const legend = (
     <p className={s.legend}>
-      🌡️ The <b>heat-o-meter</b> shows how strongly we like each pick against this week’s top pick. It is not a win probability.
+      🌡️ The <b>heat-o-meter</b> shows how strongly we like each pick against this {sport.period}’s top pick. It is not a win probability.
       {hasLean && <> Picks marked <b>Lean</b> are lower conviction: the model’s call on the game, tracked and graded like the rest.</>}
     </p>
   );
@@ -443,8 +512,8 @@ export default function MaxHeat() {
   return (
     <div className={`${s.page} ${user ? '' : s.guest}`}>
       <SEOHead
-        title="MAX HEAT 5: This Week's Five NFL Picks, Live | Maximus Sports"
-        description="The MAX HEAT 5: five NFL picks a week from Maximus Sports, each with its price, sportsbook and reason, tracked live and graded in public."
+        title={sport.title}
+        description={sport.description}
       />
       <div className={s.inner}>
         <header className={s.hero}>
@@ -453,7 +522,7 @@ export default function MaxHeat() {
             <p className={s.kicker}><span className={s.cold}>Cold data.</span> <span className={s.hot}>Hot takes.</span></p>
             <h1 className={s.h1}><Lockup /></h1>
             <p className={s.sub}>
-              {card?.label ? `NFL ${card.label}. ` : ''}{day ? `${day}’s five` : 'The five'} we like most<span className={s.subMore}>, off our read of every game: the lines, the matchups, the injuries and the weather</span>. Locked at a real price and graded in public.
+              {college ? 'College basketball. ' : card?.label ? `NFL ${card.label}. ` : ''}{day ? `${day}’s five` : 'The five'} we like most<span className={s.subMore}>{sport.read}</span>. Locked at a real price and graded in public.
             </p>
             {tally && <p className={s.tally}>{tally}</p>}
           </div>
@@ -461,14 +530,14 @@ export default function MaxHeat() {
 
         {card && !firstScreen && asks}
 
-        {card === undefined && <div className={s.skeleton} aria-busy="true" aria-label="Loading this week's picks" />}
+        {card === undefined && <div className={s.skeleton} aria-busy="true" aria-label="Loading the picks" />}
 
         {card === null && (
-          <div className={s.note}><b>The picks did not load.</b> Check your connection and refresh. They are also on the <Link to="/nfl/insights">NFL picks page</Link>.</div>
+          <div className={s.note}><b>The picks did not load.</b> Check your connection and refresh. They are also on the <Link to={sport.board}>{sport.picksPage}</Link>.</div>
         )}
 
         {card && !card.published && (
-          <div className={s.note}><b>This week’s MAX HEAT 5 is not out yet.</b> The five go up once the week’s picks are locked. Get them by email below, or see the <Link to="/nfl/insights">NFL board</Link> now.</div>
+          <div className={s.note}><b>This {sport.period}’s {college ? 'college basketball ' : ''}MAX HEAT 5 is not out yet.</b> The five go up once the {sport.period}’s picks are locked. Get them by email below, or see the <Link to={sport.board}>{sport.boardName}</Link> now.</div>
         )}
 
         {picks.length > 0 && (
@@ -480,7 +549,7 @@ export default function MaxHeat() {
                 {picks.slice(0, 1).map((p) => <PickCard key={`${p.id}-${firstScreen}`} pick={p} compact={firstScreen} />)}
               </ol>
               <EmailCard locked={locked.length} total={total} onJoined={() => setJoined(true)} />
-              {firstScreen && <div className={s.between}>{legend}{asks}</div>}
+              <div className={s.between}><SportSwitch />{firstScreen && <>{legend}{asks}</>}</div>
               <ol className={s.list} start={2}>
                 {picks.slice(1).map((p) => <PickCard key={p.id} pick={p} />)}
               </ol>
@@ -489,29 +558,32 @@ export default function MaxHeat() {
         )}
 
         {card && !card.published && <EmailCard />}
+        {card !== undefined && picks.length === 0 && <SportSwitch />}
 
         {asking && picks.length > 0 && <BoardPreview locked={locked} />}
 
         <Earlier picks={earlier} />
 
         {user && !isPro && planTier === 'free' && picks.length > 0 && (
-          <div className={s.pro}><WelcomeProCard userId={user.id} sport="nfl" source="max_heat" /></div>
+          <div className={s.pro}><WelcomeProCard userId={user.id} sport={sport.key} source="max_heat" /></div>
         )}
 
         {card && (
           <section className={s.more}>
             <h2 className={s.moreTitle}>Ask about anything else on the board.</h2>
-            <p className={s.moreText}>Maximus has every game this week: the lines, the matchups, the injuries and the weather.</p>
+            <p className={s.moreText}>{sport.moreText}</p>
             <AskChips
               tone="dark"
               source="max_heat_more"
               label=""
-              items={['Which game has the biggest mismatch?', 'Who is out this week?', 'Any weather games this week?', 'What is your record this season?']}
+              sport={sport.key}
+              league={sport.league}
+              items={sport.moreAsks}
             />
           </section>
         )}
 
-        {card !== undefined && !authLoading && !user && <PlatformTour page="max_heat" next={HERE} />}
+        {card !== undefined && !authLoading && !user && <PlatformTour page="max_heat" next={sport.here} />}
 
         {asking && <SignupBar total={total} />}
 
