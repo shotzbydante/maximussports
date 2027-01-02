@@ -29,6 +29,8 @@ const AskPanel = lazy(() => import('./AskPanel'));
 const PEEK_AFTER_MS = 4500;
 const PEEK_FOR_MS = 9000;
 const PEEKS_PER_VISIT = 3;
+/** On a page that holds its line for a scroll: how far down counts as reading on. */
+const PEEK_SCROLL_PX = 320;
 const PEEK_KEY = 'mx_ask_peeks';
 /**
  * True while a `[data-launcher-clear]` block passes under the launcher.
@@ -101,13 +103,22 @@ export default function AskLauncher() {
     const ctx = pageContext(pathname);
     if (ctx.quiet) return undefined;
     let hide;
-    const show = setTimeout(() => {
+    const say = () => {
       writePeeks({ ...state, seen: [...seen, key] });
       setPeek({ key, ...peekLine(ctx, status || {}) });
       track('ask_peek_shown', { sport: ctx.league || 'nfl', page: ctx.kind });
       hide = setTimeout(() => setPeek(null), PEEK_FOR_MS);
+    };
+    const onScroll = () => {
+      if (window.scrollY < PEEK_SCROLL_PX) return;
+      window.removeEventListener('scroll', onScroll);
+      say();
+    };
+    const show = setTimeout(() => {
+      if (!ctx.afterScroll || window.scrollY >= PEEK_SCROLL_PX) say();
+      else window.addEventListener('scroll', onScroll, { passive: true });
     }, PEEK_AFTER_MS);
-    return () => { clearTimeout(show); clearTimeout(hide); };
+    return () => { clearTimeout(show); clearTimeout(hide); window.removeEventListener('scroll', onScroll); };
   }, [enabled, allowed, open, key, pathname, status]);
 
   // Closing the panel hands focus back to the button that opened it.
