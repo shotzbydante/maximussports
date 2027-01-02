@@ -62,14 +62,12 @@
 .lockLine { height: 4px; width: 100%; margin-top: 0.16em; border-radius: 9px; background: linear-gradient(90deg, var(--orange), rgba(255, 120, 31, 0)); }
 .lockBy { margin-top: 0.7em; font-family: Inter, system-ui, sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #9db2d3; }
 
-.heroCta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px; }
-.heroBtn, .barBtn {
+.barBtn {
   min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; cursor: pointer; white-space: nowrap;
   background: linear-gradient(135deg, var(--orange), var(--red)); color: #fff; font: inherit; font-size: 1rem; font-weight: 800;
   box-shadow: 0 12px 26px -12px rgba(239, 51, 33, 0.9);
 }
-.heroBtn:focus-visible, .barBtn:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
-.heroCtaText { margin: 0; flex: 1 1 180px; font-size: 0.875rem; line-height: 1.45; color: #c4d3ea; }
+.barBtn:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
 
 .legend { margin: 0 0 16px; font-size: 0.875rem; line-height: 1.55; color: #b7c7df; }
 .legend b { color: #fff; }
@@ -211,7 +209,52 @@
 a.submit { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-bottom: 12px; }
 .emailFoot { margin: 12px 0 0; font-size: 0.75rem; line-height: 1.5; color: var(--ink-3); }
 .emailFoot a { color: inherit; font-weight: 700; }
-@media (max-width: 520px) { .form { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 350px) { .form { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── First screen, signed out: the top pick and the email box together ── */
+.reasons[hidden] { display: none; }
+.pickLinks { display: flex; gap: 10px; margin-top: 12px; }
+.pickLink {
+  flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; cursor: pointer;
+  background: #eef2f7; color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 800; text-decoration: none; text-align: center;
+}
+.pickLink:hover { background: #e3e9f2; }
+.pickLink:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.pickCompact .ask { margin-top: 12px; }
+.between { margin: 18px 0 0; }
+.between .heroAsk { margin-bottom: 4px; }
+.opens { margin-top: 22px; }
+.opensBtn { width: 100%; margin-top: 14px; }
+
+@media (max-width: 520px) {
+  .guest { padding-top: 10px; }
+  .guest .hero { align-items: center; gap: 10px; margin-bottom: 10px; }
+  .guest .mascot { width: 76px; }
+  .guest .kicker, .guest .lockBy, .guest .subMore { display: none; }
+  .guest .lockup { font-size: 2.25rem; }
+  .guest .sub { margin-top: 6px; font-size: 0.8125rem; line-height: 1.4; }
+  .guest .tally { margin-top: 6px; padding: 3px 10px; }
+  .pickCompact { padding: 12px 14px; }
+  .pickCompact .num { width: 30px; height: 30px; font-size: 1rem; }
+  .pickCompact .pickMain, .pickCompact .gameLine { margin-top: 8px; }
+  .pickCompact .pickLinks { margin-top: 10px; }
+  .guest .email { margin-top: 10px; padding: 13px 14px; }
+  .guest .emailKicker { margin-bottom: 3px; font-size: 0.625rem; letter-spacing: 0.1em; }
+  .guest .emailTitle { font-size: 1.3125rem; }
+  .guest .emailText { margin: 4px 0 10px; font-size: 0.8125rem; line-height: 1.4; }
+  .guest .emailFoot { margin-top: 8px; font-size: 0.6875rem; line-height: 1.4; }
+  .guest .opens { margin-top: 18px; padding: 18px 16px; }
+}
+
+@media (max-width: 350px) {
+  .pickTop .meter { display: none; }
+  .guest .mascot { width: 60px; }
+  .guest .lockup { font-size: 2rem; }
+  .guest .emailTitle { font-size: 1.125rem; }
+  .pickLink { font-size: 0.8125rem; padding: 6px; }
+  .guest .emailText { display: none; }
+  .guest .form { margin-top: 8px; }
+}
 
 /* ── States and footer ────────────────────────────────────────────────── */
 .skeleton { height: 420px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); }
@@ -246,5 +289,7 @@ a.submit { display: flex; align-items: center; justify-content: center; text-dec
   .board .pick, .board .email { margin-top: 0; display: flex; flex-direction: column; }
   .board .email { justify-content: center; }
   .board .btnGame { margin-top: auto; }
+  .board .between { grid-column: 1 / -1; margin: 4px 0 0; }
+  .board .pickCompact .pickLinks { margin-top: auto; padding-top: 12px; }
 }
 @media (min-width: 1100px) { .board .pick > :nth-last-child(2) { margin-bottom: 10px; } }

@@ -34,7 +34,8 @@ export function pageContext(pathname = '/') {
   const team = path.match(/^\/nfl\/teams\/([a-z0-9]+)$/);
   if (team && nick(team[1])) return { kind: 'team', teams: [team[1]], key: `team:${team[1]}` };
   if (path === '/nfl/insights') return { kind: 'picks', teams: [], key: 'picks' };
-  if (path === '/max-heat') return { kind: 'heat', teams: [], key: 'heat' };
+  // `afterScroll`: the line waits until the reader scrolls. On a phone it covered the first pick and the email box.
+  if (path === '/max-heat') return { kind: 'heat', teams: [], key: 'heat', afterScroll: true };
   // Box Office Special pages (and /doom, its Vol. 1): college and NBA picks. College by default; a chip can name the NBA.
   // Vol. 3 (Maximus Claus) is NFL and NBA: NFL by default, like /nfl/insights.
   // `quiet`: the launcher stays but offers no line, which covered the page's headline on a phone.
